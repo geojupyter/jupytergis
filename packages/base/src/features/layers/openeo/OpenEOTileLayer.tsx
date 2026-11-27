@@ -5,7 +5,6 @@ import {
   ReactWidget,
   showDialog,
 } from '@jupyterlab/apputils';
-import { PromiseDelegate } from '@lumino/coreutils';
 import { Signal } from '@lumino/signaling';
 import {
   AuthProvider,
@@ -17,11 +16,6 @@ import {
 // @ts-expect-error
 import Environment from '@openeo/js-client/src/env';
 import { fromArrayBuffer, TypedArray } from 'geotiff';
-import WebGLTileLayer from 'ol/layer/WebGLTile';
-import DataTileSource, {
-  Loader,
-  Options as DataTileOptions,
-} from 'ol/source/DataTile';
 import React from 'react';
 
 import { maybeProxied } from '@/src/shared/proxy';
@@ -648,56 +642,4 @@ export async function openEOTileServiceUrl(
   }
 
   return createOpenEOTileService(options.serverUrl, options.processGraph);
-}
-
-export class OpenEOTileLayer extends WebGLTileLayer {
-  // Just an alias
-}
-
-export interface IOpenEOTileSourceOptions
-  extends DataTileOptions, IOpenEOTileServiceOptions {}
-
-export class OpenEOTileSource extends DataTileSource {
-  constructor(options: IOpenEOTileSourceOptions) {
-    const tileLoadFunction: Loader = async (z, x, y) => {
-      await this._connected.promise;
-
-      const url = this._url;
-
-      if (!url) {
-        throw new Error('XYZ URL undefined');
-      }
-
-      return loadOpenEOTile(openEOTileUrl(url, z, x, y));
-    };
-
-    super({
-      ...options,
-      loader: tileLoadFunction,
-      wrapX: true,
-    });
-
-    this.serverUrl = options.serverUrl;
-
-    this._initializeTileServiceURL(options).catch(error => {
-      this._connected.reject(error);
-      throw error;
-    });
-  }
-
-  private async _initializeTileServiceURL(options: IOpenEOTileSourceOptions) {
-    this._url = await openEOTileServiceUrl(options);
-
-    this._connected.resolve();
-
-    this.refresh();
-  }
-
-  private _url: string | null = null;
-
-  private _connected: PromiseDelegate<void> = new PromiseDelegate();
-
-  processGraph: Process;
-
-  serverUrl: string;
 }

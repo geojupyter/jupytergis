@@ -127,10 +127,6 @@ import {
   ensureHighlightLayer,
   buildHighlightStyle,
 } from '@/src/features/identify/utils/highlightLayer';
-import {
-  OpenEOTileLayer,
-  OpenEOTileSource,
-} from '@/src/features/layers/openeo/OpenEOTileLayer';
 import { DEFAULT_FLAT_STYLE } from '@/src/features/layers/symbology/styleBuilder';
 import {
   buildZarrColorStyle,
@@ -143,6 +139,7 @@ import {
   extractEncodingFieldValues,
   grammarToOLStyle,
 } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
+import { OpenEOTileSource } from '@/src/mainview/adapters/openlayers/openEOTileSource';
 import {
   IMapAdapter,
   IMapLayerComparison,
@@ -1527,7 +1524,7 @@ export class OpenLayersAdapter implements IMapAdapter {
           break;
         }
 
-        newMapLayer = new OpenEOTileLayer({
+        newMapLayer = new RasterLayer({
           opacity: layerParameters.opacity,
           visible: layer.visible,
           source: openEOSource,
@@ -2408,7 +2405,7 @@ export class OpenLayersAdapter implements IMapAdapter {
         }
 
         const layerParams = layer.parameters as IOpenEOTileLayer;
-        const openeoLayer = mapLayer as OpenEOTileLayer;
+        const openeoLayer = mapLayer as RasterLayer;
 
         openeoLayer.setOpacity(layerParams.opacity ?? 1);
 
