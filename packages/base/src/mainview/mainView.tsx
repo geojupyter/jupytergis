@@ -124,8 +124,6 @@ interface IStates {
   isSpectaPresentation: boolean;
   initialLayersReady: boolean;
   identifyFeatureFloatersVersion: number;
-  /** List story segment handoff for the map stage overlay; null when off. */
-  segmentTransition: IListStorySegmentTransition | null;
   comparison: IMapLayerComparison | null;
   /** Feature whose attributes are being edited from the map context menu. */
   editedFeature: { featureId: string; attributes: IDict<any> } | null;
@@ -261,7 +259,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       isSpectaPresentation: this._model.isStoryPresentationActive(),
       initialLayersReady: false,
       identifyFeatureFloatersVersion: 0,
-      segmentTransition: null,
       comparison: null,
       editedFeature: null,
     };
@@ -535,6 +532,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           }
         },
         onLayerAddStarted: () => {
+          this.setState((old) => ({ ...old, loadingLayer: true }));
           this.setState((old) => ({ ...old, loadingLayer: true }));
         },
         onLayerAddSettled: () => {
@@ -1466,9 +1464,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       const deltaY = accumulatedDeltaY;
       accumulatedDeltaY = 0;
 
-      // Don't want to handle next/prev logic in list mode
+      // Vertical scroll is the browser scrolling the virtualizer element.
       if (isVerticalScrollPresentation(getStoryPresentationMode(storyType))) {
-        scrollContainer.scrollBy({ top: deltaY });
         return;
       }
 
@@ -1509,20 +1506,17 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     const handleScroll = (event: Event) => {
       const wheelEvent = event as WheelEvent;
-
-      // A map segment card taller than the stage scrolls its own text first;
-      // the story only takes the wheel once the card reaches its edge.
-      const card = (event.target as Element | null)?.closest?.(
-        '.jgis-story-map-overlay-content',
+      const verticalScroll = isVerticalScrollPresentation(
+        getStoryPresentationMode(
+          this._model.getSelectedStory().story?.storyType,
+        ),
       );
-      if (card && wheelEvent.deltaY !== 0 && !wheelEvent.ctrlKey) {
-        const canScroll =
-          wheelEvent.deltaY > 0
-            ? card.scrollTop + card.clientHeight < card.scrollHeight - 1
-            : card.scrollTop > 0;
-        if (canScroll) {
-          return;
+
+      if (verticalScroll) {
+        if (wheelEvent.ctrlKey) {
+          event.preventDefault();
         }
+        return;
       }
 
       event.preventDefault();
@@ -1720,12 +1714,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     // TODO SOMETHING
   };
 
-  private _handleSegmentTransitionChange = (
-    payload: IListStorySegmentTransition | null,
-  ): void => {
-    this.setState({ segmentTransition: payload });
-  };
-
   private _handleSpectaTouchStart = (e: React.TouchEvent): void => {
     if (e.touches.length > 0) {
       this._spectaTouchStartX = e.touches[0].clientX;
@@ -1896,7 +1884,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       loadingLayer,
       tileProgress,
       remoteUser,
-      segmentTransition,
       viewProjection,
     } = this.state;
     const { isMobile } = this.props;
@@ -1956,7 +1943,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               model={this._model}
               storyPresentationMode={storyPresentationMode}
               isMobile={isMobile}
-              segmentTransition={segmentTransition}
               initialLayersReady={initialLayersReady}
               isSpectaPresentation={isSpectaPresentation}
               stageRef={this.divRef}
@@ -1966,7 +1952,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               storyViewerPanelRef={this.storyViewerPanelRef}
               addLayer={this._addLayerForPanels}
               removeLayer={this._removeLayerForPanels}
-              onSegmentTransitionChange={this._handleSegmentTransitionChange}
               onSegmentTransitionEnd={this._clearStoryScrollGuard}
             />
             {showSidePanels ? (

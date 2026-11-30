@@ -1,27 +1,11 @@
 import type {
-  IListStoryScrollTrackLayout,
-  IListStoryScrollTrackSegment,
-  IListStorySegmentTransition,
   StorySegmentDisplayMode,
   IStorySegmentViewItem,
 } from '@/src/features/story/types/types';
 
-import { getHandoffGapHeight } from './getHandoffGapHeight';
-
 const MARKDOWN_LINE_HEIGHT_PX = 28;
 const MARKDOWN_CONTENT_PADDING_PX = 32;
 const MIN_MARKDOWN_VIEWPORT_RATIO = 0.5;
-
-interface IBuildListStoryScrollTrackInput {
-  items: IStorySegmentViewItem[];
-  /** Story column scroller height (markdown estimates, scroll padding). */
-  viewportHeight: number;
-  /** Map stage height (`.jGIS-Mainview-Container`); defaults to viewportHeight. */
-  mapViewportHeight?: number;
-  heightsById?: Readonly<Record<string, number>>;
-  /** Gap between consecutive markdown segments; map-adjacent gaps are always kept. */
-  markdownSegmentGap?: boolean;
-}
 
 export function estimateMarkdownHeight(
   markdown: string,
@@ -31,6 +15,7 @@ export function estimateMarkdownHeight(
   const estimatedFromLines =
     lineCount * MARKDOWN_LINE_HEIGHT_PX + MARKDOWN_CONTENT_PADDING_PX;
   const minHeight = viewportHeight * MIN_MARKDOWN_VIEWPORT_RATIO;
+
   return Math.max(minHeight, estimatedFromLines);
 }
 
@@ -42,7 +27,7 @@ export function getScrollTrackSegmentHeight(
   layout: IListStoryScrollTrackLayout | null,
   index: number,
 ): number | undefined {
-  return layout?.segments.find((segment) => segment.index === index)?.height;
+  return layout?.segments.find(segment => segment.index === index)?.height;
 }
 
 /**
@@ -59,7 +44,7 @@ export function getTransitionTranslatePx(
   }
 
   const fromSegment = layout.segments.find(
-    (segment) => segment.index === transition.fromIndex,
+    segment => segment.index === transition.fromIndex,
   );
   if (!fromSegment) {
     return 0;
@@ -70,7 +55,7 @@ export function getTransitionTranslatePx(
   }
 
   const toSegment = layout.segments.find(
-    (segment) => segment.index === transition.toIndex,
+    segment => segment.index === transition.toIndex,
   );
   if (!toSegment) {
     return 0;
@@ -121,11 +106,11 @@ export function buildListStoryScrollTrack({
   }
 
   const mapHeight = mapViewportHeight ?? viewportHeight;
-  const heights: { height: number; measured: boolean }[] = items.map((item) =>
+  const heights: { height: number; measured: boolean }[] = items.map(item =>
     segmentHeightForItem(item, viewportHeight, mapHeight, heightsById),
   );
 
-  const modes: StorySegmentDisplayMode[] = items.map((item) =>
+  const modes: StorySegmentDisplayMode[] = items.map(item =>
     getSegmentDisplayMode(item.activeSlide),
   );
 
@@ -136,11 +121,11 @@ export function buildListStoryScrollTrack({
     const gapAfter =
       i < items.length - 1
         ? getHandoffGapHeight(
-            modes[i],
-            modes[i + 1],
-            mapHeight,
-            markdownSegmentGap,
-          )
+          modes[i],
+          modes[i + 1],
+          mapHeight,
+          markdownSegmentGap,
+        )
         : 0;
     const end = start + height + gapAfter;
     offset = end;
@@ -167,5 +152,6 @@ export function getSegmentDisplayMode(
   if (activeSlide?.content?.contentMode === 'markdown') {
     return 'markdown';
   }
+
   return 'map';
 }
