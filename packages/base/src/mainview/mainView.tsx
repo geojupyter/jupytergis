@@ -1921,8 +1921,9 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
         <div
           // Only while presenting, so story arrows miss layer rename fields.
-          className={`jGIS-Mainview-Container${isSpectaPresentation ? ' jgis-story-presentation' : ''
-            }`}
+          className={`jGIS-Mainview-Container${
+            isSpectaPresentation ? ' jgis-story-presentation' : ''
+          }`}
           ref={this.props.containerRef}
         >
           {displayTemporalController ? (
