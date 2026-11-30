@@ -6,7 +6,6 @@ import type {
 
 import type { IStorySegmentViewItem } from '@/src/features/story/types/types';
 
-
 export function buildStorySegmentViewItems(
   model: IJupyterGISModel,
   storyData: IJGISStoryMap | null,

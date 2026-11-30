@@ -3,8 +3,6 @@ import path from 'path';
 
 import { expect, galata, test } from '@jupyterlab/galata';
 
-import { expect, galata, test } from '@jupyterlab/galata';
-
 const FILENAME = 'story_map_long_text.jGIS';
 
 test.use({
