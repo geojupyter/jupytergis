@@ -51,7 +51,6 @@ import StatusBar from '@/src/workspace/statusbar/StatusBar';
 import { getFeatureIdentifier } from '../features/identify/utils/getFeatureIdentifier';
 import { openEOEvents } from '../features/layers/openeo/OpenEOTileLayer';
 import type { IStoryViewerPanelHandle } from '../features/story/StoryViewerPanel';
-import type { IListStorySegmentTransition } from '../features/story/types/types';
 import { ClientPointer } from './CollaboratorPointers';
 import { MainViewMapSurface } from './components/MainViewMapSurface';
 import { MainViewOverlayLayer } from './components/MainViewOverlayLayer';
