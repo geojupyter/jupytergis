@@ -10,7 +10,6 @@ import {
 } from '@/src/tools';
 
 import { CodeExportPanel } from './codeExportPanel';
-import { JsonEditor } from './jsonEditor';
 import {
   createOpenEOTileService,
   openEOConnect,
@@ -18,7 +17,8 @@ import {
   listOpenEOConnections,
   OpenEOSigninCancelled,
   restoreOpenEOSession,
-} from './OpenEOTileLayer';
+} from './connection';
+import { JsonEditor } from './jsonEditor';
 import { ProcessGraphView } from './processGraphView';
 import { OpenEOSignin } from './signin';
 import { normalizeSpatialExtent } from './templates';

@@ -48,7 +48,7 @@ import {
   getLatestOpenEOConnection,
   lastUsedOpenEOServer,
   listOpenEOConnections,
-} from '../features/layers/openeo/OpenEOTileLayer';
+} from '../features/layers/openeo/connection';
 import { SymbologyWidget } from '../features/layers/symbology/symbologyDialog';
 import { showMapRendererDialog } from '../features/map-renderer/mapRendererDialog';
 import { ObjectPropertiesWidget } from '../features/objectproperties/objectPropertiesDialog';

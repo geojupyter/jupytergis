@@ -1,6 +1,6 @@
 import { invalidateBackendCatalog } from '@/src/tools';
 
-import { openEOConnect, IOpenEOConnectionInfo } from './OpenEOTileLayer';
+import { openEOConnect, IOpenEOConnectionInfo } from './connection';
 
 /**
  * A user-defined process as stored on the backend. `GET /process_graphs`

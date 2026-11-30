@@ -10,7 +10,7 @@ import {
   loadOpenEOTile,
   openEOTileServiceUrl,
   openEOTileUrl,
-} from '@/src/features/layers/openeo/OpenEOTileLayer';
+} from '@/src/features/layers/openeo/connection';
 
 export interface IOpenEOTileSourceOptions
   extends DataTileOptions, IOpenEOTileServiceOptions {}

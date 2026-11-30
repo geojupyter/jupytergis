@@ -63,7 +63,7 @@ import { toLonLat, transformExtent } from 'ol/proj';
 import proj4 from 'proj4';
 
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
-import { openEOTileServiceUrl } from '@/src/features/layers/openeo/OpenEOTileLayer';
+import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
 import {
   grammarToMapLibreLayers,
   MapLibreSubLayerType,

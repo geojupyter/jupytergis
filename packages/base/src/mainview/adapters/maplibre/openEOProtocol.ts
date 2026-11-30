@@ -1,6 +1,6 @@
 import type { GetResourceResponse, RequestParameters } from 'maplibre-gl';
 
-import { loadOpenEOTile } from '@/src/features/layers/openeo/OpenEOTileLayer';
+import { loadOpenEOTile } from '@/src/features/layers/openeo/connection';
 
 import type { CogColorFunction } from './cogColorFunction';
 

@@ -1,6 +1,6 @@
 import { ProcessGraph, ProcessRegistry } from '@openeo/js-processgraphs';
 
-import type { IOpenEOConnectionInfo } from './OpenEOTileLayer';
+import type { IOpenEOConnectionInfo } from './connection';
 
 export interface IValidationError {
   code?: string;
@@ -254,9 +254,9 @@ export async function validateProcessGraph(
   parameters?: any[],
 ): Promise<IValidationError[]> {
   // Lazily imported so the pure validators above (used in unit tests) don't
-  // pull OpenEOTileLayer's @jupyterlab/apputils dependency into the module
+  // pull connection's @jupyterlab/apputils dependency into the module
   // graph. Only the backend pass needs a live connection.
-  const { openEOConnect } = await import('./OpenEOTileLayer');
+  const { openEOConnect } = await import('./connection');
   const connection = await openEOConnect(connectionInfo);
   const result = await connection.validateProcess({
     id: 'jp-openeo-validation',
