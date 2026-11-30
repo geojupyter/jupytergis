@@ -47,8 +47,11 @@ import {
 import { useIsMobile } from '@/src/shared/hooks/useIsMobile';
 import { isLightTheme } from '@/src/tools';
 import StatusBar from '@/src/workspace/statusbar/StatusBar';
+
+import { getFeatureIdentifier } from '../features/identify/utils/getFeatureIdentifier';
+import { openEOEvents } from '../features/layers/openeo/OpenEOTileLayer';
+import type { IStoryViewerPanelHandle } from '../features/story/StoryViewerPanel';
 import { ClientPointer } from './CollaboratorPointers';
-import TemporalSlider from './TemporalSlider';
 import { MainViewMapSurface } from './components/MainViewMapSurface';
 import { MainViewOverlayLayer } from './components/MainViewOverlayLayer';
 import { MainViewSidePanels } from './components/MainViewSidePanels';
@@ -81,10 +84,7 @@ import {
   VIEWPORT_SYNC_INTERVAL,
 } from './mapAdapter';
 import { setMapFeatures } from './mapFeaturesRegistry';
-import { getFeatureIdentifier } from '../features/identify/utils/getFeatureIdentifier';
-import { openEOEvents } from '../features/layers/openeo/OpenEOTileLayer';
-import type { IStoryViewerPanelHandle } from '../features/story/StoryViewerPanel';
-import type { IListStorySegmentTransition } from '../features/story/types/types';
+import TemporalSlider from './TemporalSlider';
 
 /** Duration of the initial ease-in when you start following someone. */
 const FOLLOW_JUMP_DURATION = 500;
@@ -123,8 +123,6 @@ interface IStates {
   isSpectaPresentation: boolean;
   initialLayersReady: boolean;
   identifyFeatureFloatersVersion: number;
-  /** List story segment handoff for the map stage overlay; null when off. */
-  segmentTransition: IListStorySegmentTransition | null;
   comparison: IMapLayerComparison | null;
   /** Feature whose attributes are being edited from the map context menu. */
   editedFeature: { featureId: string; attributes: IDict<any> } | null;
@@ -154,7 +152,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       //We need to observe the size to counteract
       //What the default jupyter plugin will try
       //To do dynamically with the width
-      const resizeObserver = new ResizeObserver(_ => {
+      const resizeObserver = new ResizeObserver(() => {
         el.style.setProperty('width', '100%');
         el.style.setProperty('max-width', '100%');
         el?.style.setProperty('left', '0px');
@@ -192,7 +190,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this._model.remoteUserChanged,
       this._model.viewportStateChanged,
     ];
-    remoteUserSignals.forEach(signal =>
+    remoteUserSignals.forEach((signal) =>
       signal.connect(this._handleRemoteUserChanged, this),
     );
     this._followDialogMirror = new FollowDialogMirror(this._model);
@@ -235,8 +233,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     // Keep draw UI/interactions in sync with the exclusive map mode.
     this._model.modeChanged.connect(this._handleModeChanged, this);
 
-    Promise.resolve().then(() => {
-      this._syncSettingsFromRegistry();
+    void Promise.resolve().then(() => {
+      void this._syncSettingsFromRegistry();
     });
 
     this.state = {
@@ -260,7 +258,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       isSpectaPresentation: this._model.isStoryPresentationActive(),
       initialLayersReady: false,
       identifyFeatureFloatersVersion: 0,
-      segmentTransition: null,
       comparison: null,
       editedFeature: null,
     };
@@ -390,7 +387,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this._model.remoteUserChanged,
       this._model.viewportStateChanged,
     ];
-    remoteUserSignals.forEach(signal =>
+    remoteUserSignals.forEach((signal) =>
       signal.disconnect(this._handleRemoteUserChanged, this),
     );
     this._followDialogMirror?.dispose();
@@ -462,7 +459,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     const layers = this._model.getLayers();
 
     this._initialLayersCount = Object.values(layers).filter(
-      layer => layer.type !== 'StorySegmentLayer',
+      (layer) => layer.type !== 'StorySegmentLayer',
     ).length;
 
     if (!this.divRef.current) {
@@ -493,9 +490,9 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           }
           this._updateFeatureFloaters();
         },
-        onCursorChange: cursor => {
+        onCursorChange: (cursor) => {
           this._cursorReadout = cursor;
-          this.setState(old => ({
+          this.setState((old) => ({
             ...old,
             cursorDisplay: toCursorDisplay(
               cursor,
@@ -510,48 +507,49 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           }
           this._contextMenu.open(event);
         },
-        onDrawLayerIdChange: layerId => {
-          this.setState(old =>
+        onDrawLayerIdChange: (layerId) => {
+          this.setState((old) =>
             old.currentDrawLayerId === layerId
               ? old
               : { ...old, currentDrawLayerId: layerId },
           );
         },
-        onDrawGeometryLabelChange: label =>
-          this.setState(old => ({
+        onDrawGeometryLabelChange: (label) =>
+          this.setState((old) => ({
             ...old,
             drawGeometryLabel: label,
           })),
         onAllLayersSettled: () => {
-          this.setState(old => ({ ...old, loadingLayer: false }));
+          this.setState((old) => ({ ...old, loadingLayer: false }));
         },
-        onLayerInserted: layerCount => {
+        onLayerInserted: (layerCount) => {
           if (
             !this.state.initialLayersReady &&
             layerCount >= this._initialLayersCount
           ) {
-            this.setState(old => ({ ...old, initialLayersReady: true }));
+            this.setState((old) => ({ ...old, initialLayersReady: true }));
           }
         },
         onLayerAddStarted: () => {
-          this.setState(old => ({ ...old, loadingLayer: true }));
+          this.setState((old) => ({ ...old, loadingLayer: true }));
+          this.setState((old) => ({ ...old, loadingLayer: true }));
         },
-        onLayerAddSettled: id => {
-          this.setState(old => ({ ...old, loadingLayer: false }));
+        onLayerAddSettled: () => {
+          this.setState((old) => ({ ...old, loadingLayer: false }));
         },
         onTileProgress: (loaded, total) => {
-          this.setState(old => ({ ...old, tileProgress: { loaded, total } }));
+          this.setState((old) => ({ ...old, tileProgress: { loaded, total } }));
         },
         onLayerError: (id, message) => {
           // greys the layer out
           setLayerError(this._model, id, String(message));
           const isDuplicate = this.state.loadingErrors.find(
-            item => item.id === id && item.error === message,
+            (item) => item.id === id && item.error === message,
           );
           if (isDuplicate) {
             return;
           }
-          this.setState(old => ({
+          this.setState((old) => ({
             loadingErrors: [
               ...old.loadingErrors,
               { id, error: message, index: -1 },
@@ -559,13 +557,13 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           }));
           void showErrorMessage('Failed to load layer', message);
         },
-        onLayerLoaded: id => {
+        onLayerLoaded: (id) => {
           clearLayerError(this._model, id);
         },
-        onSourceDataError: sourceId => {
+        onSourceDataError: (sourceId) => {
           this._model.sharedModel
             .getLayersBySource(sourceId)
-            .forEach(id =>
+            .forEach((id) =>
               setLayerError(
                 this._model,
                 id,
@@ -574,10 +572,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               ),
             );
         },
-        onSourceDataLoaded: sourceId => {
+        onSourceDataLoaded: (sourceId) => {
           this._model.sharedModel
             .getLayersBySource(sourceId)
-            .forEach(id => clearLayerError(this._model, id, 'warning'));
+            .forEach((id) => clearLayerError(this._model, id, 'warning'));
         },
         onClientPointerPositionChanged: () => {
           if (!this._mapAdapter) {
@@ -598,11 +596,11 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         JupyterGISModel.getOrderedLayerIds(this._model),
       );
       const options = this._model.getOptions();
-      this.updateOptions(options);
+      void this.updateOptions(options);
     }
 
     const viewProjection = this._mapAdapter.getProjection();
-    this.setState(old => ({
+    this.setState((old) => ({
       ...old,
       loading: false,
       viewProjection: viewProjection,
@@ -665,7 +663,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           return;
         }
 
-        this.setState(old => ({ ...old, editedFeature: feature }));
+        this.setState((old) => ({ ...old, editedFeature: feature }));
       },
     });
 
@@ -816,7 +814,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
   ): void => {
     const projectionInfo = this._mapAdapter?.setProjection(code);
     if (projectionInfo) {
-      this.setState(old => ({
+      this.setState((old) => ({
         ...old,
         viewProjection: projectionInfo,
         cursorDisplay: toCursorDisplay(
@@ -922,7 +920,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     return { disableEditing: false, shouldRebind: true };
   }
 
-  private _handleTemporalControllerActiveChanged(): void {
+  private _handleTemporalControllerActiveChanged = (): void => {
     const localState = this._model.localState;
     if (!localState) {
       return;
@@ -946,16 +944,16 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       isTemporalControllerActive && isSelectionValid;
 
     if (displayTemporalController !== this.state.displayTemporalController) {
-      this.setState(old => ({ ...old, displayTemporalController }));
+      this.setState((old) => ({ ...old, displayTemporalController }));
       this._mainViewModel.commands.notifyCommandChanged(
         CommandIDs.temporalController,
       );
     }
-  }
+  };
 
   private _followDialogMirror: FollowDialogMirror | null = null;
 
-  private _handleRemoteUserChanged(): void {
+  private _handleRemoteUserChanged = (): void => {
     const localState = this._model.localState;
     if (!localState) {
       return;
@@ -977,7 +975,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       }
 
       if (remoteState.user?.username !== this.state.remoteUser?.username) {
-        this.setState(old => ({
+        this.setState((old) => ({
           ...old,
           remoteUser: remoteState.user,
         }));
@@ -1016,7 +1014,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     // If we are unfollowing, reset to local viewport and clear follow UI.
     if (this.state.remoteUser !== null) {
-      this.setState(old => ({
+      this.setState((old) => ({
         ...old,
         remoteUser: null,
       }));
@@ -1028,9 +1026,9 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         );
       }
     }
-  }
+  };
 
-  private _handlePointerChanged(): void {
+  private _handlePointerChanged = (): void => {
     const clients = this._model.sharedModel.awareness.getStates() as Map<
       number,
       IJupyterGISClientState
@@ -1073,8 +1071,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       };
     });
 
-    this.setState(old => ({ ...old, clientPointers }));
-  }
+    this.setState((old) => ({ ...old, clientPointers }));
+  };
 
   private _onStoryPreviewActiveChanged = (): void => {
     this.setState({
@@ -1082,7 +1080,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     });
   };
 
-  private _onSharedOptionsChanged(): void {
+  private _onSharedOptionsChanged = (): void => {
     if (!this._mapAdapter) {
       return;
     }
@@ -1101,12 +1099,12 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     if (!this._isPositionInitialized) {
       const options = this._model.getOptions();
-      this.updateOptions(options);
+      void this.updateOptions(options);
       this._isPositionInitialized = true;
     }
 
     this._syncComparison();
-  }
+  };
 
   private _getMapAdapter(): IMapAdapter | undefined {
     return this._mapAdapter;
@@ -1134,7 +1132,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       clearLayerErrors(this._model);
 
       // Reset the loading state that the new adapter will report again
-      this.setState(old => ({
+      this.setState((old) => ({
         ...old,
         loading: true,
         loadingLayer: false,
@@ -1176,18 +1174,18 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     }
   }
 
-  private _onSettingsChanged(): void {
+  private _onSettingsChanged = (): void => {
     this.setState({ jgisSettings: this._model.jgisSettings });
 
     // Handle other settings changes (existing code)
     const enabled = this._model.jgisSettings.zoomButtonsEnabled;
     this._mapAdapter?.setZoomButtonsEnabled(enabled);
-  }
+  };
 
   private async updateOptions(options: IJGISOptions): Promise<void> {
     const projectionInfo = this._mapAdapter?.applyOptions(options);
     if (projectionInfo) {
-      this.setState(old => ({
+      this.setState((old) => ({
         ...old,
         viewProjection: projectionInfo,
         cursorDisplay: toCursorDisplay(
@@ -1199,18 +1197,18 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     }
   }
 
-  private _onViewChanged(
-    sender: ObservableMap<JSONValue>,
-    change: IObservableMap.IChangedArgs<JSONValue>,
-  ): void {
+  private _onViewChanged = (
+    _sender: ObservableMap<JSONValue>,
+    _change: IObservableMap.IChangedArgs<JSONValue>,
+  ): void => {
     // TODO SOMETHING
-  }
+  };
 
-  private _onLayersChanged(
+  private _onLayersChanged = (
     _: IJupyterGISDoc,
     change: IJGISLayerDocChange,
-  ): void {
-    change.layerChange?.forEach(change => {
+  ): void => {
+    change.layerChange?.forEach((change) => {
       const { id, oldValue: oldLayer, newValue: newLayer } = change;
       if (!this._mapAdapter) {
         return;
@@ -1232,7 +1230,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       const layerTree = JupyterGISModel.getOrderedLayerIds(this._model);
 
       if (layerTree.includes(id)) {
-        this._mapAdapter.updateLayer(id, newLayer, oldLayer);
+        void this._mapAdapter.updateLayer(id, newLayer, oldLayer);
 
         if (
           this._model.currentMode === 'drawing' &&
@@ -1244,20 +1242,20 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         void this._mapAdapter.updateLayers(layerTree);
       }
     });
-  }
+  };
 
-  private _onLayerTreeChange(
-    sender?: IJupyterGISDoc,
-    change?: IJGISLayerTreeDocChange,
-  ): void {
+  private _onLayerTreeChange = (
+    _sender?: IJupyterGISDoc,
+    _change?: IJGISLayerTreeDocChange,
+  ): void => {
     this._ready = false;
     // We can't properly use the change, because of the nested groups in the the shared
     // document which is flattened for the map tool.
-    this._mapAdapter?.updateLayers(
+    void this._mapAdapter?.updateLayers(
       JupyterGISModel.getOrderedLayerIds(this._model),
     );
     this._syncComparison();
-  }
+  };
 
   /** Hands the map the document's comparison, keeping the divider where it is. */
   private _syncComparison(): void {
@@ -1269,7 +1267,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     const current = this.state.comparison;
     // A compared layer may have been deleted since the comparison was stored.
     const isStoredComparisonUsable =
-      stored && stored.layers.every(id => this._model.getLayer(id));
+      stored && stored.layers.every((id) => this._model.getLayer(id));
 
     const comparison: IMapLayerComparison | null = isStoredComparisonUsable
       ? { layers: stored.layers, position: current?.position ?? 0.5 }
@@ -1309,10 +1307,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
    * the user signed in stay broken because their constructor already
    * threw on the empty cache.
    */
-  private _onOpenEOConnected(
+  private _onOpenEOConnected = (
     _: unknown,
     { serverUrl }: { serverUrl: string },
-  ): void {
+  ): void => {
     const sources = this._model.sharedModel.sources ?? {};
     for (const [sourceId, source] of Object.entries(sources)) {
       if (source?.type !== 'OpenEOTileSource') {
@@ -1334,13 +1332,13 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         void this._mapAdapter?.updateSource(sourceId, source);
       }
     }
-  }
+  };
 
-  private _onSourcesChange(
+  private _onSourcesChange = (
     _: IJupyterGISDoc,
     change: IJGISSourceDocChange,
-  ): void {
-    change.sourceChange?.forEach(srcChange => {
+  ): void => {
+    change.sourceChange?.forEach((srcChange) => {
       if (!srcChange.newValue || Object.keys(srcChange.newValue).length === 0) {
         this._mapAdapter?.removeSource(srcChange.id);
         return;
@@ -1362,17 +1360,17 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       void this._mapAdapter?.updateSource(srcChange.id, source);
     });
 
-    this.setState(old => ({
+    this.setState((old) => ({
       ...old,
       identifyFeatureFloatersVersion: old.identifyFeatureFloatersVersion + 1,
     }));
-  }
+  };
 
   private _onSharedModelStateChange = (
     _: any,
     change: IJupyterGISDocChange,
   ) => {
-    const changedState = change.stateChange?.map(value => value.name);
+    const changedState = change.stateChange?.map((value) => value.name);
     if (!changedState?.includes('path') || !this._mapAdapter) {
       return;
     }
@@ -1387,7 +1385,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
   };
 
   private _handleIdentifiedFeaturesChanged = (): void => {
-    this.setState(old => ({
+    this.setState((old) => ({
       ...old,
       identifyFeatureFloatersVersion: old.identifyFeatureFloatersVersion + 1,
     }));
@@ -1465,9 +1463,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       const deltaY = accumulatedDeltaY;
       accumulatedDeltaY = 0;
 
-      // Don't want to handle next/prev logic in list mode
+      // Vertical scroll is the browser scrolling the virtualizer element.
       if (isVerticalScrollPresentation(getStoryPresentationMode(storyType))) {
-        scrollContainer.scrollBy({ top: deltaY });
         return;
       }
 
@@ -1493,9 +1490,13 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           return;
         }
         segmentChangeInProgress = true;
-        isScrollingDown
-          ? currentPanelHandle.handleNext()
-          : currentPanelHandle.handlePrev();
+
+        if (isScrollingDown) {
+          currentPanelHandle.handleNext();
+        } else {
+          currentPanelHandle.handlePrev();
+        }
+
         return;
       }
 
@@ -1504,20 +1505,17 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     const handleScroll = (event: Event) => {
       const wheelEvent = event as WheelEvent;
-
-      // A map segment card taller than the stage scrolls its own text first;
-      // the story only takes the wheel once the card reaches its edge.
-      const card = (event.target as Element | null)?.closest?.(
-        '.jgis-story-map-overlay-content',
+      const verticalScroll = isVerticalScrollPresentation(
+        getStoryPresentationMode(
+          this._model.getSelectedStory().story?.storyType,
+        ),
       );
-      if (card && wheelEvent.deltaY !== 0 && !wheelEvent.ctrlKey) {
-        const canScroll =
-          wheelEvent.deltaY > 0
-            ? card.scrollTop + card.clientHeight < card.scrollHeight - 1
-            : card.scrollTop > 0;
-        if (canScroll) {
-          return;
+
+      if (verticalScroll) {
+        if (wheelEvent.ctrlKey) {
+          event.preventDefault();
         }
+        return;
       }
 
       event.preventDefault();
@@ -1616,7 +1614,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       }
     });
 
-    this.setState(old => ({ ...old, annotations: newState }));
+    this.setState((old) => ({ ...old, annotations: newState }));
   };
 
   private _computeAnnotationPosition(annotation: IAnnotation) {
@@ -1629,7 +1627,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
   }
 
   private _updateAnnotation() {
-    Object.keys(this.state.annotations).forEach(key => {
+    Object.keys(this.state.annotations).forEach((key) => {
       const el = document.getElementById(key);
       if (el) {
         const annotation = this._model.annotationModel?.getAnnotation(key);
@@ -1650,11 +1648,11 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this._model.localState?.identifiedFeatures?.value ?? [];
 
     const drawEntries = identifiedFeatures.filter(
-      entry => entry.floaterOpen === true,
+      (entry) => entry.floaterOpen === true,
     );
 
     const visibleFeatures = drawEntries
-      .map(entry => {
+      .map((entry) => {
         const featureId = getFeatureIdentifier(entry.feature);
         if (!featureId) {
           return undefined;
@@ -1686,7 +1684,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     );
   }
 
-  private _triggerLayerUpdate(_: IJupyterGISModel, args: string) {
+  private _triggerLayerUpdate = (_: IJupyterGISModel, args: string) => {
     // ? could send just the filters object and modify that instead of emitting whole layer
     const json = JSON.parse(args);
     const { layerId, layer: jgisLayer } = json;
@@ -1694,31 +1692,25 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       typeof jgisLayer?.type === 'string' && jgisLayer.type.includes('Source');
 
     if (isSourceType) {
-      this._mapAdapter?.updateSource(layerId, jgisLayer);
+      void this._mapAdapter?.updateSource(layerId, jgisLayer);
     }
     if (!jgisLayer) {
       this._log('error', 'Failed to update layer -- layer not found');
       return;
     }
-    this._mapAdapter?.updateLayer(layerId, jgisLayer);
-  }
+    void this._mapAdapter?.updateLayer(layerId, jgisLayer);
+  };
 
   private _handleThemeChange = (): void => {
     const lightTheme = isLightTheme();
 
     // TODO SOMETHING
 
-    this.setState(old => ({ ...old, lightTheme }));
+    this.setState((old) => ({ ...old, lightTheme }));
   };
 
   private _handleWindowResize = (): void => {
     // TODO SOMETHING
-  };
-
-  private _handleSegmentTransitionChange = (
-    payload: IListStorySegmentTransition | null,
-  ): void => {
-    this.setState({ segmentTransition: payload });
   };
 
   private _handleSpectaTouchStart = (e: React.TouchEvent): void => {
@@ -1760,7 +1752,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
   private _handleModeChanged = (): void => {
     const isDrawing = this._model.currentMode === 'drawing';
-    this.setState(old => ({ ...old, isDrawing }));
+    this.setState((old) => ({ ...old, isDrawing }));
 
     this._mapAdapter?.handleDrawModeChanged(isDrawing);
     if (isDrawing) {
@@ -1800,7 +1792,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
   };
 
   private _handleEditedFeatureClose = (): void => {
-    this.setState(old => ({ ...old, editedFeature: null }));
+    this.setState((old) => ({ ...old, editedFeature: null }));
   };
 
   /**
@@ -1835,7 +1827,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           left={screenPosition.x}
           top={screenPosition.y}
         >
-          <AnnotationFloater itemId={key} annotationModel={annotationModel} />
+          <AnnotationFloater
+            itemId={key}
+            annotationModel={annotationModel}
+          />
         </PositionedFloater>
       );
     });
@@ -1866,9 +1861,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     );
   }
 
-  private _onFeatureStoresChanged() {
+  private _onFeatureStoresChanged = () =>
     this._mapAdapter?.onFeatureStoresChanged();
-  }
 
   render(): JSX.Element {
     const {
@@ -1889,7 +1883,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       loadingLayer,
       tileProgress,
       remoteUser,
-      segmentTransition,
       viewProjection,
     } = this.state;
     const { isMobile } = this.props;
@@ -1926,9 +1919,15 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           />
         ) : null}
 
-        <div className="jGIS-Mainview-Container" ref={this.props.containerRef}>
+        <div
+          className="jGIS-Mainview-Container"
+          ref={this.props.containerRef}
+        >
           {displayTemporalController ? (
-            <TemporalSlider model={this._model} filterStates={filterStates} />
+            <TemporalSlider
+              model={this._model}
+              filterStates={filterStates}
+            />
           ) : null}
           <MainViewMapSurface
             mainViewRef={this.mainViewRef}
@@ -1943,7 +1942,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               model={this._model}
               storyPresentationMode={storyPresentationMode}
               isMobile={isMobile}
-              segmentTransition={segmentTransition}
               initialLayersReady={initialLayersReady}
               isSpectaPresentation={isSpectaPresentation}
               stageRef={this.divRef}
@@ -1953,7 +1951,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               storyViewerPanelRef={this.storyViewerPanelRef}
               addLayer={this._addLayerForPanels}
               removeLayer={this._removeLayerForPanels}
-              onSegmentTransitionChange={this._handleSegmentTransitionChange}
               onSegmentTransitionEnd={this._clearStoryScrollGuard}
             />
             {showSidePanels ? (
@@ -1987,14 +1984,14 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               loading={loadingLayer}
               tileProgress={tileProgress}
               projection={viewProjection}
-              onProjectionChange={code =>
+              onProjectionChange={(code) =>
                 this._model.projectionChangedSignal.emit(code)
               }
               cursor={cursorDisplay}
               cursorCoordMode={cursorCoordMode}
-              onCursorCoordModeChange={mode => {
+              onCursorCoordModeChange={(mode) => {
                 saveCursorCoordMode(mode);
-                this.setState(old => ({
+                this.setState((old) => ({
                   ...old,
                   cursorCoordMode: mode,
                   cursorDisplay: toCursorDisplay(
@@ -2099,7 +2096,11 @@ function MainViewWithObserver(
   }, [isMobile]);
 
   return (
-    <MainView {...props} isMobile={isMobile} containerRef={containerRef} />
+    <MainView
+      {...props}
+      isMobile={isMobile}
+      containerRef={containerRef}
+    />
   );
 }
 

@@ -1,6 +1,7 @@
 import type { GetResourceResponse, RequestParameters } from 'maplibre-gl';
 
 import { loadOpenEOTile } from '@/src/features/layers/openeo/OpenEOTileLayer';
+
 import type { CogColorFunction } from './cogColorFunction';
 
 const PROTOCOL = 'openeo://';
@@ -38,7 +39,7 @@ function imageBands(image: ImageBitmap): Float32Array {
   context.drawImage(image, 0, 0);
   const { data } = context.getImageData(0, 0, TILE_SIZE, TILE_SIZE);
   // OpenLayers reads image bands as 0 to 1.
-  return Float32Array.from(data, value => value / 255);
+  return Float32Array.from(data, (value) => value / 255);
 }
 
 function bandsAsColor(pixel: ArrayLike<number>, color: Uint8ClampedArray) {
