@@ -12,6 +12,6 @@ module.exports = {
   },
   // Transform ESM-only packages that have no CommonJS build
   transformIgnorePatterns: [
-    '/node_modules/(?!(py2vega-ts|proj-codes|vega2ol|vega-.*|d3-.*|@jupyter/ydoc|ol)/)',
+    '/node_modules/(?!(py2vega-ts|proj-codes|vega2ol|vega-.*|d3-.*|@jupyter/ydoc|ol|rbush|quickselect|earcut)/)',
   ],
 };
