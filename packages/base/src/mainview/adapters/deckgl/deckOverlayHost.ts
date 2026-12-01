@@ -1,6 +1,7 @@
 import { MapLibreOverlay } from '@deck.gl/maplibre';
 import type {
   IJGISSource,
+  IImageSource,
   IJupyterGISModel,
   IPolygonSource,
   IGeoJSONSource,
@@ -8,19 +9,20 @@ import type {
 import { PathExt } from '@jupyterlab/coreutils';
 import type { Map as MlMap } from 'maplibre-gl';
 
-import { errorMessage, fetchWithProxies } from '@/src/tools';
+import { errorMessage, fetchWithProxies, loadFile } from '@/src/tools';
 
 import {
   buildDeckOverlayLayers,
   DECK_OVERLAY_LAYER_TYPES,
   JSON_RECORD_SOURCES,
   makeCachedGetter,
+  type DeckImageData,
   type LogFn,
   type RecordGetter,
 } from './createDeckLayers';
 
 /**
- * Hosts a MapLibreOverlay and builds Polygon/GeoJson deck layers for
+ * Hosts a MapLibreOverlay and builds Polygon/GeoJson/Image deck layers for
  * the MapLibre adapter.
  */
 export class DeckOverlayHost {
@@ -101,6 +103,48 @@ export class DeckOverlayHost {
       return true;
     }
 
+    if (source.type === 'ImageSource') {
+      if (this._imageData.has(id)) {
+        return true;
+      }
+
+      const parameters = source.parameters as IImageSource | undefined;
+      if (!parameters?.path || !parameters.coordinates?.length) {
+        this._log(
+          'error',
+          `MapLibreDeck: image source "${source.name ?? id}" needs path and coordinates.`,
+        );
+
+        return false;
+      }
+
+      try {
+        const url = await loadFile({
+          filepath: parameters.path,
+          type: 'ImageSource',
+          model: this._model,
+        });
+        const left = Math.min(...parameters.coordinates.map((c) => c[0]));
+        const bottom = Math.min(...parameters.coordinates.map((c) => c[1]));
+        const right = Math.max(...parameters.coordinates.map((c) => c[0]));
+        const top = Math.max(...parameters.coordinates.map((c) => c[1]));
+
+        this._imageData.set(id, {
+          url,
+          bounds: [left, bottom, right, top],
+        });
+
+        return true;
+      } catch (error) {
+        this._log(
+          'error',
+          `MapLibreDeck: image source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
+        );
+        
+        return false;
+      }
+    }
+
     return false;
   }
 
@@ -117,6 +161,7 @@ export class DeckOverlayHost {
   removeSource(id: string): void {
     this._jsonRecords.delete(id);
     this._geoJsonData.delete(id);
+    this._imageData.delete(id);
   }
 
   syncLayers(layerIds: string[]): void {
@@ -132,6 +177,7 @@ export class DeckOverlayHost {
     const ctx = {
       jsonRecords: this._jsonRecords,
       geoJsonData: this._geoJsonData,
+      imageData: this._imageData,
       getSource: (id: string) => this._model.getSource(id),
       getter: this._getter,
       log: this._log,
@@ -248,6 +294,7 @@ export class DeckOverlayHost {
   private _layerIds: string[] = [];
   private _jsonRecords = new Map<string, unknown[]>();
   private _geoJsonData = new Map<string, unknown>();
+  private _imageData = new Map<string, DeckImageData>();
   private _getters = new Map<string, RecordGetter>();
   private _getter: (expression: string) => RecordGetter;
 }

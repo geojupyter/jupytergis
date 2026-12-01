@@ -11,6 +11,7 @@ import type {
   IHillshadeLayer,
   IIdentifiedFeature,
   IIdentifiedFeatureEntry,
+  IImageSource,
   IJGISLayer,
   IJGISOptions,
   IJGISSource,
@@ -529,6 +530,18 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'ImageSource': {
+          const ok = await this._deckOverlay?.ensureSource(id, source);
+          if (!ok) {
+            throw new Error(
+              `Deck source "${source.name ?? id}" could not be loaded.`,
+            );
+          }
+
+          this._cacheImageSourceBounds(id);
+          break;
+        }
+
         case 'VectorTileSource': {
           const sourceParameters = source.parameters as IVectorTileSource;
 
@@ -707,7 +720,10 @@ export class MapLibreAdapter implements IMapAdapter {
       return;
     }
 
-    if (!JSON_RECORD_SOURCES.has(source.type)) {
+    if (
+      !JSON_RECORD_SOURCES.has(source.type) &&
+      source.type !== 'ImageSource'
+    ) {
       this._trackSourceExtZoom(id, source.type);
     }
 
@@ -809,7 +825,8 @@ export class MapLibreAdapter implements IMapAdapter {
     this.removeSource(sourceId);
     await this.addSource(sourceId, source);
 
-    const deckOnlySource = JSON_RECORD_SOURCES.has(source.type);
+    const deckOnlySource =
+      JSON_RECORD_SOURCES.has(source.type) || source.type === 'ImageSource';
     if (!deckOnlySource && !this._map.getSource(sourceId)) {
       for (const { layerId } of placements) {
         this.removeLayer(layerId);
@@ -1531,6 +1548,10 @@ export class MapLibreAdapter implements IMapAdapter {
 
       if (source.type === 'PolygonSource') {
         this._cachePolygonSourceBounds(sourceId);
+      }
+
+      if (source.type === 'ImageSource') {
+        this._cacheImageSourceBounds(sourceId);
       }
 
       this._layerSubIds.set(id, []);
@@ -2428,8 +2449,9 @@ export class MapLibreAdapter implements IMapAdapter {
       }
 
       case 'GeoTiffSource':
-      case 'PolygonSource': {
-        // GeoTIFF: TileJSON bounds. Polygon: computed when the source loaded.
+      case 'PolygonSource':
+      case 'ImageSource': {
+        // GeoTIFF: TileJSON bounds. Polygon/Image: computed when the source loaded.
         const bounds = this._sourceBounds.get(sourceId);
         return bounds ? [...bounds] : undefined;
       }
@@ -2437,6 +2459,23 @@ export class MapLibreAdapter implements IMapAdapter {
       default:
         return undefined;
     }
+  }
+
+  /** Cache lng/lat extent for a loaded ImageSource into `_sourceBounds`. */
+  private _cacheImageSourceBounds(sourceId: string): void {
+    const coordinates = (
+      this._model.getSource(sourceId)?.parameters as IImageSource | undefined
+    )?.coordinates;
+    if (!coordinates?.length) {
+      this._sourceBounds.delete(sourceId);
+      return;
+    }
+
+    const left = Math.min(...coordinates.map((c) => c[0]));
+    const bottom = Math.min(...coordinates.map((c) => c[1]));
+    const right = Math.max(...coordinates.map((c) => c[0]));
+    const top = Math.max(...coordinates.map((c) => c[1]));
+    this._sourceBounds.set(sourceId, [left, bottom, right, top]);
   }
 
   /** Cache lng/lat extent for a loaded PolygonSource into `_sourceBounds`. */
