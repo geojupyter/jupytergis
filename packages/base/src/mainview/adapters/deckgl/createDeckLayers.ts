@@ -354,7 +354,6 @@ export function createImageLayer(
 
 /**
  * Build deck.gl overlay layers for the given document layer ids.
- * Only Polygon / GeoJson / Image are produced; other types are skipped.
  */
 export function buildDeckOverlayLayers(
   layerIds: string[],
@@ -378,7 +377,8 @@ export function buildDeckOverlayLayers(
 
         break;
       }
-      case 'GeoJsonLayer': {
+      case 'GeoJsonLayer':
+      case 'VectorLayer': {
         const created = createGeoJsonLayer(id, layer, ctx);
         if (created) {
           layers.push(created);

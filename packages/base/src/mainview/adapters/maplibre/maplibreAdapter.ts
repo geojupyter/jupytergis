@@ -542,6 +542,25 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'ShapefileSource': {
+          const ok = await this._deckOverlay?.ensureSource(id, source);
+          if (!ok) {
+            throw new Error(
+              `Deck source "${source.name ?? id}" could not be loaded.`,
+            );
+          }
+
+          const data = this._deckOverlay?.getGeoJsonData(id);
+          if (data) {
+            this._geojsonData.set(
+              id,
+              data as GeoJSONFeature | FeatureCollection,
+            );
+          }
+
+          break;
+        }
+
         case 'VectorTileSource': {
           const sourceParameters = source.parameters as IVectorTileSource;
 
@@ -722,7 +741,8 @@ export class MapLibreAdapter implements IMapAdapter {
 
     if (
       !JSON_RECORD_SOURCES.has(source.type) &&
-      source.type !== 'ImageSource'
+      source.type !== 'ImageSource' &&
+      source.type !== 'ShapefileSource'
     ) {
       this._trackSourceExtZoom(id, source.type);
     }
@@ -826,7 +846,9 @@ export class MapLibreAdapter implements IMapAdapter {
     await this.addSource(sourceId, source);
 
     const deckOnlySource =
-      JSON_RECORD_SOURCES.has(source.type) || source.type === 'ImageSource';
+      JSON_RECORD_SOURCES.has(source.type) ||
+      source.type === 'ImageSource' ||
+      source.type === 'ShapefileSource';
     if (!deckOnlySource && !this._map.getSource(sourceId)) {
       for (const { layerId } of placements) {
         this.removeLayer(layerId);
@@ -1522,7 +1544,7 @@ export class MapLibreAdapter implements IMapAdapter {
       return;
     }
 
-    if (this._deckOverlay?.isDeckLayerType(layer.type)) {
+    if (this._deckOverlay?.isDeckBacked(layer)) {
       const ok = await this._deckOverlay.ensureSource(sourceId, source);
       if (!ok) {
         this._log(
@@ -1544,6 +1566,16 @@ export class MapLibreAdapter implements IMapAdapter {
           sourceId,
           this._geojsonData.get(sourceId),
         );
+      }
+
+      if (source.type === 'ShapefileSource') {
+        const data = this._deckOverlay.getGeoJsonData(sourceId);
+        if (data) {
+          this._geojsonData.set(
+            sourceId,
+            data as GeoJSONFeature | FeatureCollection,
+          );
+        }
       }
 
       if (source.type === 'PolygonSource') {
@@ -1777,7 +1809,7 @@ export class MapLibreAdapter implements IMapAdapter {
     layer: IJGISLayer,
     oldLayer?: IDict,
   ): Promise<void> {
-    if (this._deckOverlay?.isDeckLayerType(layer.type)) {
+    if (this._deckOverlay?.isDeckBacked(layer)) {
       if (!this._layerSubIds.has(id)) {
         this._log(
           'error',
@@ -2421,6 +2453,7 @@ export class MapLibreAdapter implements IMapAdapter {
   ): number[] | undefined {
     switch (sourceType) {
       case 'GeoJSONSource':
+      case 'ShapefileSource':
         return this._computeGeoJsonExtent(sourceId);
 
       case 'RasterSource':
@@ -2461,7 +2494,6 @@ export class MapLibreAdapter implements IMapAdapter {
     }
   }
 
-  /** Cache lng/lat extent for a loaded ImageSource into `_sourceBounds`. */
   private _cacheImageSourceBounds(sourceId: string): void {
     const coordinates = (
       this._model.getSource(sourceId)?.parameters as IImageSource | undefined

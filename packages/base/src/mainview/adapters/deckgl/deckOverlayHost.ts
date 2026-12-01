@@ -1,9 +1,11 @@
 import { MapLibreOverlay } from '@deck.gl/maplibre';
 import type {
+  IJGISLayer,
   IJGISSource,
   IImageSource,
   IJupyterGISModel,
   IPolygonSource,
+  IShapefileSource,
   IGeoJSONSource,
 } from '@jupytergis/schema';
 import { PathExt } from '@jupyterlab/coreutils';
@@ -23,7 +25,7 @@ import {
 
 /**
  * Hosts a MapLibreOverlay and builds Polygon/GeoJson/Image deck layers for
- * the MapLibre adapter.
+ * the MapLibre adapter. VectorLayer+ShapefileSource is also deck-backed.
  */
 export class DeckOverlayHost {
   constructor(model: IJupyterGISModel, log: LogFn) {
@@ -58,6 +60,23 @@ export class DeckOverlayHost {
 
   isDeckLayerType(type: string): boolean {
     return DECK_OVERLAY_LAYER_TYPES.has(type);
+  }
+
+  /** Deck-native types, or VectorLayer backed by a ShapefileSource. */
+  isDeckBacked(layer: IJGISLayer): boolean {
+    if (this.isDeckLayerType(layer.type)) {
+      return true;
+    }
+
+    if (layer.type !== 'VectorLayer') {
+      return false;
+    }
+
+    const sourceId = (layer.parameters as { source?: string } | undefined)
+      ?.source;
+    const source = sourceId ? this._model.getSource(sourceId) : undefined;
+
+    return source?.type === 'ShapefileSource';
   }
 
   async ensureSource(id: string, source: IJGISSource): Promise<boolean> {
@@ -145,12 +164,51 @@ export class DeckOverlayHost {
       }
     }
 
+    if (source.type === 'ShapefileSource') {
+      if (this._geoJsonData.has(id)) {
+        return true;
+      }
+
+      const parameters = source.parameters as IShapefileSource | undefined;
+      if (!parameters?.path) {
+        this._log(
+          'error',
+          `MapLibreDeck: shapefile source "${source.name ?? id}" needs a path.`,
+        );
+
+        return false;
+      }
+
+      try {
+        const geojson = await loadFile({
+          filepath: parameters.path,
+          type: 'ShapefileSource',
+          model: this._model,
+        });
+        const data = Array.isArray(geojson) ? geojson[0] : geojson;
+        this._geoJsonData.set(id, data);
+
+        return true;
+      } catch (error) {
+        this._log(
+          'error',
+          `MapLibreDeck: shapefile source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
+        );
+
+        return false;
+      }
+    }
+
     return false;
   }
 
   /** Prefer already-loaded GeoJSON (e.g. MapLibre native source cache). */
   setGeoJsonData(id: string, data: unknown): void {
     this._geoJsonData.set(id, data);
+  }
+
+  getGeoJsonData(id: string): unknown | undefined {
+    return this._geoJsonData.get(id);
   }
 
   /** Loaded JSON-record payloads for PolygonSource (and similar). */
@@ -171,7 +229,8 @@ export class DeckOverlayHost {
 
     this._layerIds = layerIds.filter((id) => {
       const layer = this._model.getLayer(id);
-      return layer && this.isDeckLayerType(layer.type);
+
+      return layer !== undefined && this.isDeckBacked(layer);
     });
 
     const ctx = {

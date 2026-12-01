@@ -31,7 +31,7 @@ const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     VectorTileSource: true,
     GeoJSONSource: true,
     ImageSource: true,
-    ShapefileSource: false,
+    ShapefileSource: true,
     GeoTiffSource: true,
     GeoZarrSource: false,
     GeoPackageVectorSource: false,
