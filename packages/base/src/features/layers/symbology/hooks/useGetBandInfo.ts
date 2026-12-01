@@ -2,7 +2,7 @@ import { IJGISLayer, IJupyterGISModel } from '@jupytergis/schema';
 import { fromArrayBuffer, fromUrl, fromBlob } from 'geotiff';
 import { useEffect, useState } from 'react';
 
-import { openEOTileUrl } from '@/src/features/layers/openeo/OpenEOTileLayer';
+import { openEOTileUrl } from '@/src/features/layers/openeo/connection';
 import { maybeProxied } from '@/src/shared/proxy';
 import { loadFile } from '@/src/tools';
 

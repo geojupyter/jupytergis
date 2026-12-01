@@ -49,7 +49,7 @@ import { isLightTheme } from '@/src/tools';
 import StatusBar from '@/src/workspace/statusbar/StatusBar';
 
 import { getFeatureIdentifier } from '../features/identify/utils/getFeatureIdentifier';
-import { openEOEvents } from '../features/layers/openeo/OpenEOTileLayer';
+import { openEOEvents } from '../features/layers/openeo/connection';
 import type { IStoryViewerPanelHandle } from '../features/story/StoryViewerPanel';
 import { ClientPointer } from './CollaboratorPointers';
 import { MainViewMapSurface } from './components/MainViewMapSurface';

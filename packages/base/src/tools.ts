@@ -22,7 +22,7 @@ import LAYER_GALLERY from '@/_generated/layer_gallery.json';
 import {
   openEOConnect,
   IOpenEOConnectionInfo,
-} from '@/src/features/layers/openeo/OpenEOTileLayer';
+} from '@/src/features/layers/openeo/connection';
 import { DEFAULT_STROKE_WIDTH } from '@/src/features/layers/symbology/colorRampUtils';
 import { maybeProxied } from '@/src/shared/proxy';
 
