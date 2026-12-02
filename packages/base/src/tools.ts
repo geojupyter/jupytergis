@@ -808,9 +808,8 @@ export const loadFile = async (fileInfo: {
           return cached.file;
         }
 
-        const { asyncBufferFromUrl, parquetReadObjects } = await import(
-          'hyparquet'
-        );
+        const { asyncBufferFromUrl, parquetReadObjects } =
+          await import('hyparquet');
         const file = await asyncBufferFromUrl({ url: filepath });
         const rows = await parquetReadObjects({ file, compressors });
         const geojson = {
