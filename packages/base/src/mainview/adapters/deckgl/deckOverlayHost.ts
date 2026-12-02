@@ -159,7 +159,7 @@ export class DeckOverlayHost {
           'error',
           `MapLibreDeck: image source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
         );
-        
+
         return false;
       }
     }
@@ -207,7 +207,7 @@ export class DeckOverlayHost {
     this._geoJsonData.set(id, data);
   }
 
-  getGeoJsonData(id: string): unknown | undefined {
+  getGeoJsonData(id: string): unknown {
     return this._geoJsonData.get(id);
   }
 
