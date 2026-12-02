@@ -1,7 +1,6 @@
 import {
   showErrorMessage,
   Dialog,
-  Notification,
   ReactWidget,
   showDialog,
 } from '@jupyterlab/apputils';
@@ -517,20 +516,7 @@ export function openEOTileUrl(
     .replace('{x}', String(x));
 }
 
-/**
- * Surface a tile-load failure as a JupyterLab toast, deduped so a
- * panned area with N broken tiles doesn't fire N notifications. Each
- * distinct error message reappears at most once per cooldown window.
- */
-const _lastTileErrors = new Map<string, number>();
 function reportOpenEOTileError(message: string): void {
-  const now = Date.now();
-  const last = _lastTileErrors.get(message) ?? 0;
-  if (now - last < 5000) {
-    return;
-  }
-  _lastTileErrors.set(message, now);
-  Notification.error(`OpenEO layer: ${message}`, { autoClose: 6000 });
   // eslint-disable-next-line no-console
   console.warn('[openeo] tile load error:', message);
 }
