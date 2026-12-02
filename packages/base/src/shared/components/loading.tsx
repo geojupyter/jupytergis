@@ -1,5 +1,8 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  FontAwesomeIcon,
+  type FontAwesomeIconProps,
+} from '@fortawesome/react-fontawesome';
 import React from 'react';
 
 type FontAwesomeIconSize =
@@ -19,17 +22,24 @@ type FontAwesomeIconSize =
   | '8x'
   | '9x'
   | '10x';
+
+const DEFAULT_STYLE: FontAwesomeIconProps['style'] = {
+  margin: 'auto',
+  padding: '1rem',
+};
+
 interface ILoadingIcon {
   size?: FontAwesomeIconSize;
-  style?: React.CSSProperties;
+  style?: FontAwesomeIconProps['style'];
   className?: string;
 }
+
 export const LoadingIcon: React.FC<ILoadingIcon> = (props) => (
   <FontAwesomeIcon
     icon={faSpinner}
     spin
     size={props.size || 'xl'}
-    style={props.style || { margin: 'auto', padding: '1rem' }}
+    style={props.style ?? DEFAULT_STYLE}
     className={props.className}
   />
 );
