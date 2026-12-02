@@ -83,7 +83,7 @@
     "css-loader": "^6.7.1",
     "mkdirp": "^1.0.3",
     "npm-run-all": "^4.1.5",
-    "rimraf": "^3.0.2",
+    "rimraf": "6.1.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "yjs": "^13.5.0"
   },

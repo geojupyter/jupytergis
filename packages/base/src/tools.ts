@@ -808,18 +808,21 @@ export const loadFile = async (fileInfo: {
           return cached.file;
         }
 
-        const { asyncBufferFromUrl, toGeoJson } = await import('geoparquet');
-
+        const { asyncBufferFromUrl, parquetReadObjects } =
+          await import('hyparquet');
         const file = await asyncBufferFromUrl({ url: filepath });
-        const geojson = await toGeoJson({ file });
+        const rows = await parquetReadObjects({ file, compressors });
+        const geojson = {
+          type: 'FeatureCollection',
+          features: rows.map(({ geometry, ...properties }) => ({
+            type: 'Feature',
+            geometry,
+            properties,
+          })),
+        };
 
-        if (geojson) {
-          await saveToIndexedDB(filepath, geojson);
-          return geojson;
-        }
-
-        void showErrorMessage('Network error', `Failed to fetch ${filepath}`);
-        throw new Error(`Failed to fetch ${filepath}`);
+        await saveToIndexedDB(filepath, geojson);
+        return geojson;
       }
 
       default: {
@@ -950,9 +953,20 @@ export const loadFile = async (fileInfo: {
           }
         }
 
-        const { toGeoJson } = await import('geoparquet');
+        const { parquetReadObjects } = await import('hyparquet');
+        const rows = await parquetReadObjects({
+          file: buffer,
+          compressors,
+        });
 
-        return await toGeoJson({ file: buffer, compressors });
+        return {
+          type: 'FeatureCollection',
+          features: rows.map(({ geometry, ...properties }) => ({
+            type: 'Feature',
+            geometry,
+            properties,
+          })),
+        };
       }
 
       default: {
