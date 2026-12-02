@@ -80,6 +80,7 @@ function deckContext(
   return {
     jsonRecords: new Map([['src', records]]),
     geoJsonData: new Map(),
+    imageData: new Map(),
     getSource: () =>
       ({
         type: 'PolygonSource',

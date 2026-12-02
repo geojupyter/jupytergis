@@ -1,10 +1,12 @@
 import {
+  BitmapLayer,
   GeoJsonLayer,
   PolygonLayer,
   type GeoJsonLayerProps,
 } from '@deck.gl/layers';
 import type {
   IGeoJsonLayer,
+  IImageLayer,
   IJGISLayer,
   IJGISSource,
   IPolygonLayer,
@@ -25,7 +27,13 @@ export const JSON_RECORD_SOURCES = new Set(['PolygonSource']);
 export const DECK_OVERLAY_LAYER_TYPES = new Set([
   'PolygonLayer',
   'GeoJsonLayer',
+  'ImageLayer',
 ]);
+
+export type DeckImageData = {
+  url: string;
+  bounds: [number, number, number, number];
+};
 
 type LngLat = [longitude: number, latitude: number];
 
@@ -39,6 +47,7 @@ export type LogFn = (
 export interface IDeckLayerBuildContext {
   jsonRecords: Map<string, unknown[]>;
   geoJsonData: Map<string, unknown>;
+  imageData: Map<string, DeckImageData>;
   getSource: (id: string) => IJGISSource | undefined;
   getter: (expression: string) => RecordGetter;
   log: LogFn;
@@ -320,9 +329,31 @@ export function createGeoJsonLayer(
   });
 }
 
+export function createImageLayer(
+  id: string,
+  layer: IJGISLayer,
+  ctx: IDeckLayerBuildContext,
+): BitmapLayer | undefined {
+  const parameters = layer.parameters as IImageLayer | undefined;
+  const data = parameters?.source
+    ? ctx.imageData.get(parameters.source)
+    : undefined;
+
+  if (!data) {
+    return undefined;
+  }
+
+  return new BitmapLayer({
+    id,
+    image: data.url,
+    bounds: data.bounds,
+    opacity: parameters?.opacity,
+    visible: layer.visible ?? true,
+  });
+}
+
 /**
  * Build deck.gl overlay layers for the given document layer ids.
- * Only Polygon / GeoJson are produced; other types are skipped.
  */
 export function buildDeckOverlayLayers(
   layerIds: string[],
@@ -343,13 +374,24 @@ export function buildDeckOverlayLayers(
         if (created) {
           layers.push(created);
         }
+
         break;
       }
-      case 'GeoJsonLayer': {
+      case 'GeoJsonLayer':
+      case 'VectorLayer': {
         const created = createGeoJsonLayer(id, layer, ctx);
         if (created) {
           layers.push(created);
         }
+
+        break;
+      }
+      case 'ImageLayer': {
+        const created = createImageLayer(id, layer, ctx);
+        if (created) {
+          layers.push(created);
+        }
+
         break;
       }
     }
