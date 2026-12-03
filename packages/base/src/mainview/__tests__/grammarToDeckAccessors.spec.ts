@@ -14,6 +14,7 @@ import {
   DeckColorAccessor,
   DeckNumberAccessor,
   grammarToDeckAccessors,
+  toArrowAccessor,
 } from '../adapters/deckgl/grammarToDeckAccessors';
 
 function makeState(
@@ -549,5 +550,62 @@ describe('grammarToDeckAccessors', () => {
       }),
     );
     expect(constant.getElevation).toBe(40);
+  });
+
+  it('scans an Arrow column and reads properties by row index', () => {
+    const columns: Record<string, unknown[]> = {
+      kind: ['x', 'y'],
+      height: [3, 9],
+    };
+    const table = {
+      numRows: 2,
+      getChild(name: string) {
+        const values = columns[name];
+        if (!values) {
+          return null;
+        }
+
+        return {
+          length: values.length,
+          get: (index: number) => values[index],
+        };
+      },
+    };
+    const fallback: RGBA = [1, 1, 1, 1];
+    const accessors = grammarToDeckAccessors(
+      makeState({
+        id: 'classified-categories',
+        fields: ['kind'],
+        mappings: [
+          {
+            scale: {
+              scheme: 'categorical',
+              params: { colorRamp: 'viridis', fallback },
+            },
+            encodings: ['fill-color'],
+          },
+        ],
+      }),
+      table,
+    );
+    const wrapped = toArrowAccessor(accessors.getFillColor);
+    const stops = computeCategorizedColorStops(
+      { colorRamp: 'viridis', reverseRamp: false } as never,
+      ['x', 'y'],
+    );
+
+    expect(typeof wrapped).toBe('function');
+    if (typeof wrapped !== 'function') {
+      return;
+    }
+
+    expect(wrapped({ index: 0, data: { data: table } })).toEqual(
+      deckColor(stops[0].color),
+    );
+    expect(wrapped({ index: 1, data: { data: table } })).toEqual(
+      deckColor(stops[1].color),
+    );
+    expect(toArrowAccessor(40)).toBe(40);
+    expect(toArrowAccessor(null)).toBeNull();
   });
 });
