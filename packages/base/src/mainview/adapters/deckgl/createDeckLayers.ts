@@ -15,6 +15,8 @@ import type {
 
 import { errorMessage } from '@/src/tools';
 
+import { createGeoArrowLayers } from './createGeoArrowLayers';
+import type { INativeParquetSource } from './geoParquet';
 import {
   grammarToDeckAccessors,
   type DeckNumberAccessor,
@@ -53,6 +55,7 @@ export type LogFn = (
 export interface IDeckLayerBuildContext {
   jsonRecords: Map<string, unknown[]>;
   geoJsonData: Map<string, unknown>;
+  arrowTables: Map<string, INativeParquetSource>;
   imageData: Map<string, DeckImageData>;
   getSource: (id: string) => IJGISSource | undefined;
   getter: (expression: string) => RecordGetter;
@@ -300,7 +303,9 @@ export function createGeoJsonLayer(
     id,
     data: data as GeoJsonLayerProps['data'],
     ...(parameters?.filled !== undefined ? { filled: parameters.filled } : {}),
-    ...(parameters?.stroked !== undefined ? { stroked: parameters.stroked } : {}),
+    ...(parameters?.stroked !== undefined
+      ? { stroked: parameters.stroked }
+      : {}),
     ...(parameters?.extruded !== undefined
       ? { extruded: parameters.extruded }
       : {}),
@@ -391,6 +396,15 @@ export function buildDeckOverlayLayers(
       }
       case 'GeoJsonLayer':
       case 'VectorLayer': {
+        const sourceId = (layer.parameters as { source?: string } | undefined)
+          ?.source;
+        const native = sourceId ? ctx.arrowTables.get(sourceId) : undefined;
+        if (native) {
+          layers.push(...createGeoArrowLayers(id, layer, native, ctx.log));
+
+          break;
+        }
+
         const created = createGeoJsonLayer(id, layer, ctx);
         if (created) {
           layers.push(created);

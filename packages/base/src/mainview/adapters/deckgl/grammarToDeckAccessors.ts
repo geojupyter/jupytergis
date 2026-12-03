@@ -589,7 +589,76 @@ function isRgba(
   );
 }
 
+export interface IArrowColumn {
+  length: number;
+  get(index: number): unknown;
+}
+
+/** Arrow table or record batch: one child vector per column. */
+export interface IArrowColumnSource {
+  numRows: number;
+  getChild(name: string): IArrowColumn | null;
+}
+
+export interface IGeoArrowAccessorInfo {
+  index: number;
+  data: {
+    data: IArrowColumnSource;
+  };
+}
+
+/**
+ * GeoArrow layers call accessors with a row index, not a GeoJSON feature.
+ * Constants pass through. Functions still see `{ properties }` so the grammar
+ * readers do not change.
+ */
+export function toArrowAccessor<T>(
+  accessor: T | ((feature: unknown) => T) | null,
+): T | ((info: IGeoArrowAccessorInfo) => T) | null {
+  if (accessor === null || typeof accessor !== 'function') {
+    return accessor;
+  }
+
+  const read = accessor as (feature: unknown) => T;
+
+  return (info) =>
+    read({ properties: propertiesAt(info.data.data, info.index) });
+}
+
+function propertiesAt(
+  batch: IArrowColumnSource,
+  index: number,
+): Record<string, unknown> {
+  return new Proxy({} as Record<string, unknown>, {
+    get(_target, key) {
+      if (typeof key !== 'string') {
+        return undefined;
+      }
+
+      const column = batch.getChild(key);
+
+      return column ? column.get(index) : undefined;
+    },
+  });
+}
+
+function isArrowColumnSource(data: unknown): data is IArrowColumnSource {
+  if (!data || typeof data !== 'object') {
+    return false;
+  }
+
+  const source = data as { getChild?: unknown; numRows?: unknown };
+
+  return (
+    typeof source.getChild === 'function' && typeof source.numRows === 'number'
+  );
+}
+
 function collectFieldValues(data: unknown, field: string): unknown[] {
+  if (isArrowColumnSource(data)) {
+    return collectArrowValues(data, field);
+  }
+
   const values: unknown[] = [];
   for (const feature of listFeatures(data)) {
     const value = readProperty(feature, field);
@@ -597,6 +666,26 @@ function collectFieldValues(data: unknown, field: string): unknown[] {
       values.push(value);
     }
   }
+  return values;
+}
+
+function collectArrowValues(
+  data: IArrowColumnSource,
+  field: string,
+): unknown[] {
+  const column = data.getChild(field);
+  if (!column) {
+    return [];
+  }
+
+  const values: unknown[] = [];
+  for (let index = 0; index < column.length; index++) {
+    const value = column.get(index);
+    if (value !== null && value !== undefined) {
+      values.push(value);
+    }
+  }
+
   return values;
 }
 

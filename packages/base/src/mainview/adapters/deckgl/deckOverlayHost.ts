@@ -12,7 +12,14 @@ import type {
 import { PathExt } from '@jupyterlab/coreutils';
 import type { Map as MlMap } from 'maplibre-gl';
 
-import { errorMessage, fetchWithProxies, loadFile } from '@/src/tools';
+import {
+  errorMessage,
+  fetchWithProxies,
+  getFromIndexedDB,
+  loadFile,
+  readBinarySource,
+  saveToIndexedDB,
+} from '@/src/tools';
 
 import {
   buildDeckOverlayLayers,
@@ -24,6 +31,12 @@ import {
   type LogFn,
   type RecordGetter,
 } from './createDeckLayers';
+import {
+  classifyGeoParquetBytes,
+  loadGeoParquetFeatureCollection,
+  loadNativeParquet,
+  type INativeParquetSource,
+} from './geoParquet';
 
 /**
  * Hosts a MapLibreOverlay and builds Polygon/GeoJson/Image deck layers for
@@ -168,6 +181,10 @@ export class DeckOverlayHost {
       }
     }
 
+    if (source.type === 'GeoParquetSource') {
+      return this._ensureParquet(id, source);
+    }
+
     if (DECK_GEOJSON_SOURCES.has(source.type)) {
       if (this._geoJsonData.has(id)) {
         return true;
@@ -226,6 +243,7 @@ export class DeckOverlayHost {
   removeSource(id: string): void {
     this._jsonRecords.delete(id);
     this._geoJsonData.delete(id);
+    this._arrowTables.delete(id);
     this._imageData.delete(id);
   }
 
@@ -243,6 +261,7 @@ export class DeckOverlayHost {
     const ctx = {
       jsonRecords: this._jsonRecords,
       geoJsonData: this._geoJsonData,
+      arrowTables: this._arrowTables,
       imageData: this._imageData,
       getSource: (id: string) => this._model.getSource(id),
       getter: this._getter,
@@ -342,6 +361,61 @@ export class DeckOverlayHost {
     }
   }
 
+  private async _ensureParquet(
+    id: string,
+    source: IJGISSource,
+  ): Promise<boolean> {
+    if (this._arrowTables.has(id) || this._geoJsonData.has(id)) {
+      return true;
+    }
+
+    const parameters = source.parameters as IGeoParquetSource | undefined;
+    const filepath = parameters?.path;
+    if (!filepath) {
+      this._log(
+        'error',
+        `MapLibreDeck: GeoParquet source "${source.name ?? id}" needs a path.`,
+      );
+
+      return false;
+    }
+
+    try {
+      if (isHttp(filepath)) {
+        const cached = await getFromIndexedDB(filepath);
+        if (cached?.file) {
+          this._geoJsonData.set(id, cached.file);
+
+          return true;
+        }
+      }
+
+      const bytes = await readBinarySource(filepath, this._model);
+      const kind = await classifyGeoParquetBytes(bytes);
+      if (kind.kind === 'wkb') {
+        const geojson = await loadGeoParquetFeatureCollection(bytes);
+        if (isHttp(filepath)) {
+          await saveToIndexedDB(filepath, geojson);
+        }
+
+        this._geoJsonData.set(id, geojson);
+
+        return true;
+      }
+
+      this._arrowTables.set(id, await loadNativeParquet(bytes, kind));
+
+      return true;
+    } catch (error) {
+      this._log(
+        'error',
+        `MapLibreDeck: GeoParquet source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
+      );
+
+      return false;
+    }
+  }
+
   private _asJsonRecordArray(
     data: unknown,
     sourceName: string,
@@ -365,7 +439,12 @@ export class DeckOverlayHost {
   private _layerIds: string[] = [];
   private _jsonRecords = new Map<string, unknown[]>();
   private _geoJsonData = new Map<string, unknown>();
+  private _arrowTables = new Map<string, INativeParquetSource>();
   private _imageData = new Map<string, DeckImageData>();
   private _getters = new Map<string, RecordGetter>();
   private _getter: (expression: string) => RecordGetter;
+}
+
+function isHttp(filepath: string): boolean {
+  return filepath.startsWith('http://') || filepath.startsWith('https://');
 }
