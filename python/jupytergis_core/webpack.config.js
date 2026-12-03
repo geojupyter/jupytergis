@@ -3,6 +3,9 @@
 // - Polyfill stream and Buffer APIs
 // - Auto-provide `process` and `Buffer` globals
 // - Emit .wasm files as separate assets so `import wasmURL` yields the correct URL
+// Alias `threads` to its CJS build: the ESM shim (`index.mjs`) does
+//   `Threads.registerSerializer` on a broken default import under rspack, which
+//   breaks @geoarrow/deck.gl-geoarrow's GeoArrowPolygonLayer
 
 const path = require('path');
 // @jupyter/builder bundles labextensions with rspack, so the ProvidePlugin
@@ -45,6 +48,8 @@ module.exports = {
         require.resolve('geotiff'),
         '../../dist-module',
       ),
+      // Absolute CJS path so rspack does not pick threads' ESM `index.mjs` shim.
+      threads: require.resolve('threads'),
     },
     fallback: {
       fs: false,

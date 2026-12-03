@@ -120,34 +120,34 @@ export function createGeoArrowLayers(
       return;
     }
 
-    // const getElevation = toArrowAccessor(style.getElevation);
-    // layers.push(
-    //   new GeoArrowPolygonLayer({
-    //     ...shared,
-    //     getPolygon: geometry as never,
-    //     ...(parameters?.filled !== undefined
-    //       ? { filled: parameters.filled }
-    //       : {}),
-    //     ...(parameters?.stroked !== undefined
-    //       ? { stroked: parameters.stroked }
-    //       : {}),
-    //     ...(parameters?.extruded !== undefined
-    //       ? { extruded: parameters.extruded }
-    //       : {}),
-    //     ...(parameters?.wireframe !== undefined
-    //       ? { wireframe: parameters.wireframe }
-    //       : {}),
-    //     ...colorProps(style.getFillColor, style.getLineColor),
-    //     ...widthProps('getLineWidth', style.getLineWidth),
-    //     ...(getElevation !== null ? { getElevation } : {}),
-    //     updateTriggers: {
-    //       getFillColor: symbologyKey,
-    //       getLineColor: symbologyKey,
-    //       getLineWidth: symbologyKey,
-    //       getElevation: symbologyKey,
-    //     },
-    //   }),
-    // );
+    const getElevation = toArrowAccessor(style.getElevation);
+    layers.push(
+      new GeoArrowPolygonLayer({
+        ...shared,
+        getPolygon: geometry as never,
+        ...(parameters?.filled !== undefined
+          ? { filled: parameters.filled }
+          : {}),
+        ...(parameters?.stroked !== undefined
+          ? { stroked: parameters.stroked }
+          : {}),
+        ...(parameters?.extruded !== undefined
+          ? { extruded: parameters.extruded }
+          : {}),
+        ...(parameters?.wireframe !== undefined
+          ? { wireframe: parameters.wireframe }
+          : {}),
+        ...colorProps(style.getFillColor, style.getLineColor),
+        ...widthProps('getLineWidth', style.getLineWidth),
+        ...(getElevation !== null ? { getElevation } : {}),
+        updateTriggers: {
+          getFillColor: symbologyKey,
+          getLineColor: symbologyKey,
+          getLineWidth: symbologyKey,
+          getElevation: symbologyKey,
+        },
+      }),
+    );
   });
 
   return layers;
