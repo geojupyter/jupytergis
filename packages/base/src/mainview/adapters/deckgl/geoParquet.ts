@@ -207,7 +207,7 @@ export function extentFromNativeParquet(
 function readGeoMetadata(pairs: { key: string; value?: string }[] | undefined):
   | {
       primary_column?: string;
-    columns?: Record<string, { encoding?: string; bbox?: unknown }>;
+      columns?: Record<string, { encoding?: string; bbox?: unknown }>;
     }
   | undefined {
   const raw = pairs?.find((pair) => pair.key === 'geo')?.value;

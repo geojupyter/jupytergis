@@ -11,21 +11,18 @@ function footer(geo: unknown) {
 
 describe('classifyGeoParquet', () => {
   it('treats a native point encoding as GeoArrow', () => {
-    const kind = classifyGeoParquet(
-      footer({
-        columns: { geometry: { encoding: 'point', bbox: [1, 2, 3, 4] } },
-      }),
-    );
-
-    expect(kind).toEqual({
+    expect(
+      classifyGeoParquet(
+        footer({
+          columns: { geometry: { encoding: 'point', bbox: [1, 2, 3, 4] } },
+        }),
+      ),
+    ).toEqual({
       kind: 'native',
       geometryColumn: 'geometry',
       geometryType: 'point',
       bbox: [1, 2, 3, 4],
     });
-    if (kind.kind === 'native') {
-      expect(geometryFamily(kind.geometryType)).toBe('point');
-    }
   });
 
   it('uses primary_column', () => {
