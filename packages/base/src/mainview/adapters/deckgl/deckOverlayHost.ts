@@ -7,6 +7,7 @@ import type {
   IPolygonSource,
   IShapefileSource,
   IGeoJSONSource,
+  IGeoParquetSource,
 } from '@jupytergis/schema';
 import { PathExt } from '@jupyterlab/coreutils';
 import type { Map as MlMap } from 'maplibre-gl';
@@ -15,6 +16,7 @@ import { errorMessage, fetchWithProxies, loadFile } from '@/src/tools';
 
 import {
   buildDeckOverlayLayers,
+  DECK_GEOJSON_SOURCES,
   DECK_OVERLAY_LAYER_TYPES,
   JSON_RECORD_SOURCES,
   makeCachedGetter,
@@ -25,7 +27,7 @@ import {
 
 /**
  * Hosts a MapLibreOverlay and builds Polygon/GeoJson/Image deck layers for
- * the MapLibre adapter. VectorLayer+ShapefileSource is also deck-backed.
+ * the MapLibre adapter. VectorLayer+Shapefile/GeoParquet is also deck-backed.
  */
 export class DeckOverlayHost {
   constructor(model: IJupyterGISModel, log: LogFn) {
@@ -62,7 +64,7 @@ export class DeckOverlayHost {
     return DECK_OVERLAY_LAYER_TYPES.has(type);
   }
 
-  /** Deck-native types, or VectorLayer backed by a ShapefileSource. */
+  /** Deck-native types, or VectorLayer backed by Shapefile/GeoParquet. */
   isDeckBacked(layer: IJGISLayer): boolean {
     if (this.isDeckLayerType(layer.type)) {
       return true;
@@ -76,7 +78,7 @@ export class DeckOverlayHost {
       ?.source;
     const source = sourceId ? this._model.getSource(sourceId) : undefined;
 
-    return source?.type === 'ShapefileSource';
+    return source !== undefined && DECK_GEOJSON_SOURCES.has(source.type);
   }
 
   async ensureSource(id: string, source: IJGISSource): Promise<boolean> {
@@ -100,6 +102,7 @@ export class DeckOverlayHost {
         id,
         this._asJsonRecordArray(data, source.name ?? id, label),
       );
+
       return true;
     }
 
@@ -119,6 +122,7 @@ export class DeckOverlayHost {
       }
 
       this._geoJsonData.set(id, data);
+
       return true;
     }
 
@@ -164,16 +168,19 @@ export class DeckOverlayHost {
       }
     }
 
-    if (source.type === 'ShapefileSource') {
+    if (DECK_GEOJSON_SOURCES.has(source.type)) {
       if (this._geoJsonData.has(id)) {
         return true;
       }
 
-      const parameters = source.parameters as IShapefileSource | undefined;
+      const parameters = source.parameters as
+        | IShapefileSource
+        | IGeoParquetSource
+        | undefined;
       if (!parameters?.path) {
         this._log(
           'error',
-          `MapLibreDeck: shapefile source "${source.name ?? id}" needs a path.`,
+          `MapLibreDeck: ${source.type} "${source.name ?? id}" needs a path.`,
         );
 
         return false;
@@ -182,7 +189,7 @@ export class DeckOverlayHost {
       try {
         const geojson = await loadFile({
           filepath: parameters.path,
-          type: 'ShapefileSource',
+          type: source.type as 'ShapefileSource' | 'GeoParquetSource',
           model: this._model,
         });
         const data = Array.isArray(geojson) ? geojson[0] : geojson;
@@ -192,7 +199,7 @@ export class DeckOverlayHost {
       } catch (error) {
         this._log(
           'error',
-          `MapLibreDeck: shapefile source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
+          `MapLibreDeck: ${source.type} "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
         );
 
         return false;
@@ -268,6 +275,7 @@ export class DeckOverlayHost {
         'error',
         `MapLibreDeck: ${label} source "${source.name ?? id}" has no data or path.`,
       );
+
       return undefined;
     }
 
@@ -290,6 +298,7 @@ export class DeckOverlayHost {
         'error',
         `MapLibreDeck: ${label} source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
       );
+
       return undefined;
     }
 
@@ -298,6 +307,7 @@ export class DeckOverlayHost {
         'error',
         `MapLibreDeck: ${label} source "${source.name ?? id}" could not be loaded.`,
       );
+
       return undefined;
     }
 
@@ -342,8 +352,10 @@ export class DeckOverlayHost {
         'warning',
         `MapLibreDeck: ${label} source "${sourceName}" is not a JSON array.`,
       );
+
       return [];
     }
+
     return data;
   }
 
