@@ -1,4 +1,7 @@
-import { collectArrowFeatureProperties } from '../adapters/deckgl/geoParquet';
+import {
+  collectArrowFeatureProperties,
+  extentFromNativeParquet,
+} from '../adapters/deckgl/geoParquet';
 
 describe('collectArrowFeatureProperties', () => {
   it('reads scalar columns and skips geometry', () => {
@@ -30,5 +33,42 @@ describe('collectArrowFeatureProperties', () => {
     expect([...properties.name!]).toEqual(['Paris', 'London']);
     expect([...properties.pop!]).toEqual([1, 2, 3]);
     expect(properties.geometry).toBeUndefined();
+  });
+});
+
+describe('extentFromNativeParquet', () => {
+  it('prefers a footer bbox', () => {
+    expect(
+      extentFromNativeParquet({
+        table: { getChild: () => null } as never,
+        geometryColumn: 'geometry',
+        geometryType: 'point',
+        bbox: [0, 1, 2, 3],
+      }),
+    ).toEqual([0, 1, 2, 3]);
+  });
+
+  it('scans struct x/y children', () => {
+    const geometry = {
+      data: [
+        {
+          type: { children: [{ name: 'x' }, { name: 'y' }] },
+          children: [
+            { values: [10, 0], length: 2 },
+            { values: [5, 1], length: 2 },
+          ],
+        },
+      ],
+    };
+
+    expect(
+      extentFromNativeParquet({
+        table: {
+          getChild: (name: string) => (name === 'geometry' ? geometry : null),
+        } as never,
+        geometryColumn: 'geometry',
+        geometryType: 'point',
+      }),
+    ).toEqual([0, 1, 10, 5]);
   });
 });

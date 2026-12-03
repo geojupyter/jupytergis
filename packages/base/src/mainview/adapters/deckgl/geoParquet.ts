@@ -1,4 +1,4 @@
-import { RecordBatch, Schema, Table, tableFromIPC } from 'apache-arrow';
+import { Table, tableFromIPC } from 'apache-arrow';
 
 export const NATIVE_GEOPARQUET_ERROR =
   'Native GeoArrow Parquet is only rendered in the MapLibre view.';
@@ -19,12 +19,14 @@ export type GeoParquetKind =
       kind: 'native';
       geometryColumn: string;
       geometryType: GeoArrowGeometry;
+      bbox?: number[];
     };
 
 export interface INativeParquetSource {
   table: Table;
   geometryColumn: string;
   geometryType: GeoArrowGeometry;
+  bbox?: number[];
 }
 
 const NATIVE_ENCODINGS = new Set<string>([
@@ -35,17 +37,6 @@ const NATIVE_ENCODINGS = new Set<string>([
   'multilinestring',
   'multipolygon',
 ]);
-
-const GEOARROW_EXTENSION: Record<GeoArrowGeometry, string> = {
-  point: 'geoarrow.point',
-  linestring: 'geoarrow.linestring',
-  polygon: 'geoarrow.polygon',
-  multipoint: 'geoarrow.multipoint',
-  multilinestring: 'geoarrow.multilinestring',
-  multipolygon: 'geoarrow.multipolygon',
-};
-
-const EXTENSION_KEY = 'ARROW:extension:name';
 
 let parquetReady: Promise<void> | undefined;
 
@@ -71,13 +62,15 @@ export function classifyGeoParquet(metadata: {
 }): GeoParquetKind {
   const geo = readGeoMetadata(metadata.key_value_metadata);
   const geometryColumn = geo?.primary_column || 'geometry';
-  const encoding = geo?.columns?.[geometryColumn]?.encoding;
+  const column = geo?.columns?.[geometryColumn];
+  const encoding = column?.encoding;
 
   if (encoding && NATIVE_ENCODINGS.has(encoding)) {
     return {
       kind: 'native',
       geometryColumn,
       geometryType: encoding as GeoArrowGeometry,
+      bbox: readBbox(column?.bbox),
     };
   }
 
@@ -169,7 +162,7 @@ export function collectArrowFeatureProperties(
   return result;
 }
 
-/** Read a native GeoParquet file and stamp the GeoArrow extension if needed. */
+/** Read a native GeoParquet file into an Arrow table. */
 export async function loadNativeParquet(
   bytes: ArrayBuffer,
   kind: Extract<GeoParquetKind, { kind: 'native' }>,
@@ -177,20 +170,44 @@ export async function loadNativeParquet(
   const table = await readParquetTable(bytes);
 
   return {
-    table: stampExtension(
-      table,
-      kind.geometryColumn,
-      GEOARROW_EXTENSION[kind.geometryType],
-    ),
+    table,
     geometryColumn: kind.geometryColumn,
     geometryType: kind.geometryType,
+    bbox:
+      kind.bbox ??
+      extentFromNativeParquet({
+        table,
+        geometryColumn: kind.geometryColumn,
+        geometryType: kind.geometryType,
+      }),
   };
+}
+
+/** Footer bbox, or min/max of geometry coordinates. */
+export function extentFromNativeParquet(
+  source: INativeParquetSource,
+): number[] | undefined {
+  if (isExtent(source.bbox)) {
+    return source.bbox.slice(0, 4);
+  }
+
+  const vector = source.table.getChild(source.geometryColumn);
+  if (!vector) {
+    return undefined;
+  }
+
+  let bounds: number[] | undefined;
+  for (const chunk of vector.data) {
+    bounds = mergeBounds(bounds, boundsFromData(chunk as IArrowData));
+  }
+
+  return isExtent(bounds) ? bounds : undefined;
 }
 
 function readGeoMetadata(pairs: { key: string; value?: string }[] | undefined):
   | {
       primary_column?: string;
-      columns?: Record<string, { encoding?: string }>;
+    columns?: Record<string, { encoding?: string; bbox?: unknown }>;
     }
   | undefined {
   const raw = pairs?.find((pair) => pair.key === 'geo')?.value;
@@ -203,6 +220,155 @@ function readGeoMetadata(pairs: { key: string; value?: string }[] | undefined):
   } catch {
     return undefined;
   }
+}
+
+function readBbox(bbox: unknown): number[] | undefined {
+  if (Array.isArray(bbox) && isExtent(bbox)) {
+    return bbox.slice(0, 4);
+  }
+
+  return undefined;
+}
+
+function isExtent(values: unknown[] | undefined): values is number[] {
+  return (
+    !!values &&
+    values.length >= 4 &&
+    values
+      .slice(0, 4)
+      .every((value) => typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
+interface IArrowData {
+  type?: {
+    children?: { name: string }[];
+    listSize?: number;
+  };
+  children?: IArrowData[];
+  values?: ArrayLike<number>;
+  length?: number;
+  offset?: number;
+}
+
+function boundsFromData(data: IArrowData): number[] | undefined {
+  const names = data.type?.children?.map((child) => child.name) ?? [];
+  if (names.includes('x') && names.includes('y')) {
+    return pairBounds(childData(data, 'x'), childData(data, 'y'));
+  }
+
+  const listSize = data.type?.listSize;
+  const values = data.children?.[0];
+  if (typeof listSize === 'number' && listSize >= 2 && values?.values) {
+    return interleavedBounds(values, listSize);
+  }
+
+  if (data.children?.length) {
+    return boundsFromData(data.children[0]);
+  }
+
+  return undefined;
+}
+
+function childData(data: IArrowData, name: string): IArrowData | undefined {
+  const index =
+    data.type?.children?.findIndex((child) => child.name === name) ?? -1;
+
+  return index < 0 ? undefined : data.children?.[index];
+}
+
+function pairBounds(
+  x: IArrowData | undefined,
+  y: IArrowData | undefined,
+): number[] | undefined {
+  const xs = scan(x);
+  const ys = scan(y);
+  if (!xs || !ys) {
+    return undefined;
+  }
+
+  return [xs.min, ys.min, xs.max, ys.max];
+}
+
+function interleavedBounds(
+  data: IArrowData,
+  listSize: number,
+): number[] | undefined {
+  const values = data.values;
+  if (!values) {
+    return undefined;
+  }
+
+  const offset = data.offset ?? 0;
+  const length = data.length ?? values.length;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let seen = false;
+  const count = Math.floor(length / listSize);
+  for (let index = 0; index < count; index++) {
+    const x = values[offset + index * listSize];
+    const y = values[offset + index * listSize + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      continue;
+    }
+
+    seen = true;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+
+  return seen ? [minX, minY, maxX, maxY] : undefined;
+}
+
+function scan(
+  data: IArrowData | undefined,
+): { min: number; max: number } | undefined {
+  const values = data?.values;
+  if (!values) {
+    return undefined;
+  }
+
+  const offset = data.offset ?? 0;
+  const length = data.length ?? values.length;
+  let min = Infinity;
+  let max = -Infinity;
+  let seen = false;
+  for (let index = 0; index < length; index++) {
+    const value = values[offset + index];
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      continue;
+    }
+
+    seen = true;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+
+  return seen ? { min, max } : undefined;
+}
+
+function mergeBounds(
+  left: number[] | undefined,
+  right: number[] | undefined,
+): number[] | undefined {
+  if (!left) {
+    return right;
+  }
+
+  if (!right) {
+    return left;
+  }
+
+  return [
+    Math.min(left[0], right[0]),
+    Math.min(left[1], right[1]),
+    Math.max(left[2], right[2]),
+    Math.max(left[3], right[3]),
+  ];
 }
 
 async function readParquetTable(bytes: ArrayBuffer): Promise<Table> {
@@ -222,32 +388,4 @@ async function readParquetTable(bytes: ArrayBuffer): Promise<Table> {
   const wasmTable = parquet.readParquet(new Uint8Array(bytes));
 
   return tableFromIPC(wasmTable.intoIPCStream());
-}
-
-function stampExtension(
-  table: Table,
-  column: string,
-  extension: string,
-): Table {
-  const index = table.schema.fields.findIndex((field) => field.name === column);
-  if (index < 0) {
-    return table;
-  }
-
-  const field = table.schema.fields[index];
-  if (field.metadata.get(EXTENSION_KEY)) {
-    return table;
-  }
-
-  const metadata = new Map(field.metadata);
-  metadata.set(EXTENSION_KEY, extension);
-  const fields = table.schema.fields.map((item, fieldIndex) =>
-    fieldIndex === index ? item.clone({ metadata }) : item,
-  );
-  const schema = new Schema(fields, table.schema.metadata);
-  const batches = table.batches.map(
-    (batch) => new RecordBatch(schema, batch.data),
-  );
-
-  return new Table(batches);
 }
