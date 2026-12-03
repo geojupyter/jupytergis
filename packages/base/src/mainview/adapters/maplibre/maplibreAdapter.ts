@@ -92,6 +92,7 @@ import {
   JSON_RECORD_SOURCES,
 } from '../deckgl/createDeckLayers';
 import { DeckOverlayHost } from '../deckgl/deckOverlayHost';
+import { extentFromNativeParquet } from '../deckgl/geoParquet';
 import {
   compileCogColorExpression,
   compileCogColorFunction,
@@ -579,6 +580,8 @@ export class MapLibreAdapter implements IMapAdapter {
               data as GeoJSONFeature | FeatureCollection,
             );
           }
+
+          this._cacheNativeParquetBounds(id);
 
           break;
         }
@@ -1605,6 +1608,10 @@ export class MapLibreAdapter implements IMapAdapter {
         }
       }
 
+      if (source.type === 'GeoParquetSource') {
+        this._cacheNativeParquetBounds(sourceId);
+      }
+
       if (source.type === 'PolygonSource') {
         this._cachePolygonSourceBounds(sourceId);
       }
@@ -2481,8 +2488,13 @@ export class MapLibreAdapter implements IMapAdapter {
     switch (sourceType) {
       case 'GeoJSONSource':
       case 'ShapefileSource':
-      case 'GeoParquetSource':
         return this._computeGeoJsonExtent(sourceId);
+
+      case 'GeoParquetSource':
+        return (
+          this._sourceBounds.get(sourceId) ??
+          this._computeGeoJsonExtent(sourceId)
+        );
 
       case 'RasterSource':
       case 'WmsTileSource':
@@ -2536,6 +2548,20 @@ export class MapLibreAdapter implements IMapAdapter {
     const right = Math.max(...coordinates.map((c) => c[0]));
     const top = Math.max(...coordinates.map((c) => c[1]));
     this._sourceBounds.set(sourceId, [left, bottom, right, top]);
+  }
+
+  private _cacheNativeParquetBounds(sourceId: string): void {
+    const native = this._deckOverlay?.getNativeParquet(sourceId);
+    if (!native) {
+      return;
+    }
+
+    const extent = extentFromNativeParquet(native);
+    if (extent) {
+      this._sourceBounds.set(sourceId, extent);
+    } else {
+      this._sourceBounds.delete(sourceId);
+    }
   }
 
   /** Cache lng/lat extent for a loaded PolygonSource into `_sourceBounds`. */
