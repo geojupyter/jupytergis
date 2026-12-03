@@ -561,6 +561,25 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'GeoParquetSource': {
+          const ok = await this._deckOverlay?.ensureSource(id, source);
+          if (!ok) {
+            throw new Error(
+              `Deck source "${source.name ?? id}" could not be loaded.`,
+            );
+          }
+
+          const data = this._deckOverlay?.getGeoJsonData(id);
+          if (data) {
+            this._geojsonData.set(
+              id,
+              data as GeoJSONFeature | FeatureCollection,
+            );
+          }
+
+          break;
+        }
+
         case 'VectorTileSource': {
           const sourceParameters = source.parameters as IVectorTileSource;
 
@@ -742,7 +761,8 @@ export class MapLibreAdapter implements IMapAdapter {
     if (
       !JSON_RECORD_SOURCES.has(source.type) &&
       source.type !== 'ImageSource' &&
-      source.type !== 'ShapefileSource'
+      source.type !== 'ShapefileSource' &&
+      source.type !== 'GeoParquetSource'
     ) {
       this._trackSourceExtZoom(id, source.type);
     }
@@ -848,7 +868,8 @@ export class MapLibreAdapter implements IMapAdapter {
     const deckOnlySource =
       JSON_RECORD_SOURCES.has(source.type) ||
       source.type === 'ImageSource' ||
-      source.type === 'ShapefileSource';
+      source.type === 'ShapefileSource' ||
+      source.type === 'GeoParquetSource';
     if (!deckOnlySource && !this._map.getSource(sourceId)) {
       for (const { layerId } of placements) {
         this.removeLayer(layerId);
@@ -1568,7 +1589,10 @@ export class MapLibreAdapter implements IMapAdapter {
         );
       }
 
-      if (source.type === 'ShapefileSource') {
+      if (
+        source.type === 'ShapefileSource' ||
+        source.type === 'GeoParquetSource'
+      ) {
         const data = this._deckOverlay.getGeoJsonData(sourceId);
         if (data) {
           this._geojsonData.set(
@@ -2454,6 +2478,7 @@ export class MapLibreAdapter implements IMapAdapter {
     switch (sourceType) {
       case 'GeoJSONSource':
       case 'ShapefileSource':
+      case 'GeoParquetSource':
         return this._computeGeoJsonExtent(sourceId);
 
       case 'RasterSource':

@@ -24,6 +24,12 @@ export const DEFAULT_POLYGON_FIELD = 'polygon';
 
 export const JSON_RECORD_SOURCES = new Set(['PolygonSource']);
 
+/** File sources that loadFile turns into GeoJSON for the Deck overlay. */
+export const DECK_GEOJSON_SOURCES = new Set([
+  'ShapefileSource',
+  'GeoParquetSource',
+]);
+
 export const DECK_OVERLAY_LAYER_TYPES = new Set([
   'PolygonLayer',
   'GeoJsonLayer',
@@ -288,13 +294,19 @@ export function createGeoJsonLayer(
   // Accessor functions are not compared, so the grammar string is the trigger.
   const symbologyKey = JSON.stringify(parameters?.symbologyState ?? null);
 
+  // deck createProps copies own keys even when undefined, which shadows
+  // GeoJsonLayer defaults (filled/stroked: true) and draws nothing.
   return new GeoJsonLayer({
     id,
     data: data as GeoJsonLayerProps['data'],
-    filled: parameters?.filled,
-    stroked: parameters?.stroked,
-    extruded: parameters?.extruded,
-    wireframe: parameters?.wireframe,
+    ...(parameters?.filled !== undefined ? { filled: parameters.filled } : {}),
+    ...(parameters?.stroked !== undefined ? { stroked: parameters.stroked } : {}),
+    ...(parameters?.extruded !== undefined
+      ? { extruded: parameters.extruded }
+      : {}),
+    ...(parameters?.wireframe !== undefined
+      ? { wireframe: parameters.wireframe }
+      : {}),
     ...(style.getFillColor !== null
       ? { getFillColor: style.getFillColor }
       : {}),

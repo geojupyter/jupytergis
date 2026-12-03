@@ -36,7 +36,7 @@ const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     GeoZarrSource: false,
     GeoPackageVectorSource: false,
     GeoPackageRasterSource: false,
-    GeoParquetSource: false,
+    GeoParquetSource: true,
     MarkerSource: true,
     WmsTileSource: true,
     OpenEOTileSource: true,
