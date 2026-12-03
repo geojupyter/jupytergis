@@ -240,6 +240,10 @@ export class DeckOverlayHost {
     return this._jsonRecords.get(id);
   }
 
+  getNativeParquet(id: string): INativeParquetSource | undefined {
+    return this._arrowTables.get(id);
+  }
+
   removeSource(id: string): void {
     this._jsonRecords.delete(id);
     this._geoJsonData.delete(id);

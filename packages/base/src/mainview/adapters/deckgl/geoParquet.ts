@@ -127,6 +127,48 @@ export async function loadGeoParquetFeatureCollection(
   };
 }
 
+/** Attribute columns for symbology: scalars from every non-geometry field. */
+export function collectArrowFeatureProperties(
+  source: INativeParquetSource,
+): Record<string, Set<unknown>> {
+  const result: Record<string, Set<unknown>> = {};
+
+  for (const field of source.table.schema.fields) {
+    if (field.name === source.geometryColumn) {
+      continue;
+    }
+
+    const column = source.table.getChild(field.name);
+    if (!column) {
+      continue;
+    }
+
+    const values = new Set<unknown>();
+    for (let index = 0; index < column.length; index++) {
+      const value = column.get(index);
+      if (value === null || value === undefined) {
+        continue;
+      }
+
+      if (typeof value === 'bigint') {
+        values.add(Number(value));
+      } else if (
+        typeof value === 'string' ||
+        typeof value === 'number' ||
+        typeof value === 'boolean'
+      ) {
+        values.add(value);
+      }
+    }
+
+    if (values.size > 0) {
+      result[field.name] = values;
+    }
+  }
+
+  return result;
+}
+
 /** Read a native GeoParquet file and stamp the GeoArrow extension if needed. */
 export async function loadNativeParquet(
   bytes: ArrayBuffer,

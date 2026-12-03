@@ -75,6 +75,7 @@ import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
+import { setDeckOverlayHost } from '../../deckOverlayRegistry';
 import {
   IMapAdapter,
   IMapAdapterOptions,
@@ -255,6 +256,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._log(level, message),
     );
     this._deckOverlay.attach(this._map);
+    setDeckOverlayHost(this._model, this._deckOverlay);
     this._model.uiStateChanged.connect(this._onMapViewChanged);
     this._applyMapView(this._model.getUIState().mapView);
   }
@@ -263,6 +265,7 @@ export class MapLibreAdapter implements IMapAdapter {
     this.unregisterMap();
     this._model.uiStateChanged.disconnect(this._onMapViewChanged);
 
+    setDeckOverlayHost(this._model, undefined);
     this._deckOverlay?.detach(this._map);
     this._deckOverlay = undefined;
 

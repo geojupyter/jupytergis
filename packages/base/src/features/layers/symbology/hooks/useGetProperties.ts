@@ -7,7 +7,14 @@ import {
 } from '@jupytergis/schema';
 import { useEffect, useState } from 'react';
 
-import { loadFile } from '@/src/tools';
+import {
+  classifyGeoParquetBytes,
+  collectArrowFeatureProperties,
+  loadNativeParquet,
+  NATIVE_GEOPARQUET_ERROR,
+} from '@/src/mainview/adapters/deckgl/geoParquet';
+import { getDeckOverlayHost } from '@/src/mainview/deckOverlayRegistry';
+import { loadFile, readBinarySource } from '@/src/tools';
 
 interface IUseGetPropertiesProps {
   layerId?: string;
@@ -59,6 +66,46 @@ async function getGeoJsonProperties({
   });
 
   return result;
+}
+
+async function getGeoParquetProperties({
+  source,
+  sourceId,
+  model,
+  sourceType,
+}: {
+  source: any;
+  sourceId: string;
+  model: IJupyterGISModel;
+  sourceType: SourceType;
+}): Promise<Record<string, Set<any>>> {
+  const native = getDeckOverlayHost(model)?.getNativeParquet(sourceId);
+  if (native) {
+    return collectArrowFeatureProperties(native);
+  }
+
+  try {
+    return await getGeoJsonProperties({ source, model, sourceType });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes(NATIVE_GEOPARQUET_ERROR)) {
+      throw error;
+    }
+
+    const path = source.parameters?.path;
+    if (!path) {
+      throw error;
+    }
+
+    // Map has not cached the table yet; load once for the symbology panel.
+    const bytes = await readBinarySource(path, model);
+    const kind = await classifyGeoParquetBytes(bytes);
+    if (kind.kind !== 'native') {
+      throw error;
+    }
+
+    return collectArrowFeatureProperties(await loadNativeParquet(bytes, kind));
+  }
 }
 
 async function getRecordProperties({
@@ -159,11 +206,19 @@ export const useGetProperties = ({
       const sourceType = source?.type;
       let result: Record<string, Set<any>> = {};
 
-      if (
-        ['GeoJSONSource', 'ShapefileSource', 'GeoParquetSource'].includes(
+      if (sourceType === 'GeoParquetSource') {
+        const sourceId = layer?.parameters?.source;
+        if (!sourceId) {
+          throw new Error('Source not found');
+        }
+
+        result = await getGeoParquetProperties({
+          source,
+          sourceId,
+          model,
           sourceType,
-        )
-      ) {
+        });
+      } else if (['GeoJSONSource', 'ShapefileSource'].includes(sourceType)) {
         result = await getGeoJsonProperties({ source, model, sourceType });
       } else if (sourceType === 'PolygonSource') {
         result = await getRecordProperties({ source, model, sourceType });

@@ -1,0 +1,34 @@
+import { collectArrowFeatureProperties } from '../adapters/deckgl/geoParquet';
+
+describe('collectArrowFeatureProperties', () => {
+  it('reads scalar columns and skips geometry', () => {
+    const name = ['Paris', 'London', 'Paris'];
+    const pop = [1, 2, 3];
+    const table = {
+      schema: {
+        fields: [{ name: 'name' }, { name: 'pop' }, { name: 'geometry' }],
+      },
+      getChild(column: string) {
+        const values = column === 'name' ? name : column === 'pop' ? pop : null;
+        if (!values) {
+          return null;
+        }
+
+        return {
+          length: values.length,
+          get: (index: number) => values[index],
+        };
+      },
+    };
+
+    const properties = collectArrowFeatureProperties({
+      table: table as never,
+      geometryColumn: 'geometry',
+      geometryType: 'point',
+    });
+
+    expect([...properties.name!]).toEqual(['Paris', 'London']);
+    expect([...properties.pop!]).toEqual([1, 2, 3]);
+    expect(properties.geometry).toBeUndefined();
+  });
+});
