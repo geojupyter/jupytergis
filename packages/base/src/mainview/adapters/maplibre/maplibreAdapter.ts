@@ -75,6 +75,7 @@ import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
+import { setDeckOverlayHost } from '../../deckOverlayRegistry';
 import {
   IMapAdapter,
   IMapAdapterOptions,
@@ -91,6 +92,7 @@ import {
   JSON_RECORD_SOURCES,
 } from '../deckgl/createDeckLayers';
 import { DeckOverlayHost } from '../deckgl/deckOverlayHost';
+import { extentFromNativeParquet } from '../deckgl/geoParquet';
 import {
   compileCogColorExpression,
   compileCogColorFunction,
@@ -255,6 +257,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._log(level, message),
     );
     this._deckOverlay.attach(this._map);
+    setDeckOverlayHost(this._model, this._deckOverlay);
     this._model.uiStateChanged.connect(this._onMapViewChanged);
     this._applyMapView(this._model.getUIState().mapView);
   }
@@ -263,6 +266,7 @@ export class MapLibreAdapter implements IMapAdapter {
     this.unregisterMap();
     this._model.uiStateChanged.disconnect(this._onMapViewChanged);
 
+    setDeckOverlayHost(this._model, undefined);
     this._deckOverlay?.detach(this._map);
     this._deckOverlay = undefined;
 
@@ -561,6 +565,27 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'GeoParquetSource': {
+          const ok = await this._deckOverlay?.ensureSource(id, source);
+          if (!ok) {
+            throw new Error(
+              `Deck source "${source.name ?? id}" could not be loaded.`,
+            );
+          }
+
+          const data = this._deckOverlay?.getGeoJsonData(id);
+          if (data) {
+            this._geojsonData.set(
+              id,
+              data as GeoJSONFeature | FeatureCollection,
+            );
+          }
+
+          this._cacheNativeParquetBounds(id);
+
+          break;
+        }
+
         case 'VectorTileSource': {
           const sourceParameters = source.parameters as IVectorTileSource;
 
@@ -742,7 +767,8 @@ export class MapLibreAdapter implements IMapAdapter {
     if (
       !JSON_RECORD_SOURCES.has(source.type) &&
       source.type !== 'ImageSource' &&
-      source.type !== 'ShapefileSource'
+      source.type !== 'ShapefileSource' &&
+      source.type !== 'GeoParquetSource'
     ) {
       this._trackSourceExtZoom(id, source.type);
     }
@@ -848,7 +874,8 @@ export class MapLibreAdapter implements IMapAdapter {
     const deckOnlySource =
       JSON_RECORD_SOURCES.has(source.type) ||
       source.type === 'ImageSource' ||
-      source.type === 'ShapefileSource';
+      source.type === 'ShapefileSource' ||
+      source.type === 'GeoParquetSource';
     if (!deckOnlySource && !this._map.getSource(sourceId)) {
       for (const { layerId } of placements) {
         this.removeLayer(layerId);
@@ -1568,7 +1595,10 @@ export class MapLibreAdapter implements IMapAdapter {
         );
       }
 
-      if (source.type === 'ShapefileSource') {
+      if (
+        source.type === 'ShapefileSource' ||
+        source.type === 'GeoParquetSource'
+      ) {
         const data = this._deckOverlay.getGeoJsonData(sourceId);
         if (data) {
           this._geojsonData.set(
@@ -1576,6 +1606,10 @@ export class MapLibreAdapter implements IMapAdapter {
             data as GeoJSONFeature | FeatureCollection,
           );
         }
+      }
+
+      if (source.type === 'GeoParquetSource') {
+        this._cacheNativeParquetBounds(sourceId);
       }
 
       if (source.type === 'PolygonSource') {
@@ -2456,6 +2490,12 @@ export class MapLibreAdapter implements IMapAdapter {
       case 'ShapefileSource':
         return this._computeGeoJsonExtent(sourceId);
 
+      case 'GeoParquetSource':
+        return (
+          this._sourceBounds.get(sourceId) ??
+          this._computeGeoJsonExtent(sourceId)
+        );
+
       case 'RasterSource':
       case 'WmsTileSource':
       case 'VectorTileSource':
@@ -2508,6 +2548,20 @@ export class MapLibreAdapter implements IMapAdapter {
     const right = Math.max(...coordinates.map((c) => c[0]));
     const top = Math.max(...coordinates.map((c) => c[1]));
     this._sourceBounds.set(sourceId, [left, bottom, right, top]);
+  }
+
+  private _cacheNativeParquetBounds(sourceId: string): void {
+    const native = this._deckOverlay?.getNativeParquet(sourceId);
+    if (!native) {
+      return;
+    }
+
+    const extent = extentFromNativeParquet(native);
+    if (extent) {
+      this._sourceBounds.set(sourceId, extent);
+    } else {
+      this._sourceBounds.delete(sourceId);
+    }
   }
 
   /** Cache lng/lat extent for a loaded PolygonSource into `_sourceBounds`. */

@@ -12,7 +12,6 @@ import { PathExt, URLExt } from '@jupyterlab/coreutils';
 import { Contents, ServerConnection } from '@jupyterlab/services';
 import { VectorTile } from '@mapbox/vector-tile';
 import { GeoPackageAPI, GeoPackageTileRetriever } from '@ngageoint/geopackage';
-import { compressors } from 'hyparquet-compressors';
 import loadGpkg from 'ol-load-geopackage';
 import { Source } from 'ol/source';
 import Protobuf from 'pbf';
@@ -27,6 +26,7 @@ import { DEFAULT_STROKE_WIDTH } from '@/src/features/layers/symbology/colorRampU
 import { maybeProxied } from '@/src/shared/proxy';
 
 import { getGdal } from './gdal';
+import { loadGeoParquetFeatureCollection } from './mainview/adapters/deckgl/geoParquet';
 
 export const debounce = (
   func: CallableFunction,
@@ -40,6 +40,15 @@ export const debounce = (
     }, timeout);
   };
 };
+
+/** Drop undefined values so deck createProps does not override layer defaults. */
+export function definedProps(
+  props: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(props).filter(([, value]) => value !== undefined),
+  );
+}
 
 export function throttle<T extends (...args: any[]) => void>(
   callback: T,
@@ -808,20 +817,10 @@ export const loadFile = async (fileInfo: {
           return cached.file;
         }
 
-        const { asyncBufferFromUrl, parquetReadObjects } =
-          await import('hyparquet');
-        const file = await asyncBufferFromUrl({ url: filepath });
-        const rows = await parquetReadObjects({ file, compressors });
-        const geojson = {
-          type: 'FeatureCollection',
-          features: rows.map(({ geometry, ...properties }) => ({
-            type: 'Feature',
-            geometry,
-            properties,
-          })),
-        };
-
+        const bytes = await readBinarySource(filepath, model);
+        const geojson = await loadGeoParquetFeatureCollection(bytes);
         await saveToIndexedDB(filepath, geojson);
+
         return geojson;
       }
 
@@ -937,36 +936,7 @@ export const loadFile = async (fileInfo: {
       }
 
       case 'GeoParquetSource': {
-        let buffer: ArrayBuffer;
-        switch (file.format) {
-          case 'base64': {
-            buffer = await base64ToArrayBuffer(file.content);
-            break;
-          }
-          case 'text': {
-            buffer = await stringToArrayBuffer(file.content);
-            break;
-          }
-          case 'json':
-          default: {
-            throw new Error(`Invalid Geoparquet format: ${file.format}.`);
-          }
-        }
-
-        const { parquetReadObjects } = await import('hyparquet');
-        const rows = await parquetReadObjects({
-          file: buffer,
-          compressors,
-        });
-
-        return {
-          type: 'FeatureCollection',
-          features: rows.map(({ geometry, ...properties }) => ({
-            type: 'Feature',
-            geometry,
-            properties,
-          })),
-        };
+        return loadGeoParquetFeatureCollection(await fileToArrayBuffer(file));
       }
 
       default: {
@@ -1196,6 +1166,39 @@ const base64ToArrayBuffer = async (content: string): Promise<ArrayBuffer> => {
 const stringToArrayBuffer = async (content: string): Promise<ArrayBuffer> => {
   return new TextEncoder().encode(content).buffer;
 };
+
+export async function readBinarySource(
+  filepath: string,
+  model: IJupyterGISModel,
+): Promise<ArrayBuffer> {
+  if (filepath.startsWith('http://') || filepath.startsWith('https://')) {
+    const buffer = await fetchWithProxies(filepath, model, async (response) =>
+      response.arrayBuffer(),
+    );
+    if (!buffer) {
+      throw new Error(`Failed to fetch ${filepath}`);
+    }
+
+    return buffer;
+  }
+
+  if (!model.contentsManager || !model.filePath) {
+    throw new Error('ContentsManager or filePath is not initialized.');
+  }
+
+  const absolutePath = PathExt.resolve(
+    PathExt.dirname(model.filePath),
+    filepath,
+  );
+  const file = await model.contentsManager.get(absolutePath, {
+    content: true,
+  });
+  if (!file.content) {
+    throw new Error(`File at ${absolutePath} is empty or inaccessible.`);
+  }
+
+  return fileToArrayBuffer(file);
+}
 
 const fileToArrayBuffer = async (
   file: Contents.IModel,
