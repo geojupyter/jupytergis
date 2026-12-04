@@ -7,25 +7,26 @@ import {
   getLayersUnsupportedBy,
   getSupportTable,
 } from '@/src/mainview/mapAdapterFeatures';
-import { mapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
+import type { IMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 
 interface IMapRendererProps {
   model: IJupyterGISModel;
+  registry: IMapAdapterRegistry;
   current: IMapAdapterType;
   selected: IMapAdapterType;
   onSelect: (type: IMapAdapterType) => void;
 }
 
 function MapRendererDialog(props: IMapRendererProps): JSX.Element {
-  const { model, current, selected, onSelect } = props;
-  const table = React.useMemo(() => getSupportTable(), []);
+  const { model, registry, current, selected, onSelect } = props;
+  const table = React.useMemo(() => getSupportTable(registry), [registry]);
   const skipped = React.useMemo(
-    () => getLayersUnsupportedBy(model, selected),
-    [model, selected],
+    () => getLayersUnsupportedBy(model, selected, registry),
+    [model, selected, registry],
   );
-  const renderers = mapAdapterRegistry.types();
+  const renderers = registry.types();
   const name = (type: IMapAdapterType) =>
-    mapAdapterRegistry.get(type)?.features.name ?? type;
+    registry.get(type)?.features.name ?? type;
 
   return (
     <div
@@ -129,12 +130,18 @@ class MapRendererBody
   implements Dialog.IBodyWidget<IMapAdapterType>
 {
   private _model: IJupyterGISModel;
+  private _registry: IMapAdapterRegistry;
   private _current: IMapAdapterType;
   private _selected: IMapAdapterType;
 
-  constructor(model: IJupyterGISModel, current: IMapAdapterType) {
+  constructor(
+    model: IJupyterGISModel,
+    registry: IMapAdapterRegistry,
+    current: IMapAdapterType,
+  ) {
     super();
     this._model = model;
+    this._registry = registry;
     this._current = current;
     this._selected = current;
   }
@@ -147,6 +154,7 @@ class MapRendererBody
     return (
       <MapRendererDialog
         model={this._model}
+        registry={this._registry}
         current={this._current}
         selected={this._selected}
         onSelect={(type) => {
@@ -160,9 +168,10 @@ class MapRendererBody
 
 export async function showMapRendererDialog(
   model: IJupyterGISModel,
+  registry: IMapAdapterRegistry,
 ): Promise<void> {
   const current = model.getOptions().mapAdapter ?? DEFAULT_MAP_ADAPTER;
-  const body = new MapRendererBody(model, current);
+  const body = new MapRendererBody(model, registry, current);
   const result = await showDialog({
     title: 'Select map renderer',
     body,

@@ -3,7 +3,8 @@ import {
   IMapAdapterRegistry,
   IMapAdapterRegistryToken,
   LocalStorageOpenEOTokensProvider,
-  mapAdapterRegistry,
+  MAPLIBRE_REGISTRATION,
+  OPENLAYERS_REGISTRATION,
 } from '@jupytergis/base';
 import {
   IAnnotationModel,
@@ -31,6 +32,7 @@ import wasmURL from 'rtree-sql.js/dist/sql-wasm.wasm';
 
 import { JupyterGISExternalCommandRegistry } from './externalcommand';
 import { JupyterGISLayerBrowserRegistry } from './layerBrowserRegistry';
+import { JupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
 import { JupyterGISFormSchemaRegistry } from './schemaregistry';
 
 SqljsAdapter.setSqljsWasmLocateFile(() => {
@@ -98,7 +100,12 @@ export const mapAdapterRegistryPlugin: JupyterFrontEndPlugin<IMapAdapterRegistry
     id: 'jupytergis:core:map-adapter-registry',
     autoStart: true,
     provides: IMapAdapterRegistryToken,
-    activate: () => mapAdapterRegistry,
+    activate: (_app: JupyterFrontEnd): IMapAdapterRegistry => {
+      const registry = new JupyterGISMapAdapterRegistry();
+      registry.register('openlayers', OPENLAYERS_REGISTRATION);
+      registry.register('maplibre', MAPLIBRE_REGISTRATION);
+      return registry;
+    },
   };
 
 export const annotationPlugin: JupyterFrontEndPlugin<IAnnotationModel> = {

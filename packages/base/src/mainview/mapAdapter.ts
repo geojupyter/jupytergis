@@ -22,7 +22,10 @@ import {
   MAPLIBRE_FEATURES,
   OPENLAYERS_FEATURES,
 } from './mapAdapterFeatures';
-import { mapAdapterRegistry } from './mapAdapterRegistry';
+import type {
+  IMapAdapterRegistration,
+  IMapAdapterRegistry,
+} from './mapAdapterRegistry';
 
 /**
  * Renderer used when a document does not specify one.
@@ -196,23 +199,24 @@ export interface IMapAdapterCallbacks {
   onClientPointerPositionChanged?: () => void;
 }
 
-mapAdapterRegistry.register('openlayers', {
+export const OPENLAYERS_REGISTRATION: IMapAdapterRegistration = {
   features: OPENLAYERS_FEATURES,
   load: async () =>
     (await import('./adapters/openlayers/openlayersAdapter')).OpenLayersAdapter,
-});
+};
 
-mapAdapterRegistry.register('maplibre', {
+export const MAPLIBRE_REGISTRATION: IMapAdapterRegistration = {
   features: MAPLIBRE_FEATURES,
   load: async () =>
     (await import('./adapters/maplibre/maplibreAdapter')).MapLibreAdapter,
-});
+};
 
 export async function createMapAdapter(
   type: IMapAdapterType,
   model: IJupyterGISModel,
+  registry: IMapAdapterRegistry,
 ): Promise<IMapAdapter> {
-  const registration = mapAdapterRegistry.get(type);
+  const registration = registry.get(type);
   if (!registration) {
     throw new Error(`Unknown map adapter type: ${JSON.stringify(type)}`);
   }

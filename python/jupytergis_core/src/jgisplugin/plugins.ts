@@ -1,6 +1,8 @@
 import { ICollaborativeContentProvider } from '@jupyter/collaborative-drive';
 import {
   CommandIDs,
+  IMapAdapterRegistry,
+  IMapAdapterRegistryToken,
   checkFeatureStoreAvailability,
   checkServerAvailability,
   isJupyterLite,
@@ -183,6 +185,7 @@ const activate = async (
   formSchemaRegistry: IJGISFormSchemaRegistry,
   state: IStateDB,
   openEOTokens: IOpenEOTokensProvider,
+  mapAdapterRegistry: IMapAdapterRegistry,
   launcher: ILauncher | null,
   palette: ICommandPalette | null,
   collaborativeContentProvider: ICollaborativeContentProvider | null,
@@ -215,6 +218,7 @@ const activate = async (
     urlResolverFactory: urlResolverFactory ?? undefined,
     mimeTypeService: editorServices.mimeTypeService,
     formSchemaRegistry: formSchemaRegistry,
+    mapAdapterRegistry,
     consoleTracker,
     state: state,
     annotationModel: annotationModel,
@@ -460,6 +464,7 @@ const jGISPlugin: JupyterFrontEndPlugin<void> = {
     IJGISFormSchemaRegistryToken,
     IStateDB,
     IOpenEOTokensProviderToken,
+    IMapAdapterRegistryToken,
   ],
   optional: [
     ILauncher,
