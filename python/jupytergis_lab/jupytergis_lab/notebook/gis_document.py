@@ -1418,6 +1418,7 @@ class GISDocument(CommWidget):
                 "url": url,
                 "minZoom": 0,
                 "maxZoom": 24,
+                "ephemeral": True,
             },
         }
         self._add_source(OBJECT_FACTORY.create_source(source, self), id=source_id)
