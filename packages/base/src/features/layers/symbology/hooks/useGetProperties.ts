@@ -10,8 +10,8 @@ import { useEffect, useState } from 'react';
 import {
   classifyGeoParquetBytes,
   collectArrowFeatureProperties,
+  loadGeoParquetFeatureCollection,
   loadNativeParquet,
-  NATIVE_GEOPARQUET_ERROR,
 } from '@/src/mainview/adapters/deckgl/geoParquet';
 import { getDeckOverlayHost } from '@/src/mainview/deckOverlayRegistry';
 import { loadFile, readBinarySource } from '@/src/tools';
@@ -84,28 +84,24 @@ async function getGeoParquetProperties({
     return collectArrowFeatureProperties(native);
   }
 
-  try {
-    return await getGeoJsonProperties({ source, model, sourceType });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!message.includes(NATIVE_GEOPARQUET_ERROR)) {
-      throw error;
-    }
+  const path = source.parameters?.path;
+  if (!path) {
+    return getGeoJsonProperties({ source, model, sourceType });
+  }
 
-    const path = source.parameters?.path;
-    if (!path) {
-      throw error;
-    }
-
-    // Map has not cached the table yet; load once for the symbology panel.
-    const bytes = await readBinarySource(path, model);
-    const kind = await classifyGeoParquetBytes(bytes);
-    if (kind.kind !== 'native') {
-      throw error;
-    }
-
+  const bytes = await readBinarySource(path, model);
+  const kind = await classifyGeoParquetBytes(bytes);
+  if (kind.kind === 'native') {
     return collectArrowFeatureProperties(await loadNativeParquet(bytes, kind));
   }
+
+  return getGeoJsonProperties({
+    source: {
+      parameters: { data: await loadGeoParquetFeatureCollection(bytes) },
+    },
+    model,
+    sourceType,
+  });
 }
 
 async function getRecordProperties({

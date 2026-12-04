@@ -38,8 +38,6 @@ const NATIVE_ENCODINGS = new Set<string>([
   'multipolygon',
 ]);
 
-let parquetReady: Promise<void> | undefined;
-
 /** Scatter / path / polygon layer for a native GeoArrow type. */
 export function geometryFamily(geometryType: GeoArrowGeometry): GeoArrowFamily {
   if (geometryType === 'point' || geometryType === 'multipoint') {
@@ -372,20 +370,8 @@ function mergeBounds(
 }
 
 async function readParquetTable(bytes: ArrayBuffer): Promise<Table> {
-  const parquet = await import('parquet-wasm/esm');
-  if (!parquetReady) {
-    const wasmFile = await import('parquet-wasm/esm/parquet_wasm_bg.wasm');
-    parquetReady = parquet
-      .default(wasmFile.default)
-      .then(() => undefined)
-      .catch((error: unknown) => {
-        parquetReady = undefined;
-        throw error;
-      });
-  }
-
-  await parquetReady;
-  const wasmTable = parquet.readParquet(new Uint8Array(bytes));
+  const { readParquet } = await import('parquet-wasm/bundler');
+  const wasmTable = readParquet(new Uint8Array(bytes));
 
   return tableFromIPC(wasmTable.intoIPCStream());
 }

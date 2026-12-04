@@ -559,6 +559,12 @@ describe('grammarToDeckAccessors', () => {
     };
     const table = {
       numRows: 2,
+      get(index: number) {
+        return {
+          kind: columns.kind[index],
+          height: columns.height[index],
+        };
+      },
       getChild(name: string) {
         const values = columns[name];
         if (!values) {

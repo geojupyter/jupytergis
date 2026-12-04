@@ -69,12 +69,10 @@ export function createGeoArrowLayers(
         new GeoArrowScatterplotLayer({
           ...shared,
           getPosition: geometry as never,
-          ...(parameters?.filled !== undefined
-            ? { filled: parameters.filled }
-            : {}),
-          ...(parameters?.stroked !== undefined
-            ? { stroked: parameters.stroked }
-            : {}),
+          ...definedProps({
+            filled: parameters?.filled,
+            stroked: parameters?.stroked,
+          }),
           ...colorProps(style.getFillColor, style.getLineColor),
           ...widthProps('getLineWidth', style.getLineWidth),
           // Scatterplot defaults are 1 meter with radiusMinPixels 0, which is
@@ -125,18 +123,12 @@ export function createGeoArrowLayers(
       new GeoArrowPolygonLayer({
         ...shared,
         getPolygon: geometry as never,
-        ...(parameters?.filled !== undefined
-          ? { filled: parameters.filled }
-          : {}),
-        ...(parameters?.stroked !== undefined
-          ? { stroked: parameters.stroked }
-          : {}),
-        ...(parameters?.extruded !== undefined
-          ? { extruded: parameters.extruded }
-          : {}),
-        ...(parameters?.wireframe !== undefined
-          ? { wireframe: parameters.wireframe }
-          : {}),
+        ...definedProps({
+          filled: parameters?.filled,
+          stroked: parameters?.stroked,
+          extruded: parameters?.extruded,
+          wireframe: parameters?.wireframe,
+        }),
         ...colorProps(style.getFillColor, style.getLineColor),
         ...widthProps('getLineWidth', style.getLineWidth),
         ...(getElevation !== null ? { getElevation } : {}),
@@ -160,6 +152,15 @@ function geometryData(batch: RecordBatch, column: string): unknown {
   }
 
   return vector.data[0];
+}
+
+/** Omit keys whose value is undefined so deck createProps keeps layer defaults. */
+function definedProps(
+  props: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(props).filter(([, value]) => value !== undefined),
+  );
 }
 
 function colorProps(

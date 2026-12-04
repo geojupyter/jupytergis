@@ -597,9 +597,14 @@ export interface IArrowColumn {
 /** Arrow table or record batch: one child vector per column. */
 export interface IArrowColumnSource {
   numRows: number;
+  get(index: number): unknown;
   getChild(name: string): IArrowColumn | null;
 }
 
+/**
+ * GeoArrow's wrapAccessorFunction passes `{ data: RecordBatch, length, … }`
+ * as `data`, so the batch is at `info.data.data`.
+ */
 export interface IGeoArrowAccessorInfo {
   index: number;
   data: {
@@ -609,8 +614,9 @@ export interface IGeoArrowAccessorInfo {
 
 /**
  * GeoArrow layers call accessors with a row index, not a GeoJSON feature.
- * Constants pass through. Functions still see `{ properties }` so the grammar
- * readers do not change.
+ * Constants pass through. Functions get `batch.get(index)` (Arrow row);
+ * readProperty already reads top-level field keys when there is no
+ * `properties` bag.
  */
 export function toArrowAccessor<T>(
   accessor: T | ((feature: unknown) => T) | null,
@@ -621,25 +627,7 @@ export function toArrowAccessor<T>(
 
   const read = accessor as (feature: unknown) => T;
 
-  return (info) =>
-    read({ properties: propertiesAt(info.data.data, info.index) });
-}
-
-function propertiesAt(
-  batch: IArrowColumnSource,
-  index: number,
-): Record<string, unknown> {
-  return new Proxy({} as Record<string, unknown>, {
-    get(_target, key) {
-      if (typeof key !== 'string') {
-        return undefined;
-      }
-
-      const column = batch.getChild(key);
-
-      return column ? column.get(index) : undefined;
-    },
-  });
+  return (info) => read(info.data.data.get(info.index));
 }
 
 function isArrowColumnSource(data: unknown): data is IArrowColumnSource {
@@ -647,10 +635,16 @@ function isArrowColumnSource(data: unknown): data is IArrowColumnSource {
     return false;
   }
 
-  const source = data as { getChild?: unknown; numRows?: unknown };
+  const source = data as {
+    get?: unknown;
+    getChild?: unknown;
+    numRows?: unknown;
+  };
 
   return (
-    typeof source.getChild === 'function' && typeof source.numRows === 'number'
+    typeof source.get === 'function' &&
+    typeof source.getChild === 'function' &&
+    typeof source.numRows === 'number'
   );
 }
 

@@ -2,7 +2,8 @@
 // - Stub out fs, path, util
 // - Polyfill stream and Buffer APIs
 // - Auto-provide `process` and `Buffer` globals
-// - Emit .wasm files as separate assets so `import wasmURL` yields the correct URL
+// - parquet-wasm/bundler needs .wasm as a WebAssembly module; other packages
+//   (sql.js) import .wasm as a URL via asset/resource
 // Alias `threads` to its CJS build: the ESM shim (`index.mjs`) does
 //   `Threads.registerSerializer` on a broken default import under rspack, which
 //   breaks @geoarrow/deck.gl-geoarrow's GeoArrowPolygonLayer
@@ -42,6 +43,9 @@ class HideRspackNativeRulesFromVueLoader {
 }
 
 module.exports = {
+  experiments: {
+    asyncWebAssembly: true,
+  },
   resolve: {
     alias: {
       'geotiff/dist-module': path.resolve(
@@ -73,6 +77,12 @@ module.exports = {
     rules: [
       {
         test: /\.wasm$/,
+        include: /[\\/]parquet-wasm[\\/]/,
+        type: 'webassembly/async',
+      },
+      {
+        test: /\.wasm$/,
+        exclude: /[\\/]parquet-wasm[\\/]/,
         type: 'asset/resource',
       },
       {
