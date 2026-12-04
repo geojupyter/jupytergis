@@ -1,6 +1,9 @@
 import {
   AnnotationModel,
+  IMapAdapterRegistry,
+  IMapAdapterRegistryToken,
   LocalStorageOpenEOTokensProvider,
+  mapAdapterRegistry,
 } from '@jupytergis/base';
 import {
   IAnnotationModel,
@@ -88,6 +91,14 @@ export const layerBrowserRegistryPlugin: JupyterFrontEndPlugin<IJGISLayerBrowser
       const registry = new JupyterGISLayerBrowserRegistry();
       return registry;
     },
+  };
+
+export const mapAdapterRegistryPlugin: JupyterFrontEndPlugin<IMapAdapterRegistry> =
+  {
+    id: 'jupytergis:core:map-adapter-registry',
+    autoStart: true,
+    provides: IMapAdapterRegistryToken,
+    activate: () => mapAdapterRegistry,
   };
 
 export const annotationPlugin: JupyterFrontEndPlugin<IAnnotationModel> = {

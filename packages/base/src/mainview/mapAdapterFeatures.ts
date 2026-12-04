@@ -8,6 +8,8 @@ import type {
   IVectorTileSource,
 } from '@jupytergis/schema';
 
+import { mapAdapterRegistry } from './mapAdapterRegistry';
+
 export interface IMapAdapterFeatures {
   readonly name: string;
   readonly sources: Readonly<Record<SourceType, boolean>>;
@@ -23,7 +25,7 @@ export interface IMapAdapterFeatures {
   readonly requiresVectorTileSourceLayer: boolean;
 }
 
-const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
+export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
   name: 'MapLibre',
   sources: {
     RasterSource: true,
@@ -69,7 +71,7 @@ const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
   requiresVectorTileSourceLayer: true,
 };
 
-const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
+export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   name: 'OpenLayers',
   sources: {
     RasterSource: true,
@@ -115,12 +117,6 @@ const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   requiresVectorTileSourceLayer: false,
 };
 
-export const MAP_ADAPTER_FEATURES: Readonly<
-  Record<IMapAdapterType, IMapAdapterFeatures>
-> = {
-  maplibre: MAPLIBRE_FEATURES,
-  openlayers: OPENLAYERS_FEATURES,
-};
 
 /**
  * Get the unsupported reason for a layer or source.
@@ -236,9 +232,12 @@ export interface ISupportGroup {
   rows: ISupportRow[];
 }
 
-/** Rows for the "compare renderers" table, built from MAP_ADAPTER_FEATURES. */
+/** Rows for the "compare renderers" table, built from the registered renderers. */
 export function getSupportTable(): ISupportGroup[] {
-  const types = Object.keys(MAP_ADAPTER_FEATURES) as IMapAdapterType[];
+  const renderers = mapAdapterRegistry.types().flatMap((type) => {
+    const features = mapAdapterRegistry.get(type)?.features;
+    return features ? [{ type, features }] : [];
+  });
 
   const row = (
     label: string,
@@ -246,7 +245,7 @@ export function getSupportTable(): ISupportGroup[] {
   ): ISupportRow => ({
     label,
     support: Object.fromEntries(
-      types.map((type) => [type, pick(MAP_ADAPTER_FEATURES[type])]),
+      renderers.map(({ type, features }) => [type, pick(features)]),
     ) as Record<IMapAdapterType, boolean>,
   });
 
@@ -280,7 +279,10 @@ export function getLayersUnsupportedBy(
   model: IJupyterGISModel,
   target: IMapAdapterType,
 ): Array<{ id: string; name: string; reason: string }> {
-  const features = MAP_ADAPTER_FEATURES[target];
+  const features = mapAdapterRegistry.get(target)?.features;
+  if (!features) {
+    return [];
+  }
   const skipped: Array<{ id: string; name: string; reason: string }> = [];
 
   for (const [id, layer] of Object.entries(model.getLayers())) {

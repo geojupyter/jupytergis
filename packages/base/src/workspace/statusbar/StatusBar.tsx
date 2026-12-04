@@ -19,7 +19,7 @@ import {
   DEFAULT_MAP_ADAPTER,
   ICursorDisplay,
 } from '@/src/mainview/mapAdapter';
-import { MAP_ADAPTER_FEATURES } from '@/src/mainview/mapAdapterFeatures';
+import { mapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 import { wrapToInterval } from '@/src/mainview/utils/wrapToInterval';
 import { Button } from '@/src/shared/components/Button';
 import { Progress } from '@/src/shared/components/Progress';
@@ -92,13 +92,11 @@ const StatusBar: React.FC<IStatusBarProps> = ({
   };
 
   const features = useMapFeatures(jgisModel);
+  const activeType = jgisModel.getOptions().mapAdapter ?? DEFAULT_MAP_ADAPTER;
   const activeFeatures =
-    features ??
-    MAP_ADAPTER_FEATURES[
-      jgisModel.getOptions().mapAdapter ?? DEFAULT_MAP_ADAPTER
-    ];
-  const rendererName = activeFeatures.name;
-  const canChangeProjection = activeFeatures.customProjections;
+    features ?? mapAdapterRegistry.get(activeType)?.features;
+  const rendererName = activeFeatures?.name ?? activeType;
+  const canChangeProjection = activeFeatures?.customProjections ?? false;
 
   return (
     <div className="jgis-status-bar">

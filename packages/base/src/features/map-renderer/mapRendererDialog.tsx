@@ -4,12 +4,10 @@ import * as React from 'react';
 
 import { DEFAULT_MAP_ADAPTER } from '@/src/mainview/mapAdapter';
 import {
-  MAP_ADAPTER_FEATURES,
   getLayersUnsupportedBy,
   getSupportTable,
 } from '@/src/mainview/mapAdapterFeatures';
-
-const RENDERERS = Object.keys(MAP_ADAPTER_FEATURES) as IMapAdapterType[];
+import { mapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 
 interface IMapRendererProps {
   model: IJupyterGISModel;
@@ -25,7 +23,9 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
     () => getLayersUnsupportedBy(model, selected),
     [model, selected],
   );
-  const name = (type: IMapAdapterType) => `${MAP_ADAPTER_FEATURES[type].name}`;
+  const renderers = mapAdapterRegistry.types();
+  const name = (type: IMapAdapterType) =>
+    mapAdapterRegistry.get(type)?.features.name ?? type;
 
   return (
     <div
@@ -40,7 +40,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
         aria-label="Map renderer"
         style={{ marginBottom: 12 }}
       >
-        {RENDERERS.map((type) => (
+        {renderers.map((type) => (
           <label
             key={type}
             style={{ display: 'block', margin: '4px 0' }}
@@ -69,7 +69,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
         <thead>
           <tr>
             <th style={{ textAlign: 'left' }}>Feature</th>
-            {RENDERERS.map((type) => (
+            {renderers.map((type) => (
               <th key={type}>
                 {name(type)}
                 {type === 'openlayers' ? ' ' : ' (experimental)'}
@@ -81,7 +81,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
           <tbody key={group.title}>
             <tr>
               <th
-                colSpan={RENDERERS.length + 1}
+                colSpan={renderers.length + 1}
                 style={{ textAlign: 'left', paddingTop: 24, paddingBottom: 8 }}
               >
                 {group.title}
@@ -90,7 +90,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
             {group.rows.map((r) => (
               <tr key={r.label}>
                 <td>{r.label}</td>
-                {RENDERERS.map((type) => {
+                {renderers.map((type) => {
                   const supported = r.support[type];
 
                   return (
