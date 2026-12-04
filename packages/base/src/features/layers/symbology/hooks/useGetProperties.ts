@@ -7,14 +7,9 @@ import {
 } from '@jupytergis/schema';
 import { useEffect, useState } from 'react';
 
-import {
-  classifyGeoParquetBytes,
-  collectArrowFeatureProperties,
-  loadGeoParquetFeatureCollection,
-  loadNativeParquet,
-} from '@/src/mainview/adapters/deckgl/geoParquet';
+import { collectArrowFeatureProperties } from '@/src/mainview/adapters/deckgl/geoParquet';
 import { getDeckOverlayHost } from '@/src/mainview/deckOverlayRegistry';
-import { loadFile, readBinarySource } from '@/src/tools';
+import { loadFile } from '@/src/tools';
 
 interface IUseGetPropertiesProps {
   layerId?: string;
@@ -27,6 +22,25 @@ interface IUseGetPropertiesResult {
   error?: Error;
 }
 
+function propertiesFromFeatureCollection(
+  data: { features?: GeoJSONFeature1[] },
+): Record<string, Set<any>> {
+  const result: Record<string, Set<any>> = {};
+
+  data.features?.forEach((feature: GeoJSONFeature1) => {
+    if (feature.properties) {
+      for (const [key, value] of Object.entries(feature.properties)) {
+        if (!result[key]) {
+          result[key] = new Set();
+        }
+        result[key].add(value);
+      }
+    }
+  });
+
+  return result;
+}
+
 async function getGeoJsonProperties({
   source,
   model,
@@ -36,8 +50,6 @@ async function getGeoJsonProperties({
   model: IJupyterGISModel;
   sourceType: SourceType;
 }): Promise<Record<string, Set<any>>> {
-  const result: Record<string, Set<any>> = {};
-
   const data = await (async () => {
     if (source.parameters.path) {
       return await loadFile({
@@ -54,20 +66,13 @@ async function getGeoJsonProperties({
     throw new Error('Failed to read GeoJSON data');
   }
 
-  data.features.forEach((feature: GeoJSONFeature1) => {
-    if (feature.properties) {
-      for (const [key, value] of Object.entries(feature.properties)) {
-        if (!result[key]) {
-          result[key] = new Set();
-        }
-        result[key].add(value);
-      }
-    }
-  });
-
-  return result;
+  return propertiesFromFeatureCollection(data);
 }
 
+/**
+ * Prefer the MapLibre overlay cache (native Arrow or WKB GeoJSON).
+ * Fall back to loadFile for OpenLayers WKB (no deck host).
+ */
 async function getGeoParquetProperties({
   source,
   sourceId,
@@ -79,29 +84,20 @@ async function getGeoParquetProperties({
   model: IJupyterGISModel;
   sourceType: SourceType;
 }): Promise<Record<string, Set<any>>> {
-  const native = getDeckOverlayHost(model)?.getNativeParquet(sourceId);
+  const host = getDeckOverlayHost(model);
+  const native = host?.getNativeParquet(sourceId);
   if (native) {
     return collectArrowFeatureProperties(native);
   }
 
-  const path = source.parameters?.path;
-  if (!path) {
-    return getGeoJsonProperties({ source, model, sourceType });
+  const geojson = host?.getGeoJsonData(sourceId);
+  if (geojson && typeof geojson === 'object') {
+    return propertiesFromFeatureCollection(
+      geojson as { features?: GeoJSONFeature1[] },
+    );
   }
 
-  const bytes = await readBinarySource(path, model);
-  const kind = await classifyGeoParquetBytes(bytes);
-  if (kind.kind === 'native') {
-    return collectArrowFeatureProperties(await loadNativeParquet(bytes, kind));
-  }
-
-  return getGeoJsonProperties({
-    source: {
-      parameters: { data: await loadGeoParquetFeatureCollection(bytes) },
-    },
-    model,
-    sourceType,
-  });
+  return getGeoJsonProperties({ source, model, sourceType });
 }
 
 async function getRecordProperties({

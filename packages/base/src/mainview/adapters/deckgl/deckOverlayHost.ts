@@ -23,8 +23,8 @@ import {
 
 import {
   buildDeckOverlayLayers,
-  DECK_GEOJSON_SOURCES,
   DECK_OVERLAY_LAYER_TYPES,
+  DECK_VECTOR_FILE_SOURCES,
   JSON_RECORD_SOURCES,
   makeCachedGetter,
   type DeckImageData,
@@ -33,8 +33,8 @@ import {
 } from './createDeckLayers';
 import {
   classifyGeoParquetBytes,
-  loadGeoParquetFeatureCollection,
   loadNativeParquet,
+  readWkbParquetFeatureCollection,
   type INativeParquetSource,
 } from './geoParquet';
 
@@ -91,7 +91,7 @@ export class DeckOverlayHost {
       ?.source;
     const source = sourceId ? this._model.getSource(sourceId) : undefined;
 
-    return source !== undefined && DECK_GEOJSON_SOURCES.has(source.type);
+    return source !== undefined && DECK_VECTOR_FILE_SOURCES.has(source.type);
   }
 
   async ensureSource(id: string, source: IJGISSource): Promise<boolean> {
@@ -185,19 +185,16 @@ export class DeckOverlayHost {
       return this._ensureParquet(id, source);
     }
 
-    if (DECK_GEOJSON_SOURCES.has(source.type)) {
+    if (source.type === 'ShapefileSource') {
       if (this._geoJsonData.has(id)) {
         return true;
       }
 
-      const parameters = source.parameters as
-        | IShapefileSource
-        | IGeoParquetSource
-        | undefined;
+      const parameters = source.parameters as IShapefileSource | undefined;
       if (!parameters?.path) {
         this._log(
           'error',
-          `MapLibreDeck: ${source.type} "${source.name ?? id}" needs a path.`,
+          `MapLibreDeck: shapefile source "${source.name ?? id}" needs a path.`,
         );
 
         return false;
@@ -206,7 +203,7 @@ export class DeckOverlayHost {
       try {
         const geojson = await loadFile({
           filepath: parameters.path,
-          type: source.type as 'ShapefileSource' | 'GeoParquetSource',
+          type: 'ShapefileSource',
           model: this._model,
         });
         const data = Array.isArray(geojson) ? geojson[0] : geojson;
@@ -216,7 +213,7 @@ export class DeckOverlayHost {
       } catch (error) {
         this._log(
           'error',
-          `MapLibreDeck: ${source.type} "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
+          `MapLibreDeck: shapefile source "${source.name ?? id}" could not be loaded: ${errorMessage(error)}`,
         );
 
         return false;
@@ -397,7 +394,7 @@ export class DeckOverlayHost {
       const bytes = await readBinarySource(filepath, this._model);
       const kind = await classifyGeoParquetBytes(bytes);
       if (kind.kind === 'wkb') {
-        const geojson = await loadGeoParquetFeatureCollection(bytes);
+        const geojson = await readWkbParquetFeatureCollection(bytes);
         if (isHttp(filepath)) {
           await saveToIndexedDB(filepath, geojson);
         }

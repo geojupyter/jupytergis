@@ -26,8 +26,11 @@ export const DEFAULT_POLYGON_FIELD = 'polygon';
 
 export const JSON_RECORD_SOURCES = new Set(['PolygonSource']);
 
-/** File sources that loadFile turns into GeoJSON for the Deck overlay. */
-export const DECK_GEOJSON_SOURCES = new Set([
+/**
+ * VectorLayer file sources drawn on the Deck overlay (not MapLibre GL sources).
+ * Loading differs: shapefile → GeoJSON via loadFile; GeoParquet → _ensureParquet.
+ */
+export const DECK_VECTOR_FILE_SOURCES = new Set([
   'ShapefileSource',
   'GeoParquetSource',
 ]);

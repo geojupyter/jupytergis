@@ -83,25 +83,19 @@ export async function classifyGeoParquetBytes(
   return classifyGeoParquet(parquetMetadata(bytes));
 }
 
-/**
- * Load a WKB GeoParquet file the way loadFile always did.
- * Native GeoArrow files throw so OpenLayers does not try to read them.
- */
-export async function loadGeoParquetFeatureCollection(
-  bytes: ArrayBuffer,
-): Promise<{
+type FeatureCollection = {
   type: 'FeatureCollection';
   features: {
     type: 'Feature';
     geometry: unknown;
     properties: Record<string, unknown>;
   }[];
-}> {
-  const kind = await classifyGeoParquetBytes(bytes);
-  if (kind.kind === 'native') {
-    throw new Error(NATIVE_GEOPARQUET_ERROR);
-  }
+};
 
+/** hyparquet → GeoJSON. Caller must already know the file is WKB. */
+export async function readWkbParquetFeatureCollection(
+  bytes: ArrayBuffer,
+): Promise<FeatureCollection> {
   const [{ parquetReadObjects }, { compressors }] = await Promise.all([
     import('hyparquet'),
     import('hyparquet-compressors'),
@@ -116,6 +110,21 @@ export async function loadGeoParquetFeatureCollection(
       properties,
     })),
   };
+}
+
+/**
+ * Load a WKB GeoParquet file the way loadFile always did.
+ * Native GeoArrow files throw so OpenLayers does not try to read them.
+ */
+export async function loadGeoParquetFeatureCollection(
+  bytes: ArrayBuffer,
+): Promise<FeatureCollection> {
+  const kind = await classifyGeoParquetBytes(bytes);
+  if (kind.kind === 'native') {
+    throw new Error(NATIVE_GEOPARQUET_ERROR);
+  }
+
+  return readWkbParquetFeatureCollection(bytes);
 }
 
 /** Attribute columns for symbology: scalars from every non-geometry field. */
