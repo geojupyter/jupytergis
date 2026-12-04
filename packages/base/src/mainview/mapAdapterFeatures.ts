@@ -117,7 +117,6 @@ export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   requiresVectorTileSourceLayer: false,
 };
 
-
 /**
  * Get the unsupported reason for a layer or source.
  */
