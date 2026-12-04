@@ -329,9 +329,13 @@ select option {
 .jp-gis-grammar-transform-row [data-slot='native-select-wrapper'] {
   background: transparent;
   background-color: transparent;
-  border-color: transparent;
-}
-
+  border-color: var(--jp-border-color2);
+  }
+        .jp-gis-grammar-rule-grid [data-slot='native-select'],
+        .jp-gis-grammar-transform-row [data-slot='native-select'] {
+          border-color: var(--jp-border-color2);
+        }
+  
 /* ---------------------------------------------------------------------------
  * Grammar reorder pill (drag handle + arrows above each rule)
  * --------------------------------------------------------------------------*/
@@ -505,16 +509,6 @@ select option {
   box-sizing: border-box;
 }
 
-.jp-gis-grammar-rule-grid [data-slot='native-select'],
-.jp-gis-grammar-transform-row [data-slot='native-select'] {
-  border-color: transparent;
-}
-
-.jp-gis-grammar-rule-grid [data-slot='native-select']:hover,
-.jp-gis-grammar-transform-row [data-slot='native-select']:hover {
-  border-color: var(--jp-border-color1);
-}
-
 /* Mobile: stacked top-to-bottom */
 @media (max-width: 960px) {
   .jp-gis-grammar-rule-grid {
@@ -557,25 +551,44 @@ select option {
   background: var(--jp-layout-color0);
 }
 
-/* Preview button spans all encoding rows — stretches vertically */
-.jp-gis-grammar-preview-btn {
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 4px 8px;
+/*
+ * Beat Jupyter Dialog Styling.styleNode (`button.jp-mod-styled` sets
+ * border:none, padding, line-height, letter-spacing, text-align).
+ * Specificity must stay above that rule.
+ */
+/* Same chrome as NativeSelect default: h-8 + py-1 pl-2.5, padding inside the 32px. */
+.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--color-muted);
+  border-radius: var(--jp-border-radius);
+  box-sizing: border-box;
+  padding: 4px 10px;
+  margin: 0;
+  height: 32px;
+  line-height: normal;
+  letter-spacing: normal;
+  text-align: left;
   cursor: pointer;
   display: flex;
   align-items: center;
-  align-self: stretch;
   justify-content: flex-start;
   gap: 6px;
   min-width: 0;
-  min-height: 36px;
   overflow: hidden;
+  outline: none;
 }
 
-.jp-gis-grammar-preview-btn:hover {
-  border-color: var(--jp-border-color2);
+.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn:hover {
+  background-color: var(--jp-layout-color2);
+}
+
+.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn:focus-visible {
+  border-color: var(--jp-border-color1);
+  box-shadow: 0 0 0 1px var(--jp-brand-color2);
 }
 
 .jp-gis-grammar-preview-chevron {
@@ -585,11 +598,7 @@ select option {
   line-height: 1;
 }
 
-.jp-gis-grammar-preview-btn:hover {
-  background: color-mix(in srgb, var(--jp-layout-color2) 40%, transparent);
-}
-
-.jp-gis-grammar-preview-btn:hover .jp-gis-grammar-preview-chevron {
+.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn:hover .jp-gis-grammar-preview-chevron {
   color: var(--jp-ui-font-color1);
 }
 
