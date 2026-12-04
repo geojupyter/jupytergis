@@ -6,7 +6,6 @@ import type { IMapAdapterFeatures } from './mapAdapterFeatures';
 
 export interface IMapAdapterRegistration {
   features: IMapAdapterFeatures;
-  /** Loads the adapter class the first time a document uses it. */
   load: () => Promise<new (model: IJupyterGISModel) => IMapAdapter>;
 }
 
