@@ -24,6 +24,7 @@ import { SplitPanel, Widget } from '@lumino/widgets';
 import { ConsoleView } from '../features/console';
 import { JupyterGISMainViewPanel } from '../mainview';
 import { MainViewModel } from '../mainview/mainviewmodel';
+import type { IMapAdapterRegistry } from '../mainview/mapAdapterRegistry';
 
 const CELL_OUTPUT_WIDGET_CLASS = 'jgis-cell-output-widget';
 
@@ -115,6 +116,7 @@ export class JupyterGISPanel extends SplitPanel {
     state,
     commandRegistry,
     formSchemaRegistry,
+    mapAdapterRegistry,
     annotationModel,
     loggerRegistry,
     ...consoleOption
@@ -122,6 +124,7 @@ export class JupyterGISPanel extends SplitPanel {
     super({ orientation: 'vertical', spacing: 0 });
 
     this._state = state;
+    this._mapAdapterRegistry = mapAdapterRegistry;
     this._rendermime = rendermime;
     this._urlResolverFactory = urlResolverFactory;
     this._consoleOption = { commandRegistry, rendermime, ...consoleOption };
@@ -165,6 +168,7 @@ export class JupyterGISPanel extends SplitPanel {
   ) {
     this._jupyterGISMainViewPanel = new JupyterGISMainViewPanel({
       mainViewModel: this._mainViewModel,
+      mapAdapterRegistry: this._mapAdapterRegistry,
       state: this._state,
       formSchemaRegistry: formSchemaRegistry,
       annotationModel: annotationModel,
@@ -301,6 +305,7 @@ export class JupyterGISPanel extends SplitPanel {
   }
 
   private _state: IStateDB | undefined;
+  private _mapAdapterRegistry: IMapAdapterRegistry;
   private _mainViewModel: MainViewModel;
   private _view: ObservableMap<JSONValue>;
   private _jupyterGISMainViewPanel: JupyterGISMainViewPanel;
@@ -321,6 +326,7 @@ export namespace JupyterGISPanel {
     state?: IStateDB;
     consoleTracker?: IConsoleTracker;
     formSchemaRegistry?: IJGISFormSchemaRegistry;
+    mapAdapterRegistry: IMapAdapterRegistry;
     annotationModel?: IAnnotationModel;
     loggerRegistry?: ILoggerRegistry;
   }
