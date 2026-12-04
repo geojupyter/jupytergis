@@ -37,7 +37,7 @@ describe('collectArrowFeatureProperties', () => {
 });
 
 describe('extentFromNativeParquet', () => {
-  it('prefers a footer bbox', () => {
+  it('returns the footer bbox when present', () => {
     expect(
       extentFromNativeParquet({
         table: { getChild: () => null } as never,
@@ -48,27 +48,13 @@ describe('extentFromNativeParquet', () => {
     ).toEqual([0, 1, 2, 3]);
   });
 
-  it('scans struct x/y children', () => {
-    const geometry = {
-      data: [
-        {
-          type: { children: [{ name: 'x' }, { name: 'y' }] },
-          children: [
-            { values: [10, 0], length: 2 },
-            { values: [5, 1], length: 2 },
-          ],
-        },
-      ],
-    };
-
+  it('returns undefined without a footer bbox', () => {
     expect(
       extentFromNativeParquet({
-        table: {
-          getChild: (name: string) => (name === 'geometry' ? geometry : null),
-        } as never,
+        table: { getChild: () => null } as never,
         geometryColumn: 'geometry',
         geometryType: 'point',
       }),
-    ).toEqual([0, 1, 10, 5]);
+    ).toBeUndefined();
   });
 });
