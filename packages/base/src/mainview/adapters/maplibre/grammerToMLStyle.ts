@@ -20,6 +20,7 @@
 import {
   IGrammarLayer,
   IGrammarSymbologyState,
+  IJGISFilter,
   IKDETransform,
 } from '@jupytergis/schema';
 
@@ -28,6 +29,7 @@ import {
   extractHeatmapGradient,
 } from '../../../features/layers/symbology/heatmapGradient';
 import { DEFAULT_FLAT_STYLE } from '../../../features/layers/symbology/styleBuilder';
+import { compileLayerFilters } from '../../utils/layerFilters';
 import { grammarToOLStyle } from '../openlayers/grammarToOLStyle';
 
 export type MapLibreSubLayerType = 'fill' | 'line' | 'circle' | 'heatmap';
@@ -50,6 +52,7 @@ export interface IGrammarToMapLibreOptions {
   opacity: number;
   visible: boolean;
   sourceLayer?: string;
+  filters?: IJGISFilter;
 }
 
 const isGeom = (...types: string[]) =>
@@ -275,11 +278,21 @@ export function grammarToMapLibreLayers(
 ): IMapLibreLayerSpec[] {
   const grammarLayers = options.state?.layers ?? [];
 
-  if (grammarLayers.length === 0) {
-    return compileGrammarLayer(options, undefined, 0);
-  }
+  const specs =
+    grammarLayers.length === 0
+      ? compileGrammarLayer(options, undefined, 0)
+      : [...grammarLayers]
+          .reverse()
+          .flatMap((gl, i) => compileGrammarLayer(options, gl, i));
 
-  return [...grammarLayers]
-    .reverse()
-    .flatMap((gl, i) => compileGrammarLayer(options, gl, i));
+  const filter = compileLayerFilters(options.filters);
+  if (!filter) {
+    return specs;
+  }
+  // A filter that errors on a feature (say a comparison against a missing
+  // property) evaluates to false in MapLibre, so such features are hidden.
+  return specs.map((spec) => ({
+    ...spec,
+    filter: spec.filter ? ['all', spec.filter, filter] : filter,
+  }));
 }

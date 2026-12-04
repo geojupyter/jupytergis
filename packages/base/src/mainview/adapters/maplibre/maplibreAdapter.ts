@@ -12,6 +12,7 @@ import type {
   IIdentifiedFeature,
   IIdentifiedFeatureEntry,
   IImageSource,
+  IJGISFilter,
   IJGISLayer,
   IJGISOptions,
   IJGISSource,
@@ -1438,6 +1439,7 @@ export class MapLibreAdapter implements IMapAdapter {
     visible: boolean,
     opacity: number,
     symbologyState?: IGrammarSymbologyState,
+    filters?: IJGISFilter,
     sourceLayer?: string,
     beforeId?: string,
   ): void {
@@ -1461,6 +1463,7 @@ export class MapLibreAdapter implements IMapAdapter {
       opacity,
       visible,
       sourceLayer,
+      filters,
     });
     for (const spec of specs) {
       this._map.addLayer(spec as any, beforeId);
@@ -1680,6 +1683,7 @@ export class MapLibreAdapter implements IMapAdapter {
             visible,
             parameters.opacity ?? 1,
             parameters.symbologyState as IGrammarSymbologyState,
+            layer.filters,
           );
 
           break;
@@ -1704,6 +1708,7 @@ export class MapLibreAdapter implements IMapAdapter {
             visible,
             parameters.opacity ?? 1,
             parameters.symbologyState as IGrammarSymbologyState,
+            layer.filters,
             sourceLayer,
           );
 
@@ -1912,8 +1917,9 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
-        if (Array.isArray(params.symbologyState?.layers)) {
+        if (Array.isArray(params.symbologyState?.layers) || layer.filters) {
           // Same as OL's _syncGrammarSubLayers: recompile and swap, keep z-position.
+          // Filters are baked into the sub-layer specs, so they recompile too.
           const ids = this._map.getStyle().layers.map((l) => l.id);
           const beforeId = ids[ids.indexOf(subIds[subIds.length - 1]) + 1];
           for (const subId of subIds) {
@@ -1925,6 +1931,7 @@ export class MapLibreAdapter implements IMapAdapter {
             layer.visible ?? true,
             opacity,
             params.symbologyState as IGrammarSymbologyState,
+            layer.filters,
             this._resolveVectorSourceLayer(params.source),
             beforeId,
           );
