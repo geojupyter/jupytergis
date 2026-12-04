@@ -13,7 +13,7 @@ import type {
   IPolygonSource,
 } from '@jupytergis/schema';
 
-import { errorMessage } from '@/src/tools';
+import { definedProps, errorMessage } from '@/src/tools';
 
 import { createGeoArrowLayers } from './createGeoArrowLayers';
 import type { INativeParquetSource } from './geoParquet';
@@ -26,10 +26,7 @@ export const DEFAULT_POLYGON_FIELD = 'polygon';
 
 export const JSON_RECORD_SOURCES = new Set(['PolygonSource']);
 
-/**
- * VectorLayer file sources drawn on the Deck overlay (not MapLibre GL sources).
- * Loading differs: shapefile → GeoJSON via loadFile; GeoParquet → _ensureParquet.
- */
+/** VectorLayers that Deck draws instead of MapLibre. */
 export const DECK_VECTOR_FILE_SOURCES = new Set([
   'ShapefileSource',
   'GeoParquetSource',
@@ -296,31 +293,20 @@ export function createGeoJsonLayer(
 
   const style = grammarToDeckAccessors(parameters?.symbologyState, data);
   const getElevation = elevationAccessor(style.getElevation);
-  // deck.gl keeps attribute buffers while `data` is the same object.
-  // Accessor functions are not compared, so the grammar string is the trigger.
   const symbologyKey = JSON.stringify(parameters?.symbologyState ?? null);
 
-  // deck createProps copies own keys even when undefined, which shadows
-  // GeoJsonLayer defaults (filled/stroked: true) and draws nothing.
   return new GeoJsonLayer({
     id,
     data: data as GeoJsonLayerProps['data'],
-    ...(parameters?.filled !== undefined ? { filled: parameters.filled } : {}),
-    ...(parameters?.stroked !== undefined
-      ? { stroked: parameters.stroked }
-      : {}),
-    ...(parameters?.extruded !== undefined
-      ? { extruded: parameters.extruded }
-      : {}),
-    ...(parameters?.wireframe !== undefined
-      ? { wireframe: parameters.wireframe }
-      : {}),
-    ...(style.getFillColor !== null
-      ? { getFillColor: style.getFillColor }
-      : {}),
-    ...(style.getLineColor !== null
-      ? { getLineColor: style.getLineColor }
-      : {}),
+    ...definedProps({
+      filled: parameters?.filled,
+      stroked: parameters?.stroked,
+      extruded: parameters?.extruded,
+      wireframe: parameters?.wireframe,
+      getFillColor: style.getFillColor ?? undefined,
+      getLineColor: style.getLineColor ?? undefined,
+      getElevation,
+    }),
     ...(style.getLineWidth !== null
       ? {
           getLineWidth: style.getLineWidth,
@@ -335,7 +321,6 @@ export function createGeoJsonLayer(
           pointRadiusUnits: 'pixels' as const,
         }
       : {}),
-    ...(getElevation !== undefined ? { getElevation } : {}),
     opacity: parameters?.opacity,
     visible: layer.visible ?? true,
     pickable: true,

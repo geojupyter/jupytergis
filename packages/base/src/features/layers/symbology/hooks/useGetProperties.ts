@@ -70,8 +70,8 @@ async function getGeoJsonProperties({
 }
 
 /**
- * Prefer the MapLibre overlay cache (native Arrow or WKB GeoJSON).
- * Fall back to loadFile for OpenLayers WKB (no deck host).
+ * Prefer the MapLibre overlay cache.
+ * Fall back to loadFile for OpenLayers WKB.
  */
 async function getGeoParquetProperties({
   source,
@@ -188,37 +188,36 @@ export const useGetProperties = ({
     }
 
     try {
-      const layer = model.getLayer(layerId);
-      const source = model.getSource(layer?.parameters?.source);
-
-      if (!source) {
+      const sourceId = model.getLayer(layerId)?.parameters?.source;
+      const source = sourceId ? model.getSource(sourceId) : undefined;
+      if (!sourceId || !source) {
         throw new Error('Source not found');
       }
 
-      const sourceType = source?.type;
-      let result: Record<string, Set<any>> = {};
+      const sourceType = source.type;
+      let result: Record<string, Set<any>>;
 
-      if (sourceType === 'GeoParquetSource') {
-        const sourceId = layer?.parameters?.source;
-        if (!sourceId) {
-          throw new Error('Source not found');
-        }
-
-        result = await getGeoParquetProperties({
-          source,
-          sourceId,
-          model,
-          sourceType,
-        });
-      } else if (['GeoJSONSource', 'ShapefileSource'].includes(sourceType)) {
-        result = await getGeoJsonProperties({ source, model, sourceType });
-      } else if (sourceType === 'PolygonSource') {
-        result = await getRecordProperties({ source, model, sourceType });
-      } else if (sourceType === 'VectorTileSource') {
-        const sourceId = layer?.parameters?.source;
-        result = getVectorTileProperties({ model, sourceId });
-      } else {
-        throw new Error(`Unsupported source type: ${sourceType}`);
+      switch (sourceType) {
+        case 'GeoParquetSource':
+          result = await getGeoParquetProperties({
+            source,
+            sourceId,
+            model,
+            sourceType,
+          });
+          break;
+        case 'GeoJSONSource':
+        case 'ShapefileSource':
+          result = await getGeoJsonProperties({ source, model, sourceType });
+          break;
+        case 'PolygonSource':
+          result = await getRecordProperties({ source, model, sourceType });
+          break;
+        case 'VectorTileSource':
+          result = getVectorTileProperties({ model, sourceId });
+          break;
+        default:
+          throw new Error(`Unsupported source type: ${sourceType}`);
       }
 
       setFeatureProperties(result);

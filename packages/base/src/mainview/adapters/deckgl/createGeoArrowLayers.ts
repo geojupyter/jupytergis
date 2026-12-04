@@ -6,6 +6,8 @@ import {
 import type { IJGISLayer } from '@jupytergis/schema';
 import type { RecordBatch } from 'apache-arrow';
 
+import { definedProps } from '@/src/tools';
+
 import type { LogFn } from './createDeckLayers';
 import { geometryFamily, type INativeParquetSource } from './geoParquet';
 import {
@@ -75,12 +77,14 @@ export function createGeoArrowLayers(
           }),
           ...colorProps(style.getFillColor, style.getLineColor),
           ...widthProps('getLineWidth', style.getLineWidth),
-          // Scatterplot defaults are 1 meter with radiusMinPixels 0, which is
-          // invisible on a world map. Always draw in pixels like GeoJsonLayer.
-          getRadius: getRadius ?? 5,
-          radiusUnits: 'pixels' as const,
-          radiusMinPixels:
-            typeof getRadius === 'number' ? Math.max(getRadius, 1) : 1,
+          ...(getRadius !== null
+            ? {
+                getRadius,
+                radiusUnits: 'pixels' as const,
+                radiusMinPixels:
+                  typeof getRadius === 'number' ? Math.max(getRadius, 1) : 1,
+              }
+            : {}),
           updateTriggers: {
             getFillColor: symbologyKey,
             getLineColor: symbologyKey,
@@ -152,13 +156,6 @@ function geometryData(batch: RecordBatch, column: string): unknown {
   }
 
   return vector.data[0];
-}
-
-/** Omit keys whose value is undefined so deck createProps keeps layer defaults. */
-function definedProps(props: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(props).filter(([, value]) => value !== undefined),
-  );
 }
 
 function colorProps(

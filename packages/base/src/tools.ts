@@ -41,6 +41,15 @@ export const debounce = (
   };
 };
 
+/** Drop undefined values so deck createProps does not override layer defaults. */
+export function definedProps(
+  props: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(props).filter(([, value]) => value !== undefined),
+  );
+}
+
 export function throttle<T extends (...args: any[]) => void>(
   callback: T,
   delay = 100,

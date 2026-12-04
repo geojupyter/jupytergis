@@ -20,6 +20,7 @@ import {
 import {
   computeCategorizedColorStops,
   computeGraduatedColorStops,
+  DEFAULT_CIRCLE_RADIUS,
   type SymbologyState,
 } from '@/src/features/layers/symbology/styleBuilder';
 
@@ -92,22 +93,24 @@ export function grammarToDeckAccessors(
   data?: unknown,
 ): IDeckSymbologyAccessors {
   const accessors = EMPTY_ACCESSORS();
-  if (!state?.layers?.length) {
-    return accessors;
-  }
-
-  for (const layer of state.layers) {
-    if (!canPaint(layer)) {
-      continue;
-    }
-
-    for (const rule of layer.rules) {
-      if (rule.when?.length) {
+  if (state?.layers?.length) {
+    for (const layer of state.layers) {
+      if (!canPaint(layer)) {
         continue;
       }
 
-      applyRule(rule, accessors, data);
+      for (const rule of layer.rules) {
+        if (rule.when?.length) {
+          continue;
+        }
+
+        applyRule(rule, accessors, data);
+      }
     }
+  }
+
+  if (accessors.getPointRadius === null) {
+    accessors.getPointRadius = DEFAULT_CIRCLE_RADIUS;
   }
 
   return accessors;

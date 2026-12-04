@@ -516,12 +516,12 @@ describe('grammarToDeckAccessors', () => {
     expect(paintNumber(accessors.getPointRadius, { value: 3 })).toBe(6);
   });
 
-  it('returns nothing when symbology is missing', () => {
+  it('defaults circle radius when symbology is missing', () => {
     const empty = {
       getFillColor: null,
       getLineColor: null,
       getLineWidth: null,
-      getPointRadius: null,
+      getPointRadius: 5,
       getElevation: null,
     };
     expect(grammarToDeckAccessors(undefined)).toEqual(empty);
