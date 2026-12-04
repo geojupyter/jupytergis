@@ -635,7 +635,10 @@ function collectFieldValues(data: unknown, field: string): unknown[] {
   return values;
 }
 
-function collectArrowValues(data: Table | RecordBatch, field: string): unknown[] {
+function collectArrowValues(
+  data: Table | RecordBatch,
+  field: string,
+): unknown[] {
   const column = data.getChild(field);
   if (!column) {
     return [];
