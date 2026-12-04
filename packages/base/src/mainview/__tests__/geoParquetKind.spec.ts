@@ -1,7 +1,4 @@
-import {
-  classifyGeoParquet,
-  geometryFamily,
-} from '../adapters/deckgl/geoParquet';
+import { classifyGeoParquet } from '../adapters/deckgl/geoParquet';
 
 function footer(geo: unknown) {
   return {

@@ -155,9 +155,7 @@ function geometryData(batch: RecordBatch, column: string): unknown {
 }
 
 /** Omit keys whose value is undefined so deck createProps keeps layer defaults. */
-function definedProps(
-  props: Record<string, unknown>,
-): Record<string, unknown> {
+function definedProps(props: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(props).filter(([, value]) => value !== undefined),
   );

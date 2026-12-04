@@ -22,9 +22,9 @@ interface IUseGetPropertiesResult {
   error?: Error;
 }
 
-function propertiesFromFeatureCollection(
-  data: { features?: GeoJSONFeature1[] },
-): Record<string, Set<any>> {
+function propertiesFromFeatureCollection(data: {
+  features?: GeoJSONFeature1[];
+}): Record<string, Set<any>> {
   const result: Record<string, Set<any>> = {};
 
   data.features?.forEach((feature: GeoJSONFeature1) => {
