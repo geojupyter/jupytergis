@@ -194,9 +194,7 @@ function readGeoMetadata(pairs: { key: string; value?: string }[] | undefined):
 }
 
 function readBbox(bbox: unknown): number[] | undefined {
-  return Array.isArray(bbox) && bbox.length >= 4
-    ? bbox.slice(0, 4)
-    : undefined;
+  return Array.isArray(bbox) && bbox.length >= 4 ? bbox.slice(0, 4) : undefined;
 }
 
 async function readParquetTable(bytes: ArrayBuffer): Promise<Table> {
