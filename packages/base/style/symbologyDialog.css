@@ -330,12 +330,11 @@ select option {
   background: transparent;
   background-color: transparent;
   border-color: var(--jp-border-color2);
-  }
-        .jp-gis-grammar-rule-grid [data-slot='native-select'],
-        .jp-gis-grammar-transform-row [data-slot='native-select'] {
-          border-color: var(--jp-border-color2);
-        }
-  
+}
+.jp-gis-grammar-rule-grid [data-slot='native-select'] {
+  border-color: var(--jp-border-color2);
+}
+
 /* ---------------------------------------------------------------------------
  * Grammar reorder pill (drag handle + arrows above each rule)
  * --------------------------------------------------------------------------*/
@@ -473,10 +472,6 @@ select option {
   min-width: 0;
 }
 
-.jp-gis-grammar-scale-section .jp-gis-grammar-preview-btn {
-  min-width: 0;
-}
-
 .jp-gis-grammar-output-section {
   display: flex;
   flex-direction: column;
@@ -551,13 +546,7 @@ select option {
   background: var(--jp-layout-color0);
 }
 
-/*
- * Beat Jupyter Dialog Styling.styleNode (`button.jp-mod-styled` sets
- * border:none, padding, line-height, letter-spacing, text-align).
- * Specificity must stay above that rule.
- */
-/* Same chrome as NativeSelect default: h-8 + py-1 pl-2.5, padding inside the 32px. */
-.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn {
+.jp-gis-grammar-preview-btn {
   appearance: none;
   -webkit-appearance: none;
   font: inherit;
@@ -582,11 +571,11 @@ select option {
   outline: none;
 }
 
-.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn:hover {
+.jp-gis-grammar-preview-btn:hover {
   background-color: var(--jp-layout-color2);
 }
 
-.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn:focus-visible {
+.jp-gis-grammar-preview-btn:focus-visible {
   border-color: var(--jp-border-color1);
   box-shadow: 0 0 0 1px var(--jp-brand-color2);
 }
@@ -598,7 +587,7 @@ select option {
   line-height: 1;
 }
 
-.jp-gis-symbology-dialog .jp-Dialog-body button.jp-gis-grammar-preview-btn:hover .jp-gis-grammar-preview-chevron {
+.jp-gis-grammar-preview-btn:hover .jp-gis-grammar-preview-chevron {
   color: var(--jp-ui-font-color1);
 }
 
