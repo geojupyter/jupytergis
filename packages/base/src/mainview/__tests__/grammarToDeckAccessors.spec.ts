@@ -3,6 +3,7 @@ jest.mock('ol/style/flat', () => ({}));
 jest.mock('@/src/tools', () => ({ objectEntries: Object.entries }));
 
 import { IGrammarSymbologyState, RGBA } from '@jupytergis/schema';
+import { tableFromArrays } from 'apache-arrow';
 
 import {
   computeCategorizedColorStops,
@@ -553,30 +554,11 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('scans an Arrow column and reads properties by row index', () => {
-    const columns: Record<string, unknown[]> = {
+    const table = tableFromArrays({
       kind: ['x', 'y'],
-      height: [3, 9],
-    };
-    const table = {
-      numRows: 2,
-      get(index: number) {
-        return {
-          kind: columns.kind[index],
-          height: columns.height[index],
-        };
-      },
-      getChild(name: string) {
-        const values = columns[name];
-        if (!values) {
-          return null;
-        }
-
-        return {
-          length: values.length,
-          get: (index: number) => values[index],
-        };
-      },
-    };
+      height: Int32Array.from([3, 9]),
+    });
+    const batch = table.batches[0];
     const fallback: RGBA = [1, 1, 1, 1];
     const accessors = grammarToDeckAccessors(
       makeState({
@@ -605,10 +587,10 @@ describe('grammarToDeckAccessors', () => {
       return;
     }
 
-    expect(wrapped({ index: 0, data: { data: table } })).toEqual(
+    expect(wrapped({ index: 0, data: { data: batch } })).toEqual(
       deckColor(stops[0].color),
     );
-    expect(wrapped({ index: 1, data: { data: table } })).toEqual(
+    expect(wrapped({ index: 1, data: { data: batch } })).toEqual(
       deckColor(stops[1].color),
     );
     expect(toArrowAccessor(40)).toBe(40);

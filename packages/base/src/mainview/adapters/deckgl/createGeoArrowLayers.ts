@@ -9,13 +9,14 @@ import type { RecordBatch } from 'apache-arrow';
 import { definedProps } from '@/src/tools';
 
 import type { LogFn } from './createDeckLayers';
-import { geometryFamily, type INativeParquetSource } from './geoParquet';
+import { geometryFamily } from './geoParquet';
 import {
   grammarToDeckAccessors,
   toArrowAccessor,
   type DeckColorAccessor,
   type DeckNumberAccessor,
 } from './grammarToDeckAccessors';
+import type { INativeParquetSource } from './types';
 
 interface IPaintParameters {
   opacity?: number;
@@ -76,7 +77,7 @@ export function createGeoArrowLayers(
             stroked: parameters?.stroked,
           }),
           ...colorProps(style.getFillColor, style.getLineColor),
-          ...widthProps('getLineWidth', style.getLineWidth),
+          ...widthProps(style.getLineWidth),
           ...(getRadius !== null
             ? {
                 getRadius,
@@ -134,7 +135,7 @@ export function createGeoArrowLayers(
           wireframe: parameters?.wireframe,
         }),
         ...colorProps(style.getFillColor, style.getLineColor),
-        ...widthProps('getLineWidth', style.getLineWidth),
+        ...widthProps(style.getLineWidth),
         ...(getElevation !== null ? { getElevation } : {}),
         updateTriggers: {
           getFillColor: symbologyKey,
@@ -172,7 +173,6 @@ function colorProps(
 }
 
 function widthProps(
-  name: 'getLineWidth',
   accessor: DeckNumberAccessor | null,
 ): Record<string, unknown> {
   const value = toArrowAccessor(accessor);
@@ -181,7 +181,7 @@ function widthProps(
   }
 
   return {
-    [name]: value,
+    getLineWidth: value,
     lineWidthUnits: 'pixels',
     lineWidthMinPixels: typeof value === 'number' ? value : 0,
   };

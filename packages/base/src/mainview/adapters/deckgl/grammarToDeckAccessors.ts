@@ -9,6 +9,12 @@ import type {
   IScalarScale,
   RGBA,
 } from '@jupytergis/schema';
+import {
+  isArrowRecordBatch,
+  isArrowTable,
+  type RecordBatch,
+  type Table,
+} from 'apache-arrow';
 import { py2vega } from 'py2vega-ts';
 import {
   codegenExpression,
@@ -592,38 +598,19 @@ function isRgba(
   );
 }
 
-export interface IArrowColumn {
-  length: number;
-  get(index: number): unknown;
-}
-
-/** Arrow table or record batch: one child vector per column. */
-export interface IArrowColumnSource {
-  numRows: number;
-  get(index: number): unknown;
-  getChild(name: string): IArrowColumn | null;
-}
-
 /**
- * GeoArrow's wrapAccessorFunction passes `{ data: RecordBatch, length, … }`
- * as `data`, so the batch is at `info.data.data`.
- */
-export interface IGeoArrowAccessorInfo {
-  index: number;
-  data: {
-    data: IArrowColumnSource;
-  };
-}
-
-/**
- * GeoArrow layers call accessors with a row index, not a GeoJSON feature.
- * Constants pass through. Functions get `batch.get(index)` (Arrow row);
- * readProperty already reads top-level field keys when there is no
- * `properties` bag.
+ * GeoArrow calls accessors with a row index, not a feature object.
+ * Constants pass through and functions get the Arrow row via `info.data.data.get(index)`.
  */
 export function toArrowAccessor<T>(
   accessor: T | ((feature: unknown) => T) | null,
-): T | ((info: IGeoArrowAccessorInfo) => T) | null {
+):
+  | T
+  | ((info: {
+      index: number;
+      data: { data: { get(index: number): unknown } };
+    }) => T)
+  | null {
   if (accessor === null || typeof accessor !== 'function') {
     return accessor;
   }
@@ -633,26 +620,8 @@ export function toArrowAccessor<T>(
   return (info) => read(info.data.data.get(info.index));
 }
 
-function isArrowColumnSource(data: unknown): data is IArrowColumnSource {
-  if (!data || typeof data !== 'object') {
-    return false;
-  }
-
-  const source = data as {
-    get?: unknown;
-    getChild?: unknown;
-    numRows?: unknown;
-  };
-
-  return (
-    typeof source.get === 'function' &&
-    typeof source.getChild === 'function' &&
-    typeof source.numRows === 'number'
-  );
-}
-
 function collectFieldValues(data: unknown, field: string): unknown[] {
-  if (isArrowColumnSource(data)) {
+  if (isArrowTable(data) || isArrowRecordBatch(data)) {
     return collectArrowValues(data, field);
   }
 
@@ -666,10 +635,7 @@ function collectFieldValues(data: unknown, field: string): unknown[] {
   return values;
 }
 
-function collectArrowValues(
-  data: IArrowColumnSource,
-  field: string,
-): unknown[] {
+function collectArrowValues(data: Table | RecordBatch, field: string): unknown[] {
   const column = data.getChild(field);
   if (!column) {
     return [];

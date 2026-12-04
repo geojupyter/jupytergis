@@ -16,11 +16,11 @@ import type {
 import { definedProps, errorMessage } from '@/src/tools';
 
 import { createGeoArrowLayers } from './createGeoArrowLayers';
-import type { INativeParquetSource } from './geoParquet';
 import {
   grammarToDeckAccessors,
   type DeckNumberAccessor,
 } from './grammarToDeckAccessors';
+import type { INativeParquetSource } from './types';
 
 export const DEFAULT_POLYGON_FIELD = 'polygon';
 

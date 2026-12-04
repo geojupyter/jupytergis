@@ -35,8 +35,8 @@ import {
   classifyGeoParquetBytes,
   loadNativeParquet,
   readWkbParquetFeatureCollection,
-  type INativeParquetSource,
 } from './geoParquet';
+import type { INativeParquetSource } from './types';
 
 /**
  * Hosts a MapLibreOverlay and builds Polygon/GeoJson/Image deck layers for

@@ -1,19 +1,13 @@
 import { Table, tableFromIPC } from 'apache-arrow';
 
+import type { GeoArrowGeometry, INativeParquetSource } from './types';
+
 export const NATIVE_GEOPARQUET_ERROR =
   'Native GeoArrow Parquet is only rendered in the MapLibre view.';
 
-export type GeoArrowGeometry =
-  | 'point'
-  | 'linestring'
-  | 'polygon'
-  | 'multipoint'
-  | 'multilinestring'
-  | 'multipolygon';
+type GeoArrowFamily = 'point' | 'line' | 'polygon';
 
-export type GeoArrowFamily = 'point' | 'line' | 'polygon';
-
-export type GeoParquetKind =
+type GeoParquetKind =
   | { kind: 'wkb'; geometryColumn: string }
   | {
       kind: 'native';
@@ -22,12 +16,14 @@ export type GeoParquetKind =
       bbox?: number[];
     };
 
-export interface INativeParquetSource {
-  table: Table;
-  geometryColumn: string;
-  geometryType: GeoArrowGeometry;
-  bbox?: number[];
-}
+type FeatureCollection = {
+  type: 'FeatureCollection';
+  features: {
+    type: 'Feature';
+    geometry: unknown;
+    properties: Record<string, unknown>;
+  }[];
+};
 
 const NATIVE_ENCODINGS = new Set<string>([
   'point',
@@ -52,7 +48,7 @@ export function geometryFamily(geometryType: GeoArrowGeometry): GeoArrowFamily {
 }
 
 /**
- * Native when GeoParquet `encoding` is a GeoArrow geometry name.
+ * Native when GeoParquet encoding is a GeoArrow geometry name.
  * Everything else uses the existing hyparquet GeoJSON path.
  */
 export function classifyGeoParquet(metadata: {
@@ -83,16 +79,6 @@ export async function classifyGeoParquetBytes(
   return classifyGeoParquet(parquetMetadata(bytes));
 }
 
-type FeatureCollection = {
-  type: 'FeatureCollection';
-  features: {
-    type: 'Feature';
-    geometry: unknown;
-    properties: Record<string, unknown>;
-  }[];
-};
-
-/** hyparquet → GeoJSON. Caller must already know the file is WKB. */
 export async function readWkbParquetFeatureCollection(
   bytes: ArrayBuffer,
 ): Promise<FeatureCollection> {
@@ -169,7 +155,6 @@ export function collectArrowFeatureProperties(
   return result;
 }
 
-/** Read a native GeoParquet file into an Arrow table. */
 export async function loadNativeParquet(
   bytes: ArrayBuffer,
   kind: Extract<GeoParquetKind, { kind: 'native' }>,
@@ -184,7 +169,6 @@ export async function loadNativeParquet(
   };
 }
 
-/** GeoParquet footer bbox when present; no coordinate scan fallback. */
 export function extentFromNativeParquet(
   source: INativeParquetSource,
 ): number[] | undefined {
@@ -210,17 +194,9 @@ function readGeoMetadata(pairs: { key: string; value?: string }[] | undefined):
 }
 
 function readBbox(bbox: unknown): number[] | undefined {
-  if (
-    Array.isArray(bbox) &&
-    bbox.length >= 4 &&
-    bbox
-      .slice(0, 4)
-      .every((value) => typeof value === 'number' && Number.isFinite(value))
-  ) {
-    return bbox.slice(0, 4);
-  }
-
-  return undefined;
+  return Array.isArray(bbox) && bbox.length >= 4
+    ? bbox.slice(0, 4)
+    : undefined;
 }
 
 async function readParquetTable(bytes: ArrayBuffer): Promise<Table> {
