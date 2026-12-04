@@ -24,6 +24,7 @@ const STEPS: IMigrationStep[] = [
   { from: '0.7.0', to: '0.7.1', migrate: migrateV0_7_0ToV0_7_1 },
   { from: '0.7.1', to: '0.7.2', migrate: (doc) => doc },
   { from: '0.7.2', to: '0.7.3', migrate: migrateV0_7_2ToV0_7_3 },
+  { from: '0.7.3', to: '0.7.4', migrate: (doc) => doc },
 ];
 
 const DEFAULT_OVERLAY_CONTENT_WIDTH = '100%';
