@@ -180,6 +180,7 @@
   box-shadow: var(--jp-layout-color2);
   transform: translateY(-4px);
   background-color: var(--jp-brand-color2);
+  color: contrast-color(var(--jp-brand-color2));
 }
 
 .jGIS-layer-browser-tile-img-container {
