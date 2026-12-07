@@ -65,10 +65,10 @@ test.describe('#geoJSONLayer', () => {
     const dialog = page.locator('.jp-Dialog-content');
     await expect(dialog).toBeAttached();
 
-    await expect(dialog.locator('h3')).toHaveText([
-      'Layer Properties',
-      'Source Properties',
-    ]);
+    // Form fields also render as h3, so match only the section headings.
+    await expect(
+      dialog.locator('h3', { hasText: /^(Layer|Source) Properties$/ }),
+    ).toHaveText(['Layer Properties', 'Source Properties']);
     await expect(dialog.locator('input#root_name')).toBeFocused();
 
     await dialog.getByText('Cancel', { exact: true }).first().click();
