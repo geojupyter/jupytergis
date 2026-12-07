@@ -27,6 +27,8 @@ jobs:
       # IMPORTANT: This step installs pnpm, but requires the code to be checked out to do that successfully.
       #            This is why this workflow looks different from the jupyter_releaser examples.
       - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: "uv pip"
 
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
