@@ -42,10 +42,8 @@ jobs:
           app-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           # Push the release commit and tag, and edit and publish the release.
+          # Only request what the app installation grants, or token creation fails.
           permission-contents: write
-          # forwardport-changelog opens a labelled PR when releasing from a
-          # branch other than the default one.
-          permission-pull-requests: write
 
       - name: Populate Release
         id: populate-release
