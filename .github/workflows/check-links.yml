@@ -17,8 +17,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@21b1cac622018fd37ec13a1c8081da814e10d94e # v1
-      - uses: jupyterlab/maintainer-tools/.github/actions/check-links@21b1cac622018fd37ec13a1c8081da814e10d94e # v1
+      - uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
+        with:
+          python_package_manager: 'uv pip'
+      - uses: jupyterlab/maintainer-tools/.github/actions/check-links@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
         with:
           ignore_links: >-
             lite/
