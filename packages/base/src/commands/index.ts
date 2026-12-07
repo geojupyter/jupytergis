@@ -8,6 +8,7 @@ import {
   IJGISSource,
   IJupyterGISModel,
   JgisCoordinates,
+  JupyterGISModel,
   LayerType,
   SourceType,
   IFeatureStoreSource,
@@ -27,9 +28,12 @@ import { ITranslator } from '@jupyterlab/translation';
 import { CommandRegistry } from '@lumino/commands';
 import { ReadonlyPartialJSONObject, UUID } from '@lumino/coreutils';
 import { Coordinate } from 'ol/coordinate';
+import { intersects } from 'ol/extent';
 import { fromLonLat } from 'ol/proj';
 
+import { getLayerError } from '@/src/mainview/layersErrorRegistry';
 import {
+  getMapAdapter,
   getMapFeatures,
   mapFeaturesChanged,
 } from '@/src/mainview/mapFeaturesRegistry';
@@ -2025,6 +2029,52 @@ export function addCommands(
 
       const selLayerId = Object.keys(selectedItems)[0];
       model.centerOnPosition(selLayerId);
+    },
+  });
+
+  commands.addCommand(CommandIDs.getMapState, {
+    label: trans.__('Get Map State'),
+    caption:
+      'Return what the map of a JupyterGIS document shows once it has finished loading: the zoom, the view extent in EPSG:4326, and for each layer whether it is visible, whether its data is in view and why it failed to load, if it did. If filePath is omitted, use the active document.',
+    describedBy: {
+      args: {
+        type: 'object',
+        properties: {
+          filePath: {
+            type: 'string',
+            description:
+              'Optional .jGIS file path. If omitted, uses active widget.',
+          },
+        },
+      },
+    },
+    execute: async (args) => {
+      const model = resolveRendererWidget(args)?.model;
+      const adapter = getMapAdapter(model);
+      if (!model || !adapter) {
+        throw new Error('No open JupyterGIS map for this document.');
+      }
+
+      const loading = !(await adapter.whenIdle(10000));
+      const extent = adapter.getViewBbox();
+
+      return {
+        loading,
+        zoom: adapter.getZoom(),
+        extent,
+        layers: JupyterGISModel.getOrderedLayerIds(model).map((id) => {
+          const layer = model.getLayer(id);
+          const bbox = adapter.getLayerBbox(id);
+          return {
+            id,
+            name: layer?.name,
+            type: layer?.type,
+            visible: layer?.visible,
+            inView: bbox && intersects(bbox, extent),
+            error: getLayerError(model, id)?.message,
+          };
+        }),
+      };
     },
   });
 

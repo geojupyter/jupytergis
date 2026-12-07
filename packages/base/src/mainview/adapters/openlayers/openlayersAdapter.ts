@@ -1058,7 +1058,7 @@ export class OpenLayersAdapter implements IMapAdapter {
   }
 
   /** Compute the current view extent in `targetProjection`. */
-  private getViewBbox(targetProjection = 'EPSG:4326'): number[] {
+  getViewBbox(targetProjection = 'EPSG:4326'): number[] {
     const view = this._map.getView();
     const extent = view.calculateExtent(this._map.getSize());
 
@@ -1067,6 +1067,40 @@ export class OpenLayersAdapter implements IMapAdapter {
     }
 
     return transformExtent(extent, view.getProjection(), targetProjection);
+  }
+
+  getLayerBbox(id: string): number[] | undefined {
+    const olLayer = this.getLayer(id);
+    if (!olLayer) {
+      return undefined;
+    }
+    const projection = this._map.getView().getProjection();
+    const extent = getZoomExtentForOlLayer(
+      olLayer,
+      projection,
+      (layer, source) => this._computeExtent(layer, source),
+    );
+    return extent && transformExtent(extent, projection, 'EPSG:4326');
+  }
+
+  whenIdle(timeout: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (idle: boolean) => {
+        settled = true;
+        clearTimeout(timer);
+        this._map.un('rendercomplete', onRenderComplete);
+        resolve(idle);
+      };
+      const onRenderComplete = () => done(true);
+      const timer = setTimeout(() => done(false), timeout);
+      void this._waitForReady().then(() => {
+        if (!settled) {
+          this._map.on('rendercomplete', onRenderComplete);
+          this._map.render();
+        }
+      });
+    });
   }
 
   /**

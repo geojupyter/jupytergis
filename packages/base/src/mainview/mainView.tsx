@@ -83,7 +83,7 @@ import {
   DEFAULT_MAP_ADAPTER,
   VIEWPORT_SYNC_INTERVAL,
 } from './mapAdapter';
-import { setMapFeatures } from './mapFeaturesRegistry';
+import { setMapAdapter } from './mapFeaturesRegistry';
 import TemporalSlider from './TemporalSlider';
 
 /** Duration of the initial ease-in when you start following someone. */
@@ -443,7 +443,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     this._mapAdapter?.stopLocationIndicator();
     if (this._mapAdapter) {
       this._mapAdapter.destroy();
-      setMapFeatures(this._model, undefined);
+      setMapAdapter(this._model, undefined);
       clearLayerErrors(this._model);
     }
 
@@ -468,7 +468,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     this._mapAdapter = await createMapAdapter(mapAdapterType, this._model);
     this._mapAdapterType = mapAdapterType;
-    setMapFeatures(this._model, this._mapAdapter.supportedFeatures);
+    setMapAdapter(this._model, this._mapAdapter);
 
     const { bearing = 0, pitch = 0 } = this._model.getOptions();
 
@@ -1127,7 +1127,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this._mapAdapter?.destroy();
       this._mapAdapter = undefined;
       this._mapAdapterType = undefined;
-      setMapFeatures(this._model, undefined);
+      setMapAdapter(this._model, undefined);
       // The new adapter reports its own failures; drop the old adapter's.
       clearLayerErrors(this._model);
 
