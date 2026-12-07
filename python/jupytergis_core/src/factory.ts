@@ -1,5 +1,5 @@
 import {
-  IMapAdapterRegistry,
+  IJupyterGISMapAdapterRegistry,
   JupyterGISPanel,
   JupyterGISDocumentWidget,
   ToolbarWidget,
@@ -36,7 +36,7 @@ interface IOptions extends DocumentRegistry.IWidgetFactoryOptions {
   backendCheck?: () => boolean;
   drive?: Contents.IDrive | null;
   formSchemaRegistry: IJGISFormSchemaRegistry;
-  mapAdapterRegistry: IMapAdapterRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   state: IStateDB;
   annotationModel: IAnnotationModel;
   loggerRegistry?: ILoggerRegistry;

@@ -83,7 +83,7 @@ import {
   DEFAULT_MAP_ADAPTER,
   VIEWPORT_SYNC_INTERVAL,
 } from './mapAdapter';
-import type { IMapAdapterRegistry } from './mapAdapterRegistry';
+import type { IJupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
 import { setMapFeatures } from './mapFeaturesRegistry';
 import TemporalSlider from './TemporalSlider';
 
@@ -92,7 +92,7 @@ const FOLLOW_JUMP_DURATION = 500;
 
 interface IMainViewProps {
   viewModel: MainViewModel;
-  mapAdapterRegistry: IMapAdapterRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   state?: IStateDB;
   formSchemaRegistry?: IJGISFormSchemaRegistry;
   annotationModel?: IAnnotationModel;

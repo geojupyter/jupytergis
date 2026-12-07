@@ -78,7 +78,7 @@ import {
   removeStorySegment,
 } from '../features/story/utils/storySegmentClipboard';
 import keybindings from '../keybindings.json';
-import type { IMapAdapterRegistry } from '../mainview/mapAdapterRegistry';
+import type { IJupyterGISMapAdapterRegistry } from '../mainview/mapAdapterRegistry';
 import { getGeoJSONDataFromLayerSource, getUniqueFilePath } from '../tools';
 import { JupyterGISTracker, SYMBOLOGY_VALID_LAYER_TYPES } from '../types';
 import { JupyterGISDocumentWidget } from '../workspace/widget';
@@ -388,7 +388,7 @@ export function addCommands(
   translator: ITranslator,
   formSchemaRegistry: IJGISFormSchemaRegistry,
   layerBrowserRegistry: IJGISLayerBrowserRegistry,
-  mapAdapterRegistry: IMapAdapterRegistry,
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry,
   state: IStateDB,
   editorServices: IEditorServices,
   rendermime: IRenderMimeRegistry,

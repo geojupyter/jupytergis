@@ -1,6 +1,5 @@
 import {
-  IMapAdapterRegistry,
-  IMapAdapterRegistryToken,
+  IJupyterGISMapAdapterRegistry,
   JupyterGISOutputWidget,
   JupyterGISPanel,
   JupyterGISTracker,
@@ -163,7 +162,7 @@ interface IOptions {
   externalCommands?: IJGISExternalCommandRegistry;
   tracker?: JupyterGISTracker;
   formSchemaRegistry: IJGISFormSchemaRegistry;
-  mapAdapterRegistry: IMapAdapterRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   state?: IStateDB;
   annotationModel?: IAnnotationModel;
 }
@@ -174,7 +173,7 @@ export const notebookRendererPlugin: JupyterFrontEndPlugin<void> = {
   requires: [
     IJGISFormSchemaRegistryToken,
     IRenderMimeRegistry,
-    IMapAdapterRegistryToken,
+    IJupyterGISMapAdapterRegistry,
   ],
   optional: [
     IJGISExternalCommandRegistryToken,
@@ -190,7 +189,7 @@ export const notebookRendererPlugin: JupyterFrontEndPlugin<void> = {
     app: JupyterFrontEnd,
     formSchemaRegistry: IJGISFormSchemaRegistry,
     rendermime: IRenderMimeRegistry,
-    mapAdapterRegistry: IMapAdapterRegistry,
+    mapAdapterRegistry: IJupyterGISMapAdapterRegistry,
     externalCommandRegistry?: IJGISExternalCommandRegistry,
     jgisTracker?: JupyterGISTracker,
     yWidgetManager?: IJupyterYWidgetManager,

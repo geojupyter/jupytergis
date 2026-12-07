@@ -7,11 +7,11 @@ import {
   getLayersUnsupportedBy,
   getSupportTable,
 } from '@/src/mainview/mapAdapterFeatures';
-import type { IMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
+import type { IJupyterGISMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 
 interface IMapRendererProps {
   model: IJupyterGISModel;
-  registry: IMapAdapterRegistry;
+  registry: IJupyterGISMapAdapterRegistry;
   current: IMapAdapterType;
   selected: IMapAdapterType;
   onSelect: (type: IMapAdapterType) => void;
@@ -130,13 +130,13 @@ class MapRendererBody
   implements Dialog.IBodyWidget<IMapAdapterType>
 {
   private _model: IJupyterGISModel;
-  private _registry: IMapAdapterRegistry;
+  private _registry: IJupyterGISMapAdapterRegistry;
   private _current: IMapAdapterType;
   private _selected: IMapAdapterType;
 
   constructor(
     model: IJupyterGISModel,
-    registry: IMapAdapterRegistry,
+    registry: IJupyterGISMapAdapterRegistry,
     current: IMapAdapterType,
   ) {
     super();
@@ -168,7 +168,7 @@ class MapRendererBody
 
 export async function showMapRendererDialog(
   model: IJupyterGISModel,
-  registry: IMapAdapterRegistry,
+  registry: IJupyterGISMapAdapterRegistry,
 ): Promise<void> {
   const current = model.getOptions().mapAdapter ?? DEFAULT_MAP_ADAPTER;
   const body = new MapRendererBody(model, registry, current);

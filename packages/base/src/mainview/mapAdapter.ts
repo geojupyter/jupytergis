@@ -24,7 +24,7 @@ import {
 } from './mapAdapterFeatures';
 import type {
   IMapAdapterRegistration,
-  IMapAdapterRegistry,
+  IJupyterGISMapAdapterRegistry,
 } from './mapAdapterRegistry';
 
 /**
@@ -214,7 +214,7 @@ export const MAPLIBRE_REGISTRATION: IMapAdapterRegistration = {
 export async function createMapAdapter(
   type: IMapAdapterType,
   model: IJupyterGISModel,
-  registry: IMapAdapterRegistry,
+  registry: IJupyterGISMapAdapterRegistry,
 ): Promise<IMapAdapter> {
   const registration = registry.get(type);
   if (!registration) {

@@ -1,7 +1,10 @@
-import { IMapAdapterRegistration, IMapAdapterRegistry } from '@jupytergis/base';
+import {
+  IMapAdapterRegistration,
+  IJupyterGISMapAdapterRegistry,
+} from '@jupytergis/base';
 import { IMapAdapterType } from '@jupytergis/schema';
 
-export class JupyterGISMapAdapterRegistry implements IMapAdapterRegistry {
+export class JupyterGISMapAdapterRegistry implements IJupyterGISMapAdapterRegistry {
   register(type: IMapAdapterType, registration: IMapAdapterRegistration): void {
     this._registrations.set(type, registration);
   }

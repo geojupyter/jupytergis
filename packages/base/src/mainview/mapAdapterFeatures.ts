@@ -8,7 +8,7 @@ import type {
   IVectorTileSource,
 } from '@jupytergis/schema';
 
-import type { IMapAdapterRegistry } from './mapAdapterRegistry';
+import type { IJupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
 
 export interface IMapAdapterFeatures {
   readonly name: string;
@@ -233,7 +233,7 @@ export interface ISupportGroup {
 
 /** Rows for the "compare renderers" table, built from the registered renderers. */
 export function getSupportTable(
-  registry: IMapAdapterRegistry,
+  registry: IJupyterGISMapAdapterRegistry,
 ): ISupportGroup[] {
   const renderers = registry.types().flatMap((type) => {
     const features = registry.get(type)?.features;
@@ -279,7 +279,7 @@ export function getSupportTable(
 export function getLayersUnsupportedBy(
   model: IJupyterGISModel,
   target: IMapAdapterType,
-  registry: IMapAdapterRegistry,
+  registry: IJupyterGISMapAdapterRegistry,
 ): Array<{ id: string; name: string; reason: string }> {
   const features = registry.get(target)?.features;
   if (!features) {

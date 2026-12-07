@@ -9,12 +9,11 @@ export interface IMapAdapterRegistration {
   load: () => Promise<new (model: IJupyterGISModel) => IMapAdapter>;
 }
 
-export interface IMapAdapterRegistry {
+export interface IJupyterGISMapAdapterRegistry {
   register(type: IMapAdapterType, registration: IMapAdapterRegistration): void;
   get(type: IMapAdapterType): IMapAdapterRegistration | undefined;
   types(): IMapAdapterType[];
 }
 
-export const IMapAdapterRegistryToken = new Token<IMapAdapterRegistry>(
-  'jupytergisMapAdapterRegistry',
-);
+export const IJupyterGISMapAdapterRegistry =
+  new Token<IJupyterGISMapAdapterRegistry>('jupytergisMapAdapterRegistry');

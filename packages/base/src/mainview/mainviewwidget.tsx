@@ -11,11 +11,11 @@ import * as React from 'react';
 import { StoryRenderMimeProvider } from '@/src/features/story/components/StoryRenderMime';
 import { MainViewWithObserver } from '@/src/mainview/mainView';
 import { MainViewModel } from '@/src/mainview/mainviewmodel';
-import type { IMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
+import type { IJupyterGISMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 
 export interface IOptions {
   mainViewModel: MainViewModel;
-  mapAdapterRegistry: IMapAdapterRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   rendermime: IRenderMimeRegistry;
   urlResolverFactory?: IUrlResolverFactory;
   state?: IStateDB;

@@ -19,7 +19,7 @@ import {
   DEFAULT_MAP_ADAPTER,
   ICursorDisplay,
 } from '@/src/mainview/mapAdapter';
-import type { IMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
+import type { IJupyterGISMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 import { wrapToInterval } from '@/src/mainview/utils/wrapToInterval';
 import { Button } from '@/src/shared/components/Button';
 import { Progress } from '@/src/shared/components/Progress';
@@ -41,7 +41,7 @@ const CURSOR_COORD_MODES: { value: CursorCoordMode; label: string }[] = [
 interface IStatusBarProps {
   jgisModel: IJupyterGISModel;
   commands: CommandRegistry;
-  mapAdapterRegistry: IMapAdapterRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   loading?: boolean;
   tileProgress: { loaded: number; total: number };
   projection?: { code: string; units: string };

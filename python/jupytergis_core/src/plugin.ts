@@ -1,7 +1,6 @@
 import {
   AnnotationModel,
-  IMapAdapterRegistry,
-  IMapAdapterRegistryToken,
+  IJupyterGISMapAdapterRegistry,
   LocalStorageOpenEOTokensProvider,
   MAPLIBRE_REGISTRATION,
   OPENLAYERS_REGISTRATION,
@@ -95,18 +94,39 @@ export const layerBrowserRegistryPlugin: JupyterFrontEndPlugin<IJGISLayerBrowser
     },
   };
 
-export const mapAdapterRegistryPlugin: JupyterFrontEndPlugin<IMapAdapterRegistry> =
+export const mapAdapterRegistryPlugin: JupyterFrontEndPlugin<IJupyterGISMapAdapterRegistry> =
   {
     id: 'jupytergis:core:map-adapter-registry',
     autoStart: true,
-    provides: IMapAdapterRegistryToken,
-    activate: (_app: JupyterFrontEnd): IMapAdapterRegistry => {
-      const registry = new JupyterGISMapAdapterRegistry();
-      registry.register('openlayers', OPENLAYERS_REGISTRATION);
-      registry.register('maplibre', MAPLIBRE_REGISTRATION);
-      return registry;
+    provides: IJupyterGISMapAdapterRegistry,
+    activate: (_app: JupyterFrontEnd): IJupyterGISMapAdapterRegistry => {
+      return new JupyterGISMapAdapterRegistry();
     },
   };
+
+export const openlayersMapAdapterPlugin: JupyterFrontEndPlugin<void> = {
+  id: 'jupytergis:core:openlayers-map-adapter',
+  autoStart: true,
+  requires: [IJupyterGISMapAdapterRegistry],
+  activate: (
+    _app: JupyterFrontEnd,
+    registry: IJupyterGISMapAdapterRegistry,
+  ): void => {
+    registry.register('openlayers', OPENLAYERS_REGISTRATION);
+  },
+};
+
+export const maplibreMapAdapterPlugin: JupyterFrontEndPlugin<void> = {
+  id: 'jupytergis:core:maplibre-map-adapter',
+  autoStart: true,
+  requires: [IJupyterGISMapAdapterRegistry],
+  activate: (
+    _app: JupyterFrontEnd,
+    registry: IJupyterGISMapAdapterRegistry,
+  ): void => {
+    registry.register('maplibre', MAPLIBRE_REGISTRATION);
+  },
+};
 
 export const annotationPlugin: JupyterFrontEndPlugin<IAnnotationModel> = {
   id: 'jupytergis:core:annotation',
