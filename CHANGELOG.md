@@ -2,6 +2,43 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 0.18.8
+
+([Full Changelog](https://github.com/geojupyter/jupytergis/compare/@jupytergis/base@0.18.7...55cf98cc340b3439f1d43903849095e22b597ebb))
+
+### Enhancements made
+
+- Stop showing a toast for each failed OpenEO tile [#2041](https://github.com/geojupyter/jupytergis/pull/2041) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Add Image and Shapefile layer support to MapLibre [#2039](https://github.com/geojupyter/jupytergis/pull/2039) ([@gjmooney](https://github.com/gjmooney), [@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- OpenEO support in Maplibre [#2028](https://github.com/geojupyter/jupytergis/pull/2028) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Draw raster tiles at one zoom level on tilted MapLibre maps [#2024](https://github.com/geojupyter/jupytergis/pull/2024) ([@arjxn-py](https://github.com/arjxn-py))
+
+### Bugs fixed
+
+- Fix some CSS issues [#2047](https://github.com/geojupyter/jupytergis/pull/2047) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+- Use Tanstack virtual for vertical scoll stories [#2034](https://github.com/geojupyter/jupytergis/pull/2034) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+- Fix some keybind issues [#2021](https://github.com/geojupyter/jupytergis/pull/2021) ([@gjmooney](https://github.com/gjmooney), [@arjxn-py](https://github.com/arjxn-py))
+- Big Lint [#2015](https://github.com/geojupyter/jupytergis/pull/2015) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+
+### Maintenance and upkeep improvements
+
+- Fix publish release permissions [#2052](https://github.com/geojupyter/jupytergis/pull/2052) ([@martinRenou](https://github.com/martinRenou))
+- Update pnpm [#2050](https://github.com/geojupyter/jupytergis/pull/2050) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+- Update releaser actions [#2049](https://github.com/geojupyter/jupytergis/pull/2049) ([@martinRenou](https://github.com/martinRenou))
+- Update MapLibre to 6.19 so the map settles when tiles fail to load [#2040](https://github.com/geojupyter/jupytergis/pull/2040) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Update packages [#2038](https://github.com/geojupyter/jupytergis/pull/2038) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/geojupyter/jupytergis/graphs/contributors?from=2026-11-27&to=2026-12-07&type=c))
+
+@arjxn-py ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Aarjxn-py+updated%3A2026-11-27..2026-12-07&type=Issues)) | @gjmooney ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Agjmooney+updated%3A2026-11-27..2026-12-07&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AmartinRenou+updated%3A2026-11-27..2026-12-07&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 0.18.7
 
 ([Full Changelog](https://github.com/geojupyter/jupytergis/compare/@jupytergis/base@0.18.6...ddb045fa9d3c2ba52b8b2f03f572a1486878d97d))
@@ -18,8 +55,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/geojupyter/jupytergis/graphs/contributors?from=2026-11-23&to=2026-11-27&type=c))
 
 @arjxn-py ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Aarjxn-py+updated%3A2026-11-23..2026-11-27&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 0.18.6
 

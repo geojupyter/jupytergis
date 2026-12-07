@@ -257,7 +257,7 @@ importers:
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@18.3.32)(date-fns@4.4.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@deck.gl/maplibre':
         specifier: ^9.4.1
-        version: 9.4.1(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)))
+        version: 9.4.1(@deck.gl/core@9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)))
       '@fortawesome/fontawesome-svg-core':
         specifier: ^6.5.2
         version: 6.7.2
@@ -280,7 +280,7 @@ importers:
         specifier: ^2.0.0 || ^3.0.0 || ^4.0.0
         version: 4.2.1
       '@jupytergis/schema':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../schema
       '@jupyterlab/application':
         specifier: ^4.6
@@ -606,10 +606,10 @@ importers:
         specifier: ^4.1.2 || ^5.0.0-alpha.0
         version: 5.0.4(react@18.3.1)
       '@jupytergis/base':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../../packages/base
       '@jupytergis/schema':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../../packages/schema
       '@jupyterlab/application':
         specifier: ^4.6
@@ -730,10 +730,10 @@ importers:
         specifier: ^4.1.2 || ^5.0.0-alpha.0
         version: 5.0.4(react@18.3.1)
       '@jupytergis/base':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../../packages/base
       '@jupytergis/schema':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../../packages/schema
       '@jupyterlab/application':
         specifier: ^4.6
@@ -812,13 +812,13 @@ importers:
         specifier: ^4.1.2 || ^5.0.0-alpha.0
         version: 5.0.4(react@18.3.1)
       '@jupytergis/base':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../../packages/base
       '@jupytergis/jupytergis-core':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../jupytergis_core
       '@jupytergis/schema':
-        specifier: ^0.18.7
+        specifier: ^0.18.8
         version: link:../../packages/schema
       '@jupyterlab/application':
         specifier: ^4.6
@@ -1252,9 +1252,6 @@ packages:
 
   '@deck.gl/core@9.4.0':
     resolution: {integrity: sha512-0isP+x2eGNxteO7lT650lYO7oiAYXAu4aF1jG+BMi8aKYh38HtPugLq1TlQTravIXzBSi5Oe1oZNuVj8h4ZEjA==}
-
-  '@deck.gl/core@9.4.2':
-    resolution: {integrity: sha512-zA7X/iqxlHqMVTVM36sO9MOGrV+/pS8yHUwm4OEZVlsnqPqQLO1GEGhhiyhl6PbGUOKWGXejdWLQURsuHQLIag==}
 
   '@deck.gl/extensions@9.4.0':
     resolution: {integrity: sha512-KHtB0233PSVRac8oHTk0RDivOBORLRIvSQgMpteNxVUO1lRPEa3yoMj4AE2qcKa2w2jqwaT9zt881uyFEB0eSg==}
@@ -5433,7 +5430,7 @@ packages:
       lodash: ^4.17.20
       marko: ^3.14.4
       mote: ^0.2.0
-      mustache: ^3.0.0
+      mustache: ^4.0.1
       nunjucks: ^3.2.2
       plates: ~0.4.11
       pug: ^3.0.0
@@ -7487,8 +7484,11 @@ packages:
     resolution: {integrity: sha512-771TFWFD70G1wLTC4oU2Cw4qvtmNrIw+wRvBtn+okgHl7slJVi7zfNcdmqDL72BojM30VNJ2UHylr1o77U37Jw==}
     peerDependencies:
       webpack: '*'
+      webpack-sources: '*'
     peerDependenciesMeta:
       webpack:
+        optional: true
+      webpack-sources:
         optional: true
 
   lie@3.3.0:
@@ -10852,28 +10852,6 @@ snapshots:
     transitivePeerDependencies:
       - '@luma.gl/webgpu'
 
-  '@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))':
-    dependencies:
-      '@loaders.gl/core': 4.5.5
-      '@loaders.gl/images': 4.5.5(@loaders.gl/core@4.5.5)
-      '@luma.gl/core': 9.4.2
-      '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
-      '@luma.gl/gpgpu': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
-      '@luma.gl/shadertools': 9.4.2(@luma.gl/core@9.4.2)
-      '@luma.gl/webgl': 9.4.2(@luma.gl/core@9.4.2)
-      '@math.gl/core': 4.1.1
-      '@math.gl/sun': 4.1.1
-      '@math.gl/types': 4.1.1
-      '@math.gl/web-mercator': 4.1.1
-      '@probe.gl/env': 4.1.2
-      '@probe.gl/log': 4.1.2
-      '@probe.gl/stats': 4.1.2
-      '@types/offscreencanvas': 2019.7.3
-      gl-matrix: 3.4.4
-      mjolnir.js: 3.1.1
-    transitivePeerDependencies:
-      - '@luma.gl/webgpu'
-
   '@deck.gl/extensions@9.4.0(@deck.gl/core@9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))':
     dependencies:
       '@deck.gl/core': 9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
@@ -10953,9 +10931,9 @@ snapshots:
       '@luma.gl/core': 9.4.2
       maplibre-gl: 6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1))
 
-  '@deck.gl/maplibre@9.4.1(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)))':
+  '@deck.gl/maplibre@9.4.1(@deck.gl/core@9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)))':
     dependencies:
-      '@deck.gl/core': 9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@deck.gl/core': 9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
       '@luma.gl/core': 9.4.2
       maplibre-gl: 6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1))
 
@@ -15625,8 +15603,8 @@ snapshots:
     optionalDependencies:
       ajv: 8.16.0
 
-  ajv-formats@3.0.1(ajv@8.20.0):
-    optionalDependencies:
+  ajv-formats@3.0.1:
+    dependencies:
       ajv: 8.20.0
 
   ajv-keywords@5.1.0(ajv@8.20.0):
@@ -20600,7 +20578,7 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
+      ajv-formats: 3.0.1
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
       webpack: 5.106.2(lightningcss@1.33.0)(postcss@8.5.33)(uglify-js@3.19.3)(webpack-cli@5.1.4)
