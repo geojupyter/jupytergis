@@ -23,7 +23,7 @@ jobs:
       - name: Base Setup
         uses: jupyterlab/maintainer-tools/.github/actions/base-setup@7fdff066fd26a47fabe44e7f91fcc5f659e0b792 # v1.2.0
         with:
-          python_package_manager: "uv pip"
+          python_package_manager: 'uv pip'
 
       # pipx 1.19.3 refuses interpreters and environments under /opt on GitHub
       # runners, which breaks the `pipx run` calls of jupyter_releaser.
