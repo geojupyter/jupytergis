@@ -30,6 +30,12 @@ jobs:
         with:
           python_package_manager: "uv pip"
 
+      # pipx 1.19.3 refuses interpreters and environments under /opt on GitHub
+      # runners, which breaks the `pipx run` calls of jupyter_releaser.
+      # The releaser installs pipx without --upgrade, so this pin holds.
+      - name: Pin pipx
+        run: python -m pip install "pipx<1.19.3"
+
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
