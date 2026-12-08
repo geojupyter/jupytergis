@@ -71,6 +71,12 @@ export interface IMapAdapter {
   removeLayer(id: string): void;
 
   getZoom(): number;
+  /** View extent in EPSG:4326. */
+  getViewBbox(): number[];
+  /** Layer data extent in EPSG:4326, `undefined` when unknown. */
+  getLayerBbox(id: string): number[] | undefined;
+  /** Resolves `true` once the map has finished loading and drawing, `false` after `timeout` ms. */
+  whenIdle(timeout: number): Promise<boolean>;
   getViewportId(): string;
   getProjection(): IMapProjection;
   setProjection(code: string): IMapProjection | undefined;

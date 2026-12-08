@@ -70,6 +70,7 @@ export const selectCompleter = 'jupytergis:selectConsoleCompleter';
 // Map Commands
 export const addAnnotation = 'jupytergis:addAnnotation';
 export const zoomToLayer = 'jupytergis:zoomToLayer';
+export const getMapState = 'jupytergis:getMapState';
 export const exportGeoJSON = 'jupytergis:exportGeoJSON';
 
 // Panel toggles

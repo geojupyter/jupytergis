@@ -287,14 +287,7 @@ export class MapLibreAdapter implements IMapAdapter {
    */
   private _setupViewEvents(): void {
     const emitBboxChanged = debounce(() => {
-      const extent = this._map.getBounds();
-
-      this._model.updateBboxSignal.emit([
-        extent.getWest(),
-        extent.getSouth(),
-        extent.getEast(),
-        extent.getNorth(),
-      ]);
+      this._model.updateBboxSignal.emit(this.getViewBbox());
     }, 100);
 
     const syncViewportThrottled = throttle(() => {
@@ -2129,6 +2122,41 @@ export class MapLibreAdapter implements IMapAdapter {
 
   getZoom(): number {
     return this._map.getZoom();
+  }
+
+  getViewBbox(): number[] {
+    const bounds = this._map.getBounds();
+    return [
+      bounds.getWest(),
+      bounds.getSouth(),
+      bounds.getEast(),
+      bounds.getNorth(),
+    ];
+  }
+
+  getLayerBbox(id: string): number[] | undefined {
+    return this._computeExtentForLayer(id);
+  }
+
+  whenIdle(timeout: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const done = (idle: boolean) => {
+        clearTimeout(timer);
+        this._map.off('idle', onIdle);
+        resolve(idle);
+      };
+      const onIdle = () => {
+        if (
+          this._loadingLayers.size === 0 &&
+          this._pendingSourceAdds.size === 0
+        ) {
+          done(true);
+        }
+      };
+      const timer = setTimeout(() => done(false), timeout);
+      this._map.on('idle', onIdle);
+      this._map.triggerRepaint();
+    });
   }
 
   getViewportId(): string {
