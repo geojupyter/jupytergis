@@ -34,6 +34,7 @@ import { CommandIDs, icons } from '@/src/constants';
 import { useGetSymbology } from '@/src/features/layers/symbology/hooks/useGetSymbology';
 import { useLayerError } from '@/src/mainview/layersErrorRegistry';
 import { ErrorTip } from '@/src/shared/components/ErrorTip';
+import { InfoTip } from '@/src/shared/components/InfoTip';
 import { Slider } from '@/src/shared/components/Slider';
 import {
   columns2Icon,
@@ -882,7 +883,8 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
   const declutterArgs = gisModel && { filePath: gisModel.filePath, layerId };
 
   const sourceId = layer.parameters?.source as string | undefined;
-  const sourceType = sourceId ? gisModel?.getSource(sourceId)?.type : undefined;
+  const source = sourceId ? gisModel?.getSource(sourceId) : undefined;
+  const sourceType = source?.type;
   // Feature store layers are VectorLayers; use the source icon so they don't
   // look like ordinary vector layers in the tree.
   const iconKey = sourceType === 'FeatureStoreSource' ? sourceType : layer.type;
@@ -1177,6 +1179,10 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
           >
             {name}
           </span>
+        )}
+
+        {source?.parameters?.ephemeral && (
+          <InfoTip text="This layer is served by the Python kernel. It stops loading when the kernel restarts." />
         )}
 
         {layerError?.level === 'warning' && (
