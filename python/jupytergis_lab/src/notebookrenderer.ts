@@ -57,14 +57,11 @@ export class YJupyterGISModel extends JupyterYModel {
    * Currently used by the Python API to request one-off map actions such as
    * zooming to a freshly added layer (`zoom_to=True`).
    */
-  protected readonly _onCustomMessage = (
-    _: unknown,
-    data: JSONObject,
-  ): void => {
+  protected _onCustomMessage(_: unknown, data: JSONObject): void {
     if (data?.type === 'zoom-to' && typeof data.layerId === 'string') {
       this.jupyterGISModel?.centerOnPosition(data.layerId);
     }
-  };
+  }
 
   dispose(): void {
     if (this.isDisposed) {
@@ -271,7 +268,9 @@ export const notebookRendererPlugin: JupyterFrontEndPlugin<void> = {
         // Listen for one-off custom messages sent by the Python API over the
         // widget comm (e.g. `zoom_to=True` -> `{ type: 'zoom-to', layerId }`).
         // These are ephemeral actions, deliberately kept out of the shared doc.
-        this.messageReceived.connect(this._onCustomMessage);
+        this.messageReceived.connect((sender, data) =>
+          this._onCustomMessage(sender, data),
+        );
 
         this.ydoc = this.jupyterGISModel.sharedModel.ydoc;
         this.sharedModel = new JupyterYDoc(commMetadata, this.ydoc);
