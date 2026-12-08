@@ -23,8 +23,8 @@ contact:
   - name: "The GeoJupyter Community Chat"
     website: "https://jupyter.zulipchat.com"
 
-version: "0.18.8"
-date-released: "2026-12-07"
+version: "0.18.9"
+date-released: "2026-12-08"
 
 # TODO: More comprehensive authors list. Initialized from the JOSS paper.
 authors:

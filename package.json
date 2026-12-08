@@ -1,6 +1,6 @@
 {
   "name": "@jupytergis/jupytergis-root",
-  "version": "0.18.8",
+  "version": "0.18.9",
   "private": true,
   "description": "A JupyterLab extension for GIS.",
   "keywords": [

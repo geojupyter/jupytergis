@@ -1,6 +1,6 @@
 {
   "name": "@jupytergis/jupytergis-core",
-  "version": "0.18.8",
+  "version": "0.18.9",
   "description": "JupyterGIS core extension",
   "keywords": [
     "jupyter",
@@ -62,8 +62,8 @@
   },
   "dependencies": {
     "@jupyter/collaborative-drive": "^4.1.2 || ^5.0.0-alpha.0",
-    "@jupytergis/base": "^0.18.8",
-    "@jupytergis/schema": "^0.18.8",
+    "@jupytergis/base": "^0.18.9",
+    "@jupytergis/schema": "^0.18.9",
     "@jupyterlab/application": "^4.6",
     "@jupyterlab/apputils": "^4.6",
     "@jupyterlab/docregistry": "^4.6",
