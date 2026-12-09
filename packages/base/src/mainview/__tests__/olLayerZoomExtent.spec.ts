@@ -1,3 +1,4 @@
+import { createEmpty, createOrUpdateEmpty, extendCoordinate } from 'ol/extent';
 import type { Layer } from 'ol/layer';
 import type LayerGroup from 'ol/layer/Group';
 import { get as getProjection } from 'ol/proj';
@@ -48,7 +49,12 @@ describe('isValidExtent', () => {
 
   it('rejects non-finite values', () => {
     expect(isValidExtent([0, 1, Number.NaN, 3])).toBe(false);
+  });
+
+  it('rejects missing or incomplete extents', () => {
     expect(isValidExtent(undefined)).toBe(false);
+    expect(isValidExtent([])).toBe(false);
+    expect(isValidExtent([0, 1])).toBe(false);
   });
 });
 
@@ -73,6 +79,21 @@ describe('transformExtentToViewProjection', () => {
 });
 
 describe('getZoomExtentForOlLayer', () => {
+  it('reflects whether the vector source currently has an extent', () => {
+    const extent = createEmpty();
+    const layer = mockLayer(extent);
+    const getExtent = () =>
+      getZoomExtentForOlLayer(layer, EPSG3857, computeFromMockSource);
+
+    expect(getExtent()).toBeUndefined();
+
+    extendCoordinate(extent, [10, 20]);
+    expect(getExtent()).toEqual([10, 20, 10, 20]);
+
+    createOrUpdateEmpty(extent);
+    expect(getExtent()).toBeUndefined();
+  });
+
   it('returns extent for a single layer', () => {
     expect(
       getZoomExtentForOlLayer(
