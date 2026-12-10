@@ -58,9 +58,8 @@ import {
   setWorkerUrl,
   MapGeoJSONFeature,
 } from 'maplibre-gl';
-import { getCenter } from 'ol/extent';
 import { FeatureLike } from 'ol/Feature';
-import { toLonLat, transformExtent } from 'ol/proj';
+import { transformExtent } from 'ol/proj';
 import proj4 from 'proj4';
 
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
@@ -2368,11 +2367,10 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const layer = this._model.getLayer(id);
     if (layer?.type === 'StorySegmentLayer') {
-      const { extent, zoom, transition, pitch, bearing } =
+      const { latitude, longitude, zoom, transition, pitch, bearing } =
         layer.parameters as IStorySegmentLayer;
-      const [lng, lat] = toLonLat(getCenter(extent));
       this.flyToPosition(
-        { x: lng, y: lat },
+        { x: longitude, y: latitude },
         zoom,
         (transition.time ?? 1) * 1000,
         transition.type,

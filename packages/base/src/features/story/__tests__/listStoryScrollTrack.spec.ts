@@ -8,7 +8,8 @@ describe('getSegmentDisplayMode', () => {
     expect(
       getSegmentDisplayMode({
         zoom: 0,
-        extent: [],
+        latitude: 0,
+        longitude: 0,
         transition: { type: 'linear', time: 0 },
         content: { contentMode: 'markdown', markdown: 'x' },
       }),
@@ -20,7 +21,8 @@ describe('getSegmentDisplayMode', () => {
     expect(
       getSegmentDisplayMode({
         zoom: 0,
-        extent: [],
+        latitude: 0,
+        longitude: 0,
         transition: { type: 'linear', time: 0 },
         content: { contentMode: 'map' },
       }),

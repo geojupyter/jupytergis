@@ -224,6 +224,14 @@ def _lonlat_to_webmercator(lon: float, lat: float) -> tuple[float, float]:
     return x, y
 
 
+def _webmercator_to_lonlat(x: float, y: float) -> tuple[float, float]:
+    """Unproject a web mercator (EPSG:3857) point to lon/lat (EPSG:4326)."""
+    radius = 6378137
+    lon = math.degrees(x / radius)
+    lat = math.degrees(2 * math.atan(math.exp(y / radius)) - math.pi / 2)
+    return lon, lat
+
+
 def _lonlat_extent_to_view(extent: list[float]) -> list[float]:
     """Convert a ``[west, south, east, north]`` EPSG:4326 bbox to an EPSG:3857
     ``[minx, miny, maxx, maxy]`` extent suitable for ``options["extent"]``.
@@ -255,15 +263,15 @@ def _story_segment_name(segment_count: int) -> str:
     return "Story Segment" if segment_count == 0 else f"Story Segment {segment_count}"
 
 
-def _story_segment_extent(
+def _story_segment_center(
     extent: list[float] | None,
     center: tuple[float, float] | None,
-) -> list[float]:
-    """Build a story segment extent in the view projection.
+) -> tuple[float, float]:
+    """Return the ``(longitude, latitude)`` a story segment flies to.
 
     ``extent`` is a ``[west, south, east, north]`` EPSG:4326 bbox, ``center`` a
-    ``(longitude, latitude)`` pair. A center becomes a zero-width extent: the
-    front end only reads the center of a segment extent when flying to it.
+    ``(longitude, latitude)`` pair. An extent gives the center of the bbox as
+    the map shows it.
     """
     if extent is not None and center is not None:
         raise ValueError(
@@ -275,13 +283,13 @@ def _story_segment_extent(
             raise ValueError(
                 "A story segment extent must be [west, south, east, north]",
             )
-        return _lonlat_extent_to_view(extent)
+        minx, miny, maxx, maxy = _lonlat_extent_to_view(extent)
+        return _webmercator_to_lonlat((minx + maxx) / 2, (miny + maxy) / 2)
 
     if center is None:
         raise ValueError("A story segment needs either an extent or a center")
 
-    x, y = _lonlat_to_webmercator(*center)
-    return [x, y, x, y]
+    return center
 
 
 class GISDocument(CommWidget):
@@ -1697,6 +1705,8 @@ class GISDocument(CommWidget):
                 raise ValueError("A story segment needs either an extent or a center")
             center = cast("tuple[float, float]", (longitude, latitude))
 
+        longitude, latitude = _story_segment_center(extent, center)
+
         content: dict[str, Any] = {"contentMode": content_mode}
         if markdown is not None:
             content["markdown"] = markdown
@@ -1717,7 +1727,8 @@ class GISDocument(CommWidget):
             "name": name or _story_segment_name(len(segments)),
             "visible": True,
             "parameters": {
-                "extent": _story_segment_extent(extent, center),
+                "latitude": latitude,
+                "longitude": longitude,
                 "zoom": zoom if zoom is not None else self._options.get("zoom", 0),
                 "pitch": pitch,
                 "bearing": bearing,
