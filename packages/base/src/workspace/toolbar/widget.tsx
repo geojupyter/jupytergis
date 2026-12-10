@@ -178,6 +178,15 @@ export class ToolbarWidget extends ReactiveToolbar {
       this.addItem('Geolocation', geolocationDropdownButton);
       geolocationDropdownButton.node.dataset.testid = 'geolocation-button';
 
+      const placeSearchButton = new CommandToolbarButton({
+        id: CommandIDs.togglePlaceSearch,
+        label: '',
+        commands: options.commands,
+      });
+
+      this.addItem('placeSearch', placeSearchButton);
+      placeSearchButton.node.dataset.testid = 'place-search-button';
+
       const identifyButton = new CommandToolbarButton({
         id: CommandIDs.identify,
         label: '',

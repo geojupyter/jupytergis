@@ -2346,6 +2346,24 @@ export function addCommands(
     },
   });
 
+  commands.addCommand(CommandIDs.togglePlaceSearch, {
+    label: trans.__('Search Places'),
+    caption: 'Toggle the place search bar in the current JupyterGIS document.',
+    isToggled: () =>
+      tracker.currentWidget?.model.getUIState().placeSearchOpen === true,
+    execute: () => {
+      const current = tracker.currentWidget;
+      if (!current) {
+        return;
+      }
+
+      const open = current.model.getUIState().placeSearchOpen === true;
+      current.model.setUIState({ placeSearchOpen: !open });
+      commands.notifyCommandChanged(CommandIDs.togglePlaceSearch);
+    },
+    ...icons.get(CommandIDs.togglePlaceSearch),
+  });
+
   commands.addCommand(CommandIDs.togglePanel, {
     label: trans.__('Toggle Panel'),
     caption: () => {
