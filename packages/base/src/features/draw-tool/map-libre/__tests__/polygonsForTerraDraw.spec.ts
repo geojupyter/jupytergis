@@ -38,6 +38,7 @@ describe('polygonsForTerraDraw', () => {
     expect(copies).toEqual([
       {
         type: 'Feature',
+        id: 'source-1',
         geometry: polygon.geometry,
         properties: { name: 'park', mode: 'polygon' },
       },

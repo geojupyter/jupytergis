@@ -4,6 +4,7 @@ import type { Map as MlMap } from 'maplibre-gl';
 import {
     TerraDraw,
     TerraDrawPolygonMode,
+    TerraDrawSelectMode,
     type GeoJSONStoreFeatures,
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
@@ -14,6 +15,7 @@ import type {
 } from '../drawToolAdapter';
 import { appendDrawnPolygon } from './appendDrawnPolygon';
 import { polygonsForTerraDraw } from './polygonsForTerraDraw';
+import { replaceDrawnPolygon } from './replaceDrawnPolygon';
 
 export interface IMapLibreDrawHost {
     getMap(): MlMap | undefined;
@@ -49,11 +51,34 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         const draw = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map }),
-            modes: [new TerraDrawPolygonMode()],
+            modes: [
+                new TerraDrawPolygonMode(),
+                new TerraDrawSelectMode({
+                    flags: {
+                        polygon: {
+                            feature: {
+                                draggable: true,
+                                coordinates: {
+                                    midpoints: true,
+                                    draggable: true,
+                                    deletable: true,
+                                },
+                            },
+                        },
+                    },
+                    keyEvents: {
+                        deselect: 'Escape',
+                        delete: null,
+                        rotate: null,
+                        scale: null,
+                    },
+                }),
+            ],
         });
 
         draw.start();
         draw.on('finish', this._onFinish);
+
         this._draw = draw;
         this._setMode(
             this._geometryLabel === 'Polygon' && !this._deleting
@@ -72,7 +97,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         if (!drawGeometryLabel || this._geometryLabel === drawGeometryLabel) {
             this._geometryLabel = '';
-            this._setMode('static');
+            this._setMode('select');
             this._host.onDrawGeometryLabelChange('');
 
             return;
@@ -100,6 +125,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         }
 
         this._loadPolygons(collection);
+
+        if (this._geometryLabel === '') {
+            this._setMode('select');
+        }
+
         this._setLayerVisible(false);
     }
 
@@ -149,17 +179,30 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         id: string | number,
         context: { action: string },
     ): void => {
-        if (context.action !== 'draw') {
-            return;
-        }
-
         const feature = this._draw?.getSnapshotFeature(id);
 
         if (!feature) {
             return;
         }
 
-        this._commit(feature);
+        if (context.action === 'draw') {
+            this._commit(feature);
+
+            return;
+        }
+        //todo not sure about this
+        /**
+         * so all of these excep draw triggers the update
+         * FinishActions from terra-draw
+         * readonly Draw: "draw";
+         * readonly Edit: "edit";
+         * readonly DeleteCoordinate: "deleteCoordinate";
+         * readonly InsertMidpoint: "insertMidpoint";
+         * readonly DragCoordinate: "dragCoordinate";
+         * readonly DragFeature: "dragFeature";
+        * readonly DragCoordinateResize: "dragCoordinateResize";
+         */
+        this._update(feature);
     };
 
     private _commit(feature: GeoJSONStoreFeatures): void {
@@ -174,13 +217,42 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
             return;
         }
 
-        console.log('updating')
+        console.log('updating', collection)
         const updated: IJGISSource = {
             name: source.name,
             type: source.type,
             parameters: {
                 ...source.parameters,
                 data: appendDrawnPolygon(collection, feature),
+            },
+        };
+
+        this._host.getModel().sharedModel.updateSource(sourceId, updated);
+    }
+
+    private _update(feature: GeoJSONStoreFeatures): void {
+        const sourceId = this._currentDrawSourceId;
+        const source = sourceId
+            ? this._host.getModel().getSource(sourceId)
+            : undefined;
+        const collection = source ? featureCollectionData(source) : undefined;
+
+        if (!sourceId || !source || !collection) {
+            return;
+        }
+
+        const updatedCollection = replaceDrawnPolygon(collection, feature);
+
+        if (updatedCollection === collection) {
+            return;
+        }
+
+        const updated: IJGISSource = {
+            name: source.name,
+            type: source.type,
+            parameters: {
+                ...source.parameters,
+                data: updatedCollection,
             },
         };
 
@@ -263,7 +335,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         model.sharedModel.updateLayer(layerId, layer);
     }
 
-    private _setMode(mode: 'polygon' | 'static'): void {
+    private _setMode(mode: 'polygon' | 'select' | 'static'): void {
         if (!this._draw) {
             return;
         }

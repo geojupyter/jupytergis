@@ -10,14 +10,20 @@ export function polygonsForTerraDraw(
       continue;
     }
 
-    copies.push({
+    const copy: Feature<Polygon> = {
       type: 'Feature',
       geometry: feature.geometry,
       properties: {
         ...(feature.properties ?? {}),
         mode: 'polygon',
       },
-    });
+    };
+
+    if (feature.id !== undefined) {
+      copy.id = feature.id;
+    }
+
+    copies.push(copy);
   }
 
   return copies;
