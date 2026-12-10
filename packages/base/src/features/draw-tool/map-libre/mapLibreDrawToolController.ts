@@ -13,6 +13,7 @@ import type {
     IDrawToolAdapter,
 } from '../drawToolAdapter';
 import { appendDrawnPolygon } from './appendDrawnPolygon';
+import { polygonsForTerraDraw } from './polygonsForTerraDraw';
 
 export interface IMapLibreDrawHost {
     getMap(): MlMap | undefined;
@@ -27,6 +28,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     private _currentDrawSourceId: string | undefined;
     private _geometryLabel = '';
     private _deleting = false;
+    private _loadedLayerId: string | undefined;
 
     constructor(private readonly _host: IMapLibreDrawHost) { }
 
@@ -91,10 +93,13 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     enterLayer(): void {
         this._bindSelectedLayer();
 
-        if (!this._featureCollection()) {
+        const collection = this._featureCollection();
+
+        if (!collection) {
             return;
         }
 
+        this._loadPolygons(collection);
         this._setLayerVisible(false);
     }
 
@@ -106,6 +111,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         this._setLayerVisible(true);
         this._currentDrawLayerId = undefined;
         this._currentDrawSourceId = undefined;
+        this._loadedLayerId = undefined;
         this._host.onDrawLayerIdChange(undefined);
         this._host.onDrawGeometryLabelChange('');
     }
@@ -203,6 +209,24 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         this._currentDrawSourceId =
             typeof sourceId === 'string' ? sourceId : undefined;
+    }
+
+    private _loadPolygons(collection: FeatureCollection): void {
+        const layerId = this._currentDrawLayerId;
+        const draw = this._draw;
+
+        if (!layerId || !draw || layerId === this._loadedLayerId) {
+            return;
+        }
+
+        if (this._loadedLayerId !== undefined) {
+            draw.clear();
+        }
+
+        draw.addFeatures(
+            polygonsForTerraDraw(collection) as GeoJSONStoreFeatures[],
+        );
+        this._loadedLayerId = layerId;
     }
 
     private _featureCollection(): FeatureCollection | undefined {
