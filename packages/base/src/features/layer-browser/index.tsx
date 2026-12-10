@@ -18,6 +18,7 @@ import {
   useFollowedState,
 } from '@/src/features/follow/useFollowedState';
 import { CreationFormWrapper } from '@/src/features/layers/layerCreationFormDialog';
+import { getMapFeatures } from '@/src/mainview/mapFeaturesRegistry';
 
 import CUSTOM_RASTER_IMAGE from '../../../custom_raster.png';
 
@@ -297,11 +298,20 @@ export class LayerBrowserWidget extends Dialog<boolean> {
       Signal<Dialog<IDict>, number>
     >();
 
+    const features = getMapFeatures(options.model);
+    const registry = features
+      ? options.registry.filter(
+          (entry) =>
+            features.layers[entry.layerType] &&
+            features.sources[entry.sourceType],
+        )
+      : options.registry;
+
     const body = (
       <FollowMirrorContext.Provider value={!!options.followMirror}>
         <LayerBrowserComponent
           model={options.model}
-          registry={options.registry}
+          registry={registry}
           formSchemaRegistry={options.formSchemaRegistry}
           okSignalPromise={okSignalPromise}
           cancel={cancelCallback}
