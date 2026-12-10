@@ -2031,25 +2031,34 @@ export class MapLibreAdapter implements IMapAdapter {
       .flatMap((layerId) => this._layerSubIds.get(layerId) ?? [])
       .filter((subId) => this._map.getLayer(subId));
 
-    if (desired.length === 0) {
-      return;
+    if (desired.length > 0) {
+      const wanted = new Set(desired);
+      const current = this._map
+        .getStyle()
+        .layers.map((styleLayer) => styleLayer.id)
+        .filter((styleId) => wanted.has(styleId));
+      let start = 0;
+
+      while (start < desired.length && current[start] === desired[start]) {
+        start++;
+      }
+
+      if (start < desired.length) {
+        for (const subId of desired.slice(start)) {
+          this._map.moveLayer(subId);
+        }
+      }
     }
 
-    const wanted = new Set(desired);
-    const current = this._map
-      .getStyle()
-      .layers.map((styleLayer) => styleLayer.id)
-      .filter((styleId) => wanted.has(styleId));
-    let start = 0;
-    while (start < desired.length && current[start] === desired[start]) {
-      start++;
-    }
-    if (start === desired.length) {
-      return;
-    }
+    // 🍝 bug fix for the layer-order bug fix: moveLayer leaves Terra Draw under the basemap
+    this._raiseTerraDrawLayers();
+  }
 
-    for (const subId of desired.slice(start)) {
-      this._map.moveLayer(subId);
+  private _raiseTerraDrawLayers(): void {
+    for (const layer of this._map.getStyle().layers) {
+      if (layer.id.startsWith('td-')) {
+        this._map.moveLayer(layer.id);
+      }
     }
   }
 
