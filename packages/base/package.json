@@ -129,6 +129,8 @@
     "style-mod": "^4.1.3",
     "styled-components": "^5.3.6",
     "tailwind-merge": "^3.6.0",
+    "terra-draw": "^1.40.0",
+    "terra-draw-maplibre-gl-adapter": "^1.5.0",
     "three": "^0.135.0",
     "three-mesh-bvh": "^0.5.17",
     "tw-animate-css": "^1.4.0",

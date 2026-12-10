@@ -1,0 +1,271 @@
+import type { IJupyterGISModel, IJGISSource } from '@jupytergis/schema';
+import type { FeatureCollection } from 'geojson';
+import type { Map as MlMap } from 'maplibre-gl';
+import {
+    TerraDraw,
+    TerraDrawPolygonMode,
+    type GeoJSONStoreFeatures,
+} from 'terra-draw';
+import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+
+import type {
+    IDrawFeatureAttributes,
+    IDrawToolAdapter,
+} from '../drawToolAdapter';
+import { appendDrawnPolygon } from './appendDrawnPolygon';
+
+export interface IMapLibreDrawHost {
+    getMap(): MlMap | undefined;
+    getModel(): IJupyterGISModel;
+    onDrawLayerIdChange(layerId: string | undefined): void;
+    onDrawGeometryLabelChange(label: string): void;
+}
+
+export class MapLibreDrawToolController implements IDrawToolAdapter {
+    private _draw: TerraDraw | undefined;
+    private _currentDrawLayerId: string | undefined;
+    private _currentDrawSourceId: string | undefined;
+    private _geometryLabel = '';
+    private _deleting = false;
+
+    constructor(private readonly _host: IMapLibreDrawHost) { }
+
+    get currentDrawLayerId(): string | undefined {
+        return this._currentDrawLayerId;
+    }
+
+    get currentDrawSourceId(): string | undefined {
+        return this._currentDrawSourceId;
+    }
+
+    start(): void {
+        const map = this._host.getMap();
+
+        if (!map || this._draw) {
+            return;
+        }
+
+        const draw = new TerraDraw({
+            adapter: new TerraDrawMapLibreGLAdapter({ map }),
+            modes: [new TerraDrawPolygonMode()],
+        });
+
+        draw.start();
+        draw.on('finish', this._onFinish);
+        this._draw = draw;
+        this._setMode(
+            this._geometryLabel === 'Polygon' && !this._deleting
+                ? 'polygon'
+                : 'static',
+        );
+    }
+
+    stop(): void {
+        this._draw?.stop();
+        this._draw = undefined;
+    }
+
+    handleGeometryTypeChange(drawGeometryLabel: string): void {
+        this._deleting = false;
+
+        if (!drawGeometryLabel || this._geometryLabel === drawGeometryLabel) {
+            this._geometryLabel = '';
+            this._setMode('static');
+            this._host.onDrawGeometryLabelChange('');
+
+            return;
+        }
+
+        this._geometryLabel = drawGeometryLabel;
+        this._setMode(drawGeometryLabel === 'Polygon' ? 'polygon' : 'static');
+        this._host.onDrawGeometryLabelChange(drawGeometryLabel);
+    }
+
+    toggleDeleteMode(): void {
+        this._deleting = !this._deleting;
+        this._geometryLabel = '';
+        this._setMode('static');
+        this._host.onDrawGeometryLabelChange(this._deleting ? 'delete' : '');
+    }
+
+    enterLayer(): void {
+        this._bindSelectedLayer();
+
+        if (!this._featureCollection()) {
+            return;
+        }
+
+        this._setLayerVisible(false);
+    }
+
+    leaveDrawMode(): void {
+        this._deleting = false;
+        this._geometryLabel = '';
+        this._setMode('static');
+        this._draw?.clear();
+        this._setLayerVisible(true);
+        this._currentDrawLayerId = undefined;
+        this._currentDrawSourceId = undefined;
+        this._host.onDrawLayerIdChange(undefined);
+        this._host.onDrawGeometryLabelChange('');
+    }
+
+    deleteAtCoordinate(): boolean {
+        return false;
+    }
+
+    deleteSelectedFeatures(): boolean {
+        return false;
+    }
+
+    getFeatureAtCoordinate(): IDrawFeatureAttributes | undefined {
+        return undefined;
+    }
+
+    updateFeatureAttributes(): boolean {
+        return false;
+    }
+
+    hasFeatureAtCoordinate(): boolean {
+        return false;
+    }
+
+    setDrawLayerId(layerId: string): void {
+        this._currentDrawLayerId = layerId;
+        this._host.onDrawLayerIdChange(layerId);
+    }
+
+    handleViewProjectionChanged(): void {
+        // MapLibre data stays in longitude/latitude.
+    }
+
+    private _onFinish = (
+        id: string | number,
+        context: { action: string },
+    ): void => {
+        if (context.action !== 'draw') {
+            return;
+        }
+
+        const feature = this._draw?.getSnapshotFeature(id);
+
+        if (!feature) {
+            return;
+        }
+
+        this._commit(feature);
+    };
+
+    private _commit(feature: GeoJSONStoreFeatures): void {
+        const sourceId = this._currentDrawSourceId;
+        const source = sourceId
+            ? this._host.getModel().getSource(sourceId)
+            : undefined;
+        //todo going to return undef?
+        const collection = source ? featureCollectionData(source) : undefined;
+
+        if (!sourceId || !source || !collection) {
+            return;
+        }
+
+        console.log('updating')
+        const updated: IJGISSource = {
+            name: source.name,
+            type: source.type,
+            parameters: {
+                ...source.parameters,
+                data: appendDrawnPolygon(collection, feature),
+            },
+        };
+
+        this._host.getModel().sharedModel.updateSource(sourceId, updated);
+    }
+
+    private _bindSelectedLayer(): void {
+        const selected = this._host.getModel().sharedModel.awareness.getLocalState()
+            ?.selected?.value;
+
+        if (!selected) {
+            return;
+        }
+
+        const layerId = Object.keys(selected)[0];
+
+        if (!layerId) {
+            return;
+        }
+
+        this._currentDrawLayerId = layerId;
+        this._host.onDrawLayerIdChange(layerId);
+
+        const sourceId = this._host.getModel().getLayer(layerId)
+            ?.parameters?.source;
+
+        this._currentDrawSourceId =
+            typeof sourceId === 'string' ? sourceId : undefined;
+    }
+
+    private _featureCollection(): FeatureCollection | undefined {
+        const sourceId = this._currentDrawSourceId;
+
+        if (!sourceId) {
+            return undefined;
+        }
+
+        const source = this._host.getModel().getSource(sourceId);
+
+        if (!source) {
+            return undefined;
+        }
+
+        return featureCollectionData(source);
+    }
+
+    private _setLayerVisible(visible: boolean): void {
+        const layerId = this._currentDrawLayerId;
+
+        if (!layerId) {
+            return;
+        }
+
+        const model = this._host.getModel();
+        const layer = model.getLayer(layerId);
+
+        if (!layer || (layer.visible ?? true) === visible) {
+            return;
+        }
+
+        layer.visible = visible;
+        model.sharedModel.updateLayer(layerId, layer);
+    }
+
+    private _setMode(mode: 'polygon' | 'static'): void {
+        if (!this._draw) {
+            return;
+        }
+
+        this._draw.setMode(mode);
+    }
+}
+
+function featureCollectionData(
+    source: IJGISSource,
+): FeatureCollection | undefined {
+    if (source.type !== 'GeoJSONSource') {
+        console.log('data', undefined)
+
+        return undefined;
+    }
+
+    const data = (source.parameters as { data?: FeatureCollection } | undefined)
+        ?.data;
+
+    if (data?.type !== 'FeatureCollection') {
+        console.log('data', undefined)
+
+        return undefined;
+    }
+
+    console.log('data', data)
+    return data;
+}
