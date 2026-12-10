@@ -393,6 +393,11 @@ export class DeckOverlayHost {
 
       const bytes = await readBinarySource(filepath, this._model);
       const kind = await classifyGeoParquetBytes(bytes);
+      /**
+       * There's currently no tools available to convert WKB to native GeoArrow
+       * in the browser, so we fall to GeoJSON if the geom encoding is WKB.
+       * Keep an eye on https://github.com/geoarrow/geoarrow-js/issues/54
+       */
       if (kind.kind === 'wkb') {
         const geojson = await readWkbParquetFeatureCollection(bytes);
         if (isHttp(filepath)) {
