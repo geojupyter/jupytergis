@@ -572,7 +572,7 @@ export class MapLibreAdapter implements IMapAdapter {
             type: 'vector',
             tiles: [url],
             scheme: isTms ? 'tms' : 'xyz',
-            minzoom: sourceParameters.minZoom,
+            minzoom: sourceParameters.minZoom ?? 0,
             maxzoom: sourceParameters.maxZoom ?? 24,
             attribution: sourceParameters.attribution,
           });
