@@ -56,6 +56,7 @@ import {
   RasterTileSource,
   ScaleControl,
   setWorkerUrl,
+  getVersion,
   MapGeoJSONFeature,
 } from 'maplibre-gl';
 import { getCenter } from 'ol/extent';
@@ -186,12 +187,15 @@ export class MapLibreAdapter implements IMapAdapter {
     // at a real served copy instead (copied into the labextension static
     // folder at build time, see the cp:maplibreworker script). The worker
     // imports ./maplibre-gl-shared.mjs, so that file must sit beside it.
-    setWorkerUrl(
-      new URL(
-        `${PageConfig.getOption('fullLabextensionsUrl')}/@jupytergis/jupytergis-core/static/maplibre-gl-worker.mjs`,
-        window.location.href,
-      ).href,
+    // MapLibre's own worker URL adds ?v=<version> so a cached worker from an
+    // older release is not reused. That older worker serializes
+    // StructArrayLayout2i4ub8, which 6.19 no longer registers.
+    const versionedWorkerUrl = new URL(
+      `${PageConfig.getOption('fullLabextensionsUrl')}/@jupytergis/jupytergis-core/static/maplibre-gl-worker.mjs`,
+      window.location.href,
     );
+    versionedWorkerUrl.searchParams.set('v', getVersion());
+    setWorkerUrl(versionedWorkerUrl.href);
 
     this._map = new MlMap({
       container: target,
