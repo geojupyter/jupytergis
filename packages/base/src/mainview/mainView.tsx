@@ -40,6 +40,7 @@ import AnnotationFloater from '@/src/features/annotations/components/AnnotationF
 import { EditFeatureAttributesDialog } from '@/src/features/draw-tool/components/EditFeatureAttributesDialog';
 import { FollowDialogMirror } from '@/src/features/follow';
 import FeatureFloater from '@/src/features/identify/components/FeatureFloater';
+import { PlaceSearch } from '@/src/features/place-search/PlaceSearch';
 import {
   getStoryPresentationMode,
   isVerticalScrollPresentation,
@@ -1978,6 +1979,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
                 />
               </div>
             ) : null}
+            {showSidePanels ? <PlaceSearch model={this._model} /> : null}
             {comparison ? (
               <SwipeDivider
                 position={comparison.position}

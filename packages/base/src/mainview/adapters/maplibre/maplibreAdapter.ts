@@ -2534,6 +2534,14 @@ export class MapLibreAdapter implements IMapAdapter {
       return undefined;
     }
 
+    return this._computeGeometriesExtent(
+      this._featuresFromGeoJson(data).map((feature) => feature.geometry),
+    );
+  }
+
+  private _computeGeometriesExtent(
+    geometries: (Geometry | null | undefined)[],
+  ): number[] | undefined {
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -2562,9 +2570,7 @@ export class MapLibreAdapter implements IMapAdapter {
       visitCoords((geometry as any).coordinates);
     };
 
-    this._featuresFromGeoJson(data).forEach((feature) =>
-      visitGeometry(feature.geometry),
-    );
+    geometries.forEach(visitGeometry);
 
     const extent = [minX, minY, maxX, maxY];
     return isValidExtent(extent) ? extent : undefined;
@@ -2666,7 +2672,20 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   flyToGeometry(geometry: Geometry): void {
-    this._notImplemented('flyToGeometry', geometry);
+    const extent = this._computeGeometriesExtent([geometry]);
+    if (!extent) {
+      this._log(
+        'warning',
+        `Invalid geometry for flyToGeometry: ${JSON.stringify(geometry)}`,
+      );
+      return;
+    }
+
+    this._map.fitBounds(this._toLngLatBounds(extent), {
+      padding: 50,
+      duration: 1000,
+      maxZoom: 16,
+    });
   }
 
   highlightFeatureOnMap(featureOrGeometry: GeoJSONFeature | Geometry): void {

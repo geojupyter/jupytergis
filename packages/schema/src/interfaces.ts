@@ -81,6 +81,7 @@ export interface IJGISUIState {
   leftPanelOpen?: boolean;
   rightPanelOpen?: boolean;
   stacBrowserOpen?: boolean;
+  placeSearchOpen?: boolean;
   locationIndicatorActive?: boolean;
   mapView?: MapViewMode;
 }
