@@ -82,7 +82,7 @@ import {
   VIEWPORT_SYNC_INTERVAL,
 } from '../../mapAdapter';
 import {
-  MAP_ADAPTER_FEATURES,
+  MAPLIBRE_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
 import { isValidExtent } from '../../utils/olLayerZoomExtent';
@@ -2720,7 +2720,7 @@ export class MapLibreAdapter implements IMapAdapter {
   };
 
   get supportedFeatures() {
-    return MAP_ADAPTER_FEATURES.maplibre;
+    return MAPLIBRE_FEATURES;
   }
   private _notImplemented(name: string, ...args: unknown[]): void {
     if (this._warnedOnce.has(name)) {

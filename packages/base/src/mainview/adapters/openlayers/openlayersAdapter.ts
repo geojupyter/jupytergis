@@ -154,7 +154,7 @@ import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import {
-  MAP_ADAPTER_FEATURES,
+  OPENLAYERS_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
 import {
@@ -3940,7 +3940,7 @@ export class OpenLayersAdapter implements IMapAdapter {
   }
 
   get supportedFeatures() {
-    return MAP_ADAPTER_FEATURES.openlayers;
+    return OPENLAYERS_FEATURES;
   }
 
   private _map: OlMap;

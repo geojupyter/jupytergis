@@ -1,4 +1,5 @@
 import {
+  IJupyterGISMapAdapterRegistry,
   JupyterGISPanel,
   JupyterGISDocumentWidget,
   ToolbarWidget,
@@ -35,6 +36,7 @@ interface IOptions extends DocumentRegistry.IWidgetFactoryOptions {
   backendCheck?: () => boolean;
   drive?: Contents.IDrive | null;
   formSchemaRegistry: IJGISFormSchemaRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   state: IStateDB;
   annotationModel: IAnnotationModel;
   loggerRegistry?: ILoggerRegistry;
@@ -88,6 +90,7 @@ export class JupyterGISDocumentWidgetFactory extends ABCWidgetFactory<
       commandRegistry: this.options.commands,
       state: this.options.state,
       formSchemaRegistry: this.options.formSchemaRegistry,
+      mapAdapterRegistry: this.options.mapAdapterRegistry,
       annotationModel: this.options.annotationModel,
       loggerRegistry: this.options.loggerRegistry,
     });

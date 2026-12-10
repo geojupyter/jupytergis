@@ -83,6 +83,7 @@ import {
   DEFAULT_MAP_ADAPTER,
   VIEWPORT_SYNC_INTERVAL,
 } from './mapAdapter';
+import type { IJupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
 import { setMapFeatures } from './mapFeaturesRegistry';
 import TemporalSlider from './TemporalSlider';
 
@@ -91,6 +92,7 @@ const FOLLOW_JUMP_DURATION = 500;
 
 interface IMainViewProps {
   viewModel: MainViewModel;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   state?: IStateDB;
   formSchemaRegistry?: IJGISFormSchemaRegistry;
   annotationModel?: IAnnotationModel;
@@ -466,7 +468,11 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       return;
     }
 
-    this._mapAdapter = await createMapAdapter(mapAdapterType, this._model);
+    this._mapAdapter = await createMapAdapter(
+      mapAdapterType,
+      this._model,
+      this.props.mapAdapterRegistry,
+    );
     this._mapAdapterType = mapAdapterType;
     setMapFeatures(this._model, this._mapAdapter.supportedFeatures);
 
@@ -1984,6 +1990,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
             <StatusBar
               jgisModel={this._model}
               commands={this._mainViewModel.commands}
+              mapAdapterRegistry={this.props.mapAdapterRegistry}
               loading={loadingLayer}
               tileProgress={tileProgress}
               projection={viewProjection}

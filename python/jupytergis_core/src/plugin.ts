@@ -1,6 +1,9 @@
 import {
   AnnotationModel,
+  IJupyterGISMapAdapterRegistry,
   LocalStorageOpenEOTokensProvider,
+  MAPLIBRE_REGISTRATION,
+  OPENLAYERS_REGISTRATION,
 } from '@jupytergis/base';
 import {
   IAnnotationModel,
@@ -28,6 +31,7 @@ import wasmURL from 'rtree-sql.js/dist/sql-wasm.wasm';
 
 import { JupyterGISExternalCommandRegistry } from './externalcommand';
 import { JupyterGISLayerBrowserRegistry } from './layerBrowserRegistry';
+import { JupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
 import { JupyterGISFormSchemaRegistry } from './schemaregistry';
 
 SqljsAdapter.setSqljsWasmLocateFile(() => {
@@ -89,6 +93,40 @@ export const layerBrowserRegistryPlugin: JupyterFrontEndPlugin<IJGISLayerBrowser
       return registry;
     },
   };
+
+export const mapAdapterRegistryPlugin: JupyterFrontEndPlugin<IJupyterGISMapAdapterRegistry> =
+  {
+    id: 'jupytergis:core:map-adapter-registry',
+    autoStart: true,
+    provides: IJupyterGISMapAdapterRegistry,
+    activate: (_app: JupyterFrontEnd): IJupyterGISMapAdapterRegistry => {
+      return new JupyterGISMapAdapterRegistry();
+    },
+  };
+
+export const openlayersMapAdapterPlugin: JupyterFrontEndPlugin<void> = {
+  id: 'jupytergis:core:openlayers-map-adapter',
+  autoStart: true,
+  requires: [IJupyterGISMapAdapterRegistry],
+  activate: (
+    _app: JupyterFrontEnd,
+    registry: IJupyterGISMapAdapterRegistry,
+  ): void => {
+    registry.register('openlayers', OPENLAYERS_REGISTRATION);
+  },
+};
+
+export const maplibreMapAdapterPlugin: JupyterFrontEndPlugin<void> = {
+  id: 'jupytergis:core:maplibre-map-adapter',
+  autoStart: true,
+  requires: [IJupyterGISMapAdapterRegistry],
+  activate: (
+    _app: JupyterFrontEnd,
+    registry: IJupyterGISMapAdapterRegistry,
+  ): void => {
+    registry.register('maplibre', MAPLIBRE_REGISTRATION);
+  },
+};
 
 export const annotationPlugin: JupyterFrontEndPlugin<IAnnotationModel> = {
   id: 'jupytergis:core:annotation',
