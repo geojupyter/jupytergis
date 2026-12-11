@@ -252,8 +252,10 @@ export class MapLibreAdapter implements IMapAdapter {
 
     this._map.resize();
 
-    this._deckOverlay = new DeckOverlayHost(this._model, (level, message) =>
-      this._log(level, message),
+    this._deckOverlay = new DeckOverlayHost(
+      this._model,
+      (level, message) => this._log(level, message),
+      (id, message) => this._callbacks?.onLayerError?.(id, message),
     );
     this._deckOverlay.attach(this._map);
     setDeckOverlayHost(this._model, this._deckOverlay);
