@@ -1,6 +1,10 @@
 import type { IJupyterGISModel, IJGISSource } from '@jupytergis/schema';
 import type { FeatureCollection } from 'geojson';
-import type { Map as MlMap, MapMouseEvent } from 'maplibre-gl';
+import type {
+    GeoJSONSource,
+    Map as MlMap,
+    MapMouseEvent,
+} from 'maplibre-gl';
 import {
     TerraDraw,
     TerraDrawLineStringMode,
@@ -35,6 +39,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     private _geometryLabel = '';
     private _deleting = false;
     private _loadedLayerId: string | undefined;
+    private _hiddenLayerId: string | undefined;
+    private _hiddenSourceId: string | undefined;
     private _shouldNotDeleteFromFile = false;
 
     constructor(private readonly _host: IMapLibreDrawHost) { }
@@ -101,6 +107,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         draw.start();
         draw.on('finish', this._onFinish);
         draw.on('change', this._onChange);
+        map.on('idle', this._onMapIdle);
 
         this._draw = draw;
         this._setMode(
@@ -111,6 +118,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     }
 
     stop(): void {
+        this._showHiddenSource();
+        this._host.getMap()?.off('idle', this._onMapIdle);
         this._draw?.stop();
         this._draw = undefined;
     }
@@ -147,6 +156,13 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     enterLayer(): void {
         this._bindSelectedLayer();
 
+        if (
+            this._hiddenLayerId &&
+            this._hiddenLayerId !== this._currentDrawLayerId
+        ) {
+            this._showHiddenSource();
+        }
+
         const collection = this._featureCollection();
 
         if (!collection) {
@@ -161,7 +177,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
             this._setMode('select');
         }
 
-        this._setLayerVisible(false);
+        this._hideCurrentSource();
     }
 
     leaveDrawMode(): void {
@@ -169,7 +185,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         this._geometryLabel = '';
         this._setMode('static');
         this._clearDraw();
-        this._setLayerVisible(true);
+        this._showHiddenSource();
         this._currentDrawLayerId = undefined;
         this._currentDrawSourceId = undefined;
         this._loadedLayerId = undefined;
@@ -249,16 +265,18 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         }
 
         console.log('updating', collection)
+        const data = appendDrawnPolygon(collection, feature);
         const updated: IJGISSource = {
             name: source.name,
             type: source.type,
             parameters: {
                 ...source.parameters,
-                data: appendDrawnPolygon(collection, feature),
+                data,
             },
         };
 
         this._host.getModel().sharedModel.updateSource(sourceId, updated);
+        this._setMapSourceData(sourceId, data);
     }
 
     private _update(feature: GeoJSONStoreFeatures): void {
@@ -288,6 +306,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         };
 
         this._host.getModel().sharedModel.updateSource(sourceId, updated);
+        this._setMapSourceData(sourceId, updatedCollection);
     }
 
     private _onChange = (
@@ -380,6 +399,21 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         };
 
         this._host.getModel().sharedModel.updateSource(sourceId, updated);
+        this._setMapSourceData(sourceId, updatedCollection);
+    }
+
+    /**
+     * updateSource rebuilds this source's style layers, so
+     * the layer shows again. This keeps it hidden while drawing.
+     */
+    private _setMapSourceData(sourceId: string, data: FeatureCollection): void {
+        const mapSource = this._host.getMap()?.getSource(sourceId);
+
+        if (mapSource?.type !== 'geojson') {
+            return;
+        }
+
+        (mapSource as GeoJSONSource).setData(data);
     }
 
     private _bindSelectedLayer(): void {
@@ -440,22 +474,70 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         return featureCollectionData(source);
     }
 
-    private _setLayerVisible(visible: boolean): void {
+    private _onMapIdle = (): void => {
+        if (!this._hiddenSourceId) {
+            return;
+        }
+
+        // A source write rebuilds the style layers from layer.visible.
+        this._applySourceVisibility(this._hiddenSourceId, 'none');
+    };
+
+    private _hideCurrentSource(): void {
+        const sourceId = this._currentDrawSourceId;
         const layerId = this._currentDrawLayerId;
 
-        if (!layerId) {
+        if (!sourceId || !layerId) {
             return;
         }
 
-        const model = this._host.getModel();
-        const layer = model.getLayer(layerId);
+        this._hiddenLayerId = layerId;
+        this._hiddenSourceId = sourceId;
+        this._applySourceVisibility(sourceId, 'none');
+    }
 
-        if (!layer || (layer.visible ?? true) === visible) {
+    private _showHiddenSource(): void {
+        const sourceId = this._hiddenSourceId;
+        const layerId = this._hiddenLayerId;
+
+        if (!sourceId) {
             return;
         }
 
-        layer.visible = visible;
-        model.sharedModel.updateLayer(layerId, layer);
+        const layer = layerId
+            ? this._host.getModel().getLayer(layerId)
+            : undefined;
+
+        this._applySourceVisibility(
+            sourceId,
+            (layer?.visible ?? true) ? 'visible' : 'none',
+        );
+        this._hiddenSourceId = undefined;
+        this._hiddenLayerId = undefined;
+    }
+
+    private _applySourceVisibility(
+        sourceId: string,
+        visibility: 'visible' | 'none',
+    ): void {
+        const map = this._host.getMap();
+        const layers = map?.getStyle()?.layers;
+
+        if (!map || !layers) {
+            return;
+        }
+
+        for (const layer of layers) {
+            if (!('source' in layer) || layer.source !== sourceId) {
+                continue;
+            }
+
+            if (map.getLayoutProperty(layer.id, 'visibility') === visibility) {
+                continue;
+            }
+
+            map.setLayoutProperty(layer.id, 'visibility', visibility);
+        }
     }
 
     private _setMode(

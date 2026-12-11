@@ -1356,9 +1356,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       }
 
       if (
-        this._mapAdapter?.supportedFeatures.name === 'OpenLayers' &&
         this._model.currentMode === 'drawing' &&
-        srcChange.id === this._mapAdapter.drawTool.currentDrawSourceId &&
+        srcChange.id === this._mapAdapter?.drawTool.currentDrawSourceId &&
         source.type !== 'FeatureStoreSource'
       ) {
         return;
