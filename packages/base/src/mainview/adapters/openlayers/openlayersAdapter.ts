@@ -150,7 +150,13 @@ import {
 } from '@/src/mainview/mapAdapter';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
-import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
+import {
+  debounce,
+  getCssVarValue,
+  loadFile,
+  resolveGeoTiffUrl,
+  throttle,
+} from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import {
@@ -2705,39 +2711,14 @@ export class OpenLayersAdapter implements IMapAdapter {
           };
           const sources = await Promise.all(
             sourceParameters.urls.map(async (sourceInfo) => {
-              const isRemote =
-                sourceInfo.url?.startsWith('http://') ||
-                sourceInfo.url?.startsWith('https://');
-              const isDataUrl = sourceInfo.url?.startsWith('data:');
-
-              if (isRemote) {
-                return {
-                  ...addNoData(sourceInfo),
-                  url: await maybeProxied(
-                    sourceInfo.url!,
-                    this._model,
-                    sourceParameters.httpHeaders,
-                  ),
-                };
-              } else if (isDataUrl) {
-                // Inline base64 GeoTIFF embedded in the .jGIS doc.
-                const blob = await (await fetch(sourceInfo.url!)).blob();
-                return {
-                  ...addNoData(sourceInfo),
-                  url: URL.createObjectURL(blob),
-                };
-              } else {
-                const geotiff = await loadFile({
-                  filepath: sourceInfo.url ?? '',
-                  type: 'GeoTiffSource',
-                  model: this._model,
-                });
-                return {
-                  ...addNoData(sourceInfo),
-                  geotiff,
-                  url: URL.createObjectURL(geotiff.file),
-                };
-              }
+              // Remote URLs go through the proxy; local files are read with
+              // range requests on /files/ when possible, otherwise whole.
+              const { url } = await resolveGeoTiffUrl(
+                sourceInfo.url ?? '',
+                this._model,
+                sourceParameters.httpHeaders,
+              );
+              return { ...addNoData(sourceInfo), url };
             }),
           );
 

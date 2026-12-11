@@ -74,7 +74,7 @@ import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/g
 import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
-import { debounce, loadFile, throttle } from '@/src/tools';
+import { debounce, loadFile, resolveGeoTiffUrl, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import { setDeckOverlayHost } from '../../deckOverlayRegistry';
@@ -977,33 +977,19 @@ export class MapLibreAdapter implements IMapAdapter {
     url: string,
     parameters: IGeoTiffSource,
   ): Promise<string> {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      const proxied = await maybeProxied(
-        url,
-        this._model,
-        parameters.httpHeaders,
-      );
-      return new URL(proxied, window.location.href).href;
-    }
+    const resolved = await resolveGeoTiffUrl(
+      url,
+      this._model,
+      parameters.httpHeaders,
+    );
 
-    let blob: Blob;
-    if (url.startsWith('data:')) {
-      blob = await (await fetch(url)).blob();
-    } else {
-      const geotiff = await loadFile({
-        filepath: url,
-        type: 'GeoTiffSource',
-        model: this._model,
-      });
-      blob = geotiff.file;
+    if (resolved.isObjectUrl) {
+      this._objectUrls.set(sourceId, [
+        ...(this._objectUrls.get(sourceId) ?? []),
+        resolved.url,
+      ]);
     }
-
-    const objectUrl = URL.createObjectURL(blob);
-    this._objectUrls.set(sourceId, [
-      ...(this._objectUrls.get(sourceId) ?? []),
-      objectUrl,
-    ]);
-    return objectUrl;
+    return resolved.url;
   }
 
   private _revokeObjectUrls(sourceId: string): void {

@@ -1,10 +1,9 @@
 import { IJGISLayer, IJupyterGISModel } from '@jupytergis/schema';
-import { fromArrayBuffer, fromUrl, fromBlob } from 'geotiff';
+import { fromArrayBuffer, fromUrl } from 'geotiff';
 import { useEffect, useState } from 'react';
 
 import { openEOTileUrl } from '@/src/features/layers/openeo/connection';
-import { maybeProxied } from '@/src/shared/proxy';
-import { loadFile } from '@/src/tools';
+import { resolveGeoTiffUrl } from '@/src/tools';
 
 import { getBandInfoFromZarr } from '../zarrBandDiscovery';
 
@@ -29,6 +28,9 @@ const useGetBandInfo = (
   const fetchBandInfo = async () => {
     setLoading(true);
     setError(null);
+
+    // Set when the GeoTIFF had to be read whole into an object URL.
+    let objectUrl: string | undefined;
 
     try {
       const source = model.getSource(layer?.parameters?.source);
@@ -111,34 +113,16 @@ const useGetBandInfo = (
           return;
         }
 
-        const isRemote =
-          sourceInfo.url.startsWith('http://') ||
-          sourceInfo.url.startsWith('https://');
-
-        if (isRemote) {
-          const url = await maybeProxied(
-            sourceInfo.url,
-            model,
-            source?.parameters?.httpHeaders,
-          );
-
-          tiff = await fromUrl(url);
-        } else {
-          // Handle local GeoTIFF file
-          const preloadedFile = await loadFile({
-            filepath: sourceInfo.url,
-            type: 'GeoTiffSource',
-            model,
-          });
-
-          if (!preloadedFile.file) {
-            setError('Failed to load local file.');
-            setLoading(false);
-            return;
-          }
-
-          tiff = await fromBlob(preloadedFile.file);
+        const resolved = await resolveGeoTiffUrl(
+          sourceInfo.url,
+          model,
+          source?.parameters?.httpHeaders,
+        );
+        if (resolved.isObjectUrl) {
+          objectUrl = resolved.url;
         }
+
+        tiff = await fromUrl(resolved.url);
       }
 
       const imageCount = await tiff.getImageCount();
@@ -224,6 +208,9 @@ const useGetBandInfo = (
     } catch (err: any) {
       setError(`Error fetching band info: ${err.message}`);
     } finally {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
       setLoading(false);
     }
   };

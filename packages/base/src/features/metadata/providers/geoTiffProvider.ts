@@ -1,6 +1,7 @@
 import { IJupyterGISModel } from '@jupytergis/schema';
 import { fromBlob, fromUrl, GeoTIFF, GeoTIFFImage } from 'geotiff';
 
+import { getRangeReadableFileUrl } from '@/src/shared/filesEndpoint';
 import { maybeProxied } from '@/src/shared/proxy';
 import { loadFile } from '@/src/tools';
 
@@ -88,6 +89,12 @@ export async function openGeoTiff(
 
   if (url.startsWith('data:')) {
     return await fromBlob(await (await fetch(url)).blob());
+  }
+
+  // Range requests on /files/ when the server supports them.
+  const filesUrl = await getRangeReadableFileUrl(url, model);
+  if (filesUrl) {
+    return await fromUrl(filesUrl);
   }
 
   const loaded = await loadFile({
