@@ -508,6 +508,9 @@ importers:
       '@apidevtools/json-schema-ref-parser':
         specifier: ^9.0.9
         version: 9.1.2
+      '@maplibre/maplibre-gl-style-spec':
+        specifier: ^26.4.4
+        version: 26.9.0
       '@tailwindcss/cli':
         specifier: ^4.3.3
         version: 4.3.5

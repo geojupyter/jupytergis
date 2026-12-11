@@ -33,6 +33,7 @@ import {
   extractHeatmapGradient,
 } from '@/src/features/layers/symbology/heatmapGradient';
 import { DEFAULT_FLAT_STYLE } from '@/src/features/layers/symbology/styleBuilder';
+import { compileLayerFilters } from '@/src/mainview/utils/layerFilters';
 
 import { grammarToOLStyle } from './grammarToOLStyle';
 
@@ -82,6 +83,7 @@ export function grammarToOLLayer({
     layer.type === 'OpenEOTileLayer';
   const declutter = parameters.declutter ? layerId : false;
   const grammarLayers = state.layers ?? [];
+  const filter = compileLayerFilters(layer.filters);
 
   if (isRaster) {
     const subLayers = grammarLayers.map((grammarLayer) =>
@@ -116,6 +118,7 @@ export function grammarToOLLayer({
       visible,
       source: source as VectorSource,
       className,
+      ...(filter ? { style: [{ style: DEFAULT_FLAT_STYLE, filter }] } : {}),
     });
   }
 
@@ -129,6 +132,7 @@ export function grammarToOLLayer({
       className,
       declutter,
       resolutionForZoom,
+      filter,
     ),
   );
 
@@ -155,6 +159,7 @@ function compileGrammarLayer(
   className: string | undefined,
   declutter: string | false,
   resolutionForZoom?: (zoom: number) => number,
+  filter?: any[],
 ): VectorImageLayer | HeatmapLayer {
   const kdeTransform = grammarLayer.preprocess?.find(
     (t): t is IKDETransform => t.type === 'kde',
@@ -168,6 +173,7 @@ function compileGrammarLayer(
       opacity,
       visible,
       className,
+      filter,
     );
   }
 
@@ -180,6 +186,7 @@ function compileGrammarLayer(
     className,
     declutter,
     resolutionForZoom,
+    filter,
   );
 }
 
@@ -250,6 +257,7 @@ function compileKDELayer(
   opacity: number,
   visible: boolean,
   className?: string,
+  filter?: any[],
 ): HeatmapLayer {
   const gradient =
     extractHeatmapGradient(grammarLayer.rules) ?? DEFAULT_HEATMAP_GRADIENT;
@@ -263,6 +271,9 @@ function compileKDELayer(
     blur: kdeTransform.blur ?? 15,
     radius: kdeTransform.radius ?? 10,
     gradient,
+    // OL compiles this filter to GLSL float32, so epoch-ms values
+    // (~1.7e12) lose about two minutes of precision at the window edges.
+    ...(filter ? { filter } : {}),
     ...(weightField
       ? {
           weight: (feature: any) => {
@@ -287,6 +298,7 @@ function compileVectorLayer(
   className: string | undefined,
   declutter: string | false,
   resolutionForZoom?: (zoom: number) => number,
+  filter?: any[],
 ): VectorImageLayer {
   const singleLayerState: IGrammarSymbologyState = {
     layers: [grammarLayer],
@@ -300,7 +312,7 @@ function compileVectorLayer(
   // fall back to the default style so the layer is visible rather than invisible.
   const style =
     Object.keys(flatStyle).length === 0 ? DEFAULT_FLAT_STYLE : flatStyle;
-  const rule: Rule = { style };
+  const rule: Rule = filter ? { style, filter } : { style };
 
   return new VectorImageLayer({
     opacity,

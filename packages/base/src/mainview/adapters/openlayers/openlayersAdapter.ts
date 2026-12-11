@@ -22,7 +22,6 @@ import {
   IOpenEOTileLayer,
   IGeoTiffLayer,
   IGeoZarrLayer,
-  IJGISFilterItem,
   IJGISOptions,
   IStacLayer,
   IJupyterGISModel,
@@ -148,6 +147,8 @@ import {
   IMapAdapterOptions,
   VIEWPORT_SYNC_INTERVAL,
 } from '@/src/mainview/mapAdapter';
+import { setFeatureTimeMs } from '@/src/mainview/utils/featureTimeMs';
+import { compileLayerFilters } from '@/src/mainview/utils/layerFilters';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
@@ -1734,39 +1735,20 @@ export class OpenLayersAdapter implements IMapAdapter {
     this._map.getView().getResolutionForZoom(zoom);
 
   // Used by VectorTileLayer (which shares a flat-style API with Grammar output).
-  vectorLayerStyleRuleBuilder = (layer: IJGISLayer) => {
+  vectorLayerStyleRuleBuilder = (layer: IJGISLayer): Rule[] => {
     const layerParams = layer.parameters as IVectorLayer | undefined;
     const ss = layerParams?.symbologyState;
-    if (!ss || Object.keys(ss).length === 0) {
-      return [{ style: DEFAULT_FLAT_STYLE }];
-    }
+    const style =
+      !ss || Object.keys(ss).length === 0
+        ? DEFAULT_FLAT_STYLE
+        : grammarToOLStyle(
+            ss as IGrammarSymbologyState,
+            [],
+            this._resolutionForZoom,
+          );
+    const filter = compileLayerFilters(layer.filters);
 
-    const flatStyle = grammarToOLStyle(
-      layerParams.symbologyState as IGrammarSymbologyState,
-      [],
-      this._resolutionForZoom,
-    );
-
-    const layerStyle: Rule = { style: flatStyle };
-
-    if (layer.filters?.logicalOp && layer.filters.appliedFilters?.length > 0) {
-      const buildCondition = (filter: IJGISFilterItem): any[] => {
-        const base = [filter.operator, ['get', filter.feature]];
-        return filter.operator === 'between'
-          ? [...base, filter.betweenMin, filter.betweenMax]
-          : [...base, filter.value];
-      };
-
-      layerStyle.filter =
-        layer.filters.appliedFilters.length === 1
-          ? buildCondition(layer.filters.appliedFilters[0])
-          : [
-              layer.filters.logicalOp,
-              ...layer.filters.appliedFilters.map(buildCondition),
-            ];
-    }
-
-    return [layerStyle];
+    return [filter ? { style, filter } : { style }];
   };
 
   private createSelectInteraction = () => {
@@ -3152,18 +3134,11 @@ export class OpenLayersAdapter implements IMapAdapter {
   convertFeatureToMs(args: string) {
     const json = JSON.parse(args);
     const { id: layerId, selectedFeature } = json;
-    const olLayer = this.getLayer(layerId);
-    const source = olLayer?.getSource() as VectorSource | undefined;
-
-    if (!source) {
-      return;
-    }
-
-    source.forEachFeature((feature) => {
-      const time = feature.get(selectedFeature);
-      const parsedTime = typeof time === 'string' ? Date.parse(time) : time;
-      feature.set(`${selectedFeature}ms`, parsedTime);
-    });
+    setFeatureTimeMs(
+      this._model.getLayer(layerId),
+      this._sources,
+      selectedFeature,
+    );
   }
 
   onZoomToPosition(id: string) {
