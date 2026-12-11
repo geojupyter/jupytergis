@@ -60,7 +60,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     PolygonLayer: true,
     GeoJsonLayer: true,
   },
-  drawTool: false,
+  drawTool: true,
   storyMaps: true,
   geolocation: false,
   layerComparison: false,
