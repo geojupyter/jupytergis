@@ -2699,7 +2699,13 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   handleDrawModeChanged(isDrawing: boolean): void {
-    this._notImplemented('handleDrawModeChanged', isDrawing);
+    if (isDrawing) {
+      this._map.setRenderWorldCopies(false);
+
+      return;
+    }
+
+    this._map.setRenderWorldCopies(true);
   }
 
   clearHighlightIfNotIdentifying(): void {
