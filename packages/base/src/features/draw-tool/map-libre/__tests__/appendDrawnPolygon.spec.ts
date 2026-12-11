@@ -33,13 +33,32 @@ describe('appendDrawnPolygon', () => {
     expect(empty.features).toHaveLength(0);
   });
 
-  it('leaves the collection unchanged for a non-polygon', () => {
+  it('appends a point and keeps properties.mode', () => {
     const point: Feature = {
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [0, 0] },
       properties: { mode: 'point' },
     };
 
-    expect(appendDrawnPolygon(empty, point)).toBe(empty);
+    const next = appendDrawnPolygon(empty, point);
+
+    expect(next.features).toEqual([point]);
+    expect(empty.features).toHaveLength(0);
+  });
+
+  it('appends a line and keeps properties.mode', () => {
+    const line: Feature = {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+      properties: { mode: 'linestring' },
+    };
+
+    expect(appendDrawnPolygon(empty, line).features).toEqual([line]);
   });
 });

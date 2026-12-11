@@ -58,4 +58,44 @@ describe('replaceDrawnPolygon', () => {
 
     expect(replaceDrawnPolygon(collection, edited)).toBe(collection);
   });
+
+  it('replaces a line with the same id', () => {
+    const line: Feature = {
+      type: 'Feature',
+      id: 'line-1',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+      properties: { mode: 'linestring' },
+    };
+    const lines: FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [line],
+    };
+    const edited: Feature = {
+      ...line,
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [2, 2],
+          [3, 3],
+        ],
+      },
+    };
+
+    expect(replaceDrawnPolygon(lines, edited).features[0].geometry).toEqual(
+      edited.geometry,
+    );
+    expect(line.geometry).toEqual({
+      type: 'LineString',
+      coordinates: [
+        [0, 0],
+        [1, 1],
+      ],
+    });
+  });
 });

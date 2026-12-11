@@ -3,6 +3,8 @@ import type { FeatureCollection } from 'geojson';
 import type { Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import {
     TerraDraw,
+    TerraDrawLineStringMode,
+    TerraDrawPointMode,
     TerraDrawPolygonMode,
     TerraDrawSelectMode,
     type GeoJSONStoreFeatures,
@@ -14,6 +16,7 @@ import type {
     IDrawToolAdapter,
 } from '../drawToolAdapter';
 import { appendDrawnPolygon } from './appendDrawnPolygon';
+import { drawnFeatureMode } from './drawnFeatureMode';
 import { polygonsForTerraDraw } from './polygonsForTerraDraw';
 import { removeDrawnPolygons } from './removeDrawnPolygons';
 import { replaceDrawnPolygon } from './replaceDrawnPolygon';
@@ -54,9 +57,26 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         const draw = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter({ map }),
             modes: [
+                new TerraDrawPointMode(),
+                new TerraDrawLineStringMode(),
                 new TerraDrawPolygonMode(),
                 new TerraDrawSelectMode({
                     flags: {
+                        point: {
+                            feature: {
+                                draggable: true,
+                            },
+                        },
+                        linestring: {
+                            feature: {
+                                draggable: true,
+                                coordinates: {
+                                    midpoints: true,
+                                    draggable: true,
+                                    deletable: true,
+                                },
+                            },
+                        },
                         polygon: {
                             feature: {
                                 draggable: true,
@@ -84,8 +104,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         this._draw = draw;
         this._setMode(
-            this._geometryLabel === 'Polygon' && !this._deleting
-                ? 'polygon'
+            !this._deleting
+                ? (drawnFeatureMode(this._geometryLabel) ?? 'static')
                 : 'static',
         );
     }
@@ -107,7 +127,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         }
 
         this._geometryLabel = drawGeometryLabel;
-        this._setMode(drawGeometryLabel === 'Polygon' ? 'polygon' : 'static');
+        this._setMode(drawnFeatureMode(drawGeometryLabel) ?? 'static');
         this._host.onDrawGeometryLabelChange(drawGeometryLabel);
     }
 
@@ -290,7 +310,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         const ids = draw
             .getFeaturesAtLngLat(event.lngLat)
-            .filter((feature) => feature.properties.mode === 'polygon')
+            .filter((feature) =>
+                feature.properties.mode === 'point' ||
+                feature.properties.mode === 'linestring' ||
+                feature.properties.mode === 'polygon',
+            )
             .map((feature) => feature.id)
             .filter((id) => id !== undefined);
 
@@ -434,7 +458,9 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         model.sharedModel.updateLayer(layerId, layer);
     }
 
-    private _setMode(mode: 'polygon' | 'select' | 'static'): void {
+    private _setMode(
+        mode: 'point' | 'linestring' | 'polygon' | 'select' | 'static',
+    ): void {
         if (!this._draw) {
             return;
         }

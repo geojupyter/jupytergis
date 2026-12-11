@@ -1,21 +1,23 @@
-import type { Feature, FeatureCollection, Polygon } from 'geojson';
+import type { Feature, FeatureCollection } from 'geojson';
 
-export function polygonsForTerraDraw(
-  collection: FeatureCollection,
-): Feature<Polygon>[] {
-  const copies: Feature<Polygon>[] = [];
+import { drawnFeatureMode } from './drawnFeatureMode';
+
+export function polygonsForTerraDraw(collection: FeatureCollection): Feature[] {
+  const copies: Feature[] = [];
 
   for (const feature of collection.features) {
-    if (feature.geometry?.type !== 'Polygon') {
+    const mode = drawnFeatureMode(feature.geometry?.type);
+
+    if (!mode) {
       continue;
     }
 
-    const copy: Feature<Polygon> = {
+    const copy: Feature = {
       type: 'Feature',
       geometry: feature.geometry,
       properties: {
         ...(feature.properties ?? {}),
-        mode: 'polygon',
+        mode,
       },
     };
 

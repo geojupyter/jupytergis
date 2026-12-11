@@ -1,10 +1,12 @@
 import type { Feature, FeatureCollection } from 'geojson';
 
+import { drawnFeatureMode } from './drawnFeatureMode';
+
 export function appendDrawnPolygon(
   collection: FeatureCollection,
   feature: Feature,
 ): FeatureCollection {
-  if (feature.geometry?.type !== 'Polygon') {
+  if (!drawnFeatureMode(feature.geometry?.type)) {
     return collection;
   }
 

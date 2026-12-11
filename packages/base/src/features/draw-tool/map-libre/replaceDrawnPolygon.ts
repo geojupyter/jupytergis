@@ -1,10 +1,12 @@
 import type { Feature, FeatureCollection } from 'geojson';
 
+import { drawnFeatureMode } from './drawnFeatureMode';
+
 export function replaceDrawnPolygon(
   collection: FeatureCollection,
   feature: Feature,
 ): FeatureCollection {
-  if (feature.id === undefined || feature.geometry?.type !== 'Polygon') {
+  if (feature.id === undefined || !drawnFeatureMode(feature.geometry?.type)) {
     return collection;
   }
 

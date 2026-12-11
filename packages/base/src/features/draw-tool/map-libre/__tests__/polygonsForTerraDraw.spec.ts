@@ -42,23 +42,53 @@ describe('polygonsForTerraDraw', () => {
         geometry: polygon.geometry,
         properties: { name: 'park', mode: 'polygon' },
       },
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [0, 0] },
+        properties: { name: 'pin', mode: 'point' },
+      },
     ]);
     expect(polygon.properties).toEqual({ name: 'park' });
     expect(collection.features).toHaveLength(2);
   });
 
-  it('leaves a non-polygon out', () => {
-    const points: FeatureCollection = {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [1, 1] },
-          properties: null,
-        },
-      ],
+  it('copies a point and a line with their modes', () => {
+    const point: Feature = {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [1, 1] },
+      properties: { name: 'pin' },
+    };
+    const line: Feature = {
+      type: 'Feature',
+      id: 'line-1',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+      properties: { name: 'road' },
     };
 
-    expect(polygonsForTerraDraw(points)).toEqual([]);
+    expect(
+      polygonsForTerraDraw({
+        type: 'FeatureCollection',
+        features: [point, line],
+      }),
+    ).toEqual([
+      {
+        type: 'Feature',
+        geometry: point.geometry,
+        properties: { name: 'pin', mode: 'point' },
+      },
+      {
+        type: 'Feature',
+        id: 'line-1',
+        geometry: line.geometry,
+        properties: { name: 'road', mode: 'linestring' },
+      },
+    ]);
+    expect(point.properties).toEqual({ name: 'pin' });
   });
 });
