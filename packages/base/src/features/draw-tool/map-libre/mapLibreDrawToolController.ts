@@ -115,6 +115,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
   stop(): void {
     this._showHiddenSource();
+    this._setDeleting(false);
+    this._geometryLabel = '';
     this._host.getMap()?.off('idle', this._onMapIdle);
     this._draw?.stop();
     this._draw = undefined;
@@ -221,6 +223,10 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     return true;
   }
 
+  /**
+   * Attribute editing is not implemented for MapLibre yet; it will be
+   * added in a future change.
+   */
   getFeatureAtCoordinate(): IDrawFeatureAttributes | undefined {
     return undefined;
   }
