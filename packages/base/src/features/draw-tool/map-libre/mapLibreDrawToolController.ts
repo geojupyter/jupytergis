@@ -194,7 +194,31 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
   }
 
   deleteSelectedFeatures(): boolean {
-    return false;
+    const draw = this._draw;
+
+    if (!draw) {
+      return false;
+    }
+
+    const ids = draw
+      .getSnapshot()
+      .filter(
+        (feature) =>
+          feature.properties.selected === true &&
+          (feature.properties.mode === 'point' ||
+            feature.properties.mode === 'linestring' ||
+            feature.properties.mode === 'polygon'),
+      )
+      .map((feature) => feature.id)
+      .filter((id): id is string | number => id !== undefined);
+
+    if (ids.length === 0) {
+      return false;
+    }
+
+    draw.removeFeatures(ids);
+
+    return true;
   }
 
   getFeatureAtCoordinate(): IDrawFeatureAttributes | undefined {
