@@ -199,7 +199,7 @@ importers:
         version: 30.0.0
       ts-jest:
         specifier: ^29.4.15
-        version: 29.4.15(@babel/core@7.29.13(supports-color@7.2.0))(@jest/transform@30.5.2(supports-color@7.2.0))(@jest/types@30.5.1)(@typescript/typescript6@6.0.2)(babel-jest@30.5.2(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0))(jest-util@30.5.1)(jest@30.5.2(@types/node@18.19.130)(supports-color@7.2.0))
+        version: 29.4.15(@babel/core@7.29.13(supports-color@7.2.0))(@jest/transform@30.5.2(supports-color@7.2.0))(@jest/types@30.5.1)(@typescript/typescript6@6.0.2)(babel-jest@30.5.2(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0))(jest-util@30.5.1)(jest@30.5.2(@types/node@25.9.12)(supports-color@7.2.0))
     devDependencies:
       '@types/webpack-env':
         specifier: ^1.18.5
@@ -212,13 +212,13 @@ importers:
         version: 10.2.4(webpack@5.106.2)
       jest:
         specifier: ^30.3.0
-        version: 30.5.2(@types/node@18.19.130)(supports-color@7.2.0)
+        version: 30.5.2(@types/node@25.9.12)(supports-color@7.2.0)
       jest-environment-jsdom:
         specifier: ^30.4.1
         version: 30.5.2(supports-color@7.2.0)
       lerna:
         specifier: ^9.0.7
-        version: 9.0.7(@types/node@18.19.130)(supports-color@7.2.0)
+        version: 9.0.7(@types/node@25.9.12)(supports-color@7.2.0)
       npm-run-all:
         specifier: ^4.1.5
         version: 4.1.5
@@ -267,6 +267,9 @@ importers:
       '@fortawesome/react-fontawesome':
         specifier: ^3.5.0
         version: 3.5.0(@fortawesome/fontawesome-svg-core@6.7.2)(react@18.3.1)
+      '@geoarrow/deck.gl-geoarrow':
+        specifier: ^0.4.2
+        version: 0.4.2(6a3a15d47a648261c8e08011b48504fd)
       '@geomatico/maplibre-cog-protocol':
         specifier: ^0.10.0
         version: 0.10.0(maplibre-gl@6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)))
@@ -398,7 +401,10 @@ importers:
         version: 1.3.0
       ajv:
         specifier: ^8.14.0
-        version: 8.16.0
+        version: 8.20.0
+      apache-arrow:
+        specifier: ^21.2.0
+        version: 21.2.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -453,6 +459,9 @@ importers:
       ol-stac:
         specifier: ^1.0.0-rc.10
         version: 1.9.0(geotiff@2.1.3)(ol@10.11.0)
+      parquet-wasm:
+        specifier: ^0.9.0
+        version: 0.9.0
       pbf:
         specifier: ^4.0.1
         version: 4.0.2
@@ -1433,6 +1442,21 @@ packages:
   '@gar/promise-retry@1.0.3':
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
     engines: {node: ^20.17.0 || >=22.9.0}
+
+  '@geoarrow/deck.gl-geoarrow@0.4.2':
+    resolution: {integrity: sha512-yf3KxpDs7e43PAUmf7IL4DtcRVxrp4VxsRJMD1ccbdvLBRiuagjdU0gD8lKLPukEQXfmYUoQJqqBqgK1GdciTQ==}
+    peerDependencies:
+      '@deck.gl/aggregation-layers': ^9.0.0
+      '@deck.gl/core': ^9.0.0
+      '@deck.gl/geo-layers': ^9.0.0
+      '@deck.gl/layers': ^9.0.0
+      '@math.gl/polygon': ^4.1.0
+      apache-arrow: '>=15'
+
+  '@geoarrow/geoarrow-js@0.3.3':
+    resolution: {integrity: sha512-mtVzYisEqa0FbxgybFut/1w3tu7Ay2L8LwyGGVFo2l0Q3iDQgop7dgEaFFfdxpoManHML6Nm0r3HQJ3EncS2ug==}
+    peerDependencies:
+      apache-arrow: '>=15'
 
   '@geomatico/maplibre-cog-protocol@0.10.0':
     resolution: {integrity: sha512-6E0VdMJdozai6hbTIKcfaJAlUmYkKPVaiXvEZ8e6BH0tP9dy86p2zDiehExsG4eivzfBY+t196ThBhkYkDAwXA==}
@@ -5393,7 +5417,6 @@ packages:
 
   concat-stream@2.0.0:
     resolution: {integrity: sha512-MWufYdFw53ccGjCA+Ol7XJYpAlW6/prSMzuPOTRnJGcGzuhLn4Scrz7qf6o8bROZ514ltazcIFJZevcfbo0x7A==}
-    engines: {'0': node >= 6.0}
 
   console-control-strings@1.1.0:
     resolution: {integrity: sha512-ty/fTekppD2fIwRvnZAVdeOiGd1c7YXEixbgJTNzqcxJWKQnjJ/V1bNEEE6hygpM3WjwHFUVK6HTjWSzV4a8sQ==}
@@ -6241,6 +6264,10 @@ packages:
     resolution: {integrity: sha512-2NxwbF/hZ0KpepYN0cNbo+FN6XoK7GaHlQhgx/hIZl6Va0bF45RQOOwhLIy8lQDbuCiadSLCBnH2CFYquit5bw==}
     engines: {node: '>=8.0.0'}
 
+  esm@3.2.25:
+    resolution: {integrity: sha512-U1suiZ2oDVWv4zPO56S0NcR5QriEahGtdN2OR6FiOG4WJvcjBVFB0qI4+eKoWFH483PKGuLuu6V8Z4T5g63UVA==}
+    engines: {node: '>=6'}
+
   esniff@2.0.1:
     resolution: {integrity: sha512-kTUIGKQ/mDPFoJ0oVfcmyJn4iBDRptjNVIzwIFR7tqWXdVI9xfA2RMwY/gbSpJG3lkdWNEjLap/NqVHZiJsdfg==}
     engines: {node: '>=0.10'}
@@ -6611,6 +6638,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@14.0.6:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
@@ -7027,6 +7055,10 @@ packages:
     resolution: {integrity: sha512-drqDG3cbczxxEJRoOXcOjtdp1J/lyp1mNn0xaznRs8+muBhgQcrnbspox5X5fOw0HnMnbfDzvnEMEtqDEJEo8w==}
     engines: {node: '>=8'}
 
+  is-observable@2.1.0:
+    resolution: {integrity: sha512-DailKdLb0WU+xX8K5w7VsJhapwHLZ9jjmazqCJq4X12CTgqq73TKnbRcnSLuXYPOoLQgV5IrD7ePiX/h1vnkBw==}
+    engines: {node: '>=8'}
+
   is-plain-obj@1.1.0:
     resolution: {integrity: sha512-yvkRyxmFKEOQ4pNXCmJG5AEQNlXJS5LaONXo5/cLdTZdWvsZ1ioJEonLGAosKlMWE8lwUy/bJzMjcw8az73+Fg==}
     engines: {node: '>=0.10.0'}
@@ -7404,7 +7436,6 @@ packages:
 
   jsonparse@1.3.1:
     resolution: {integrity: sha512-POQXvpdL69+CluYsillJ7SUhKvytYjW9vG/GKpnf+xP8UWgYEM/RaMzHHofbALDiKbbP1W8UEYmgGl39WkPZsg==}
-    engines: {'0': node >= 0.2.0}
 
   jsonpointer@5.0.1:
     resolution: {integrity: sha512-p/nXbhSEcu3pZRdkW1OfJhpsVtW1gd4Wa1fnQc9YLiTfAjn0312eMKimbdIQzuZl9aa9xUGaRlP9T/CJE/ditQ==}
@@ -8198,6 +8229,9 @@ packages:
     resolution: {integrity: sha512-nK28WOo+QIjBkDduTINE4JkF/UJJKyf2EJxvJKfblDpyg0Q+pkOHNTL0Qwy6NP6FhE/EnzV73BxxqcJaXY9anw==}
     engines: {node: '>= 0.4'}
 
+  observable-fns@0.6.1:
+    resolution: {integrity: sha512-9gRK4+sRWzeN6AOewNBTLXir7Zl/i3GB6Yl26gK4flxz8BXVpD3kt8amREmWNb0mxYOGDotvE5a4N+PtGGKdkg==}
+
   oidc-client@1.11.5:
     resolution: {integrity: sha512-LcKrKC8Av0m/KD/4EFmo9Sg8fSQ+WFJWBrmtWd+tZkNn3WT/sQG3REmPANE9tzzhbjW6VkTNy4xhAXCfPApAOg==}
 
@@ -8366,6 +8400,9 @@ packages:
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
+
+  parquet-wasm@0.9.0:
+    resolution: {integrity: sha512-3txonYEwEymakuL1WBsljZDvlke103pHzsp/xZzyRuyYeE9pGVLqYMe4L8/a2H+n+d7XEnmcIFBUJ5BYbyEhtg==}
 
   parse-conflict-json@4.0.0:
     resolution: {integrity: sha512-37CN2VtcuvKgHUs8+0b1uJeEsbGn61GRHz469C94P5xiOoqpDYJYwjg4RY9Vmz39WyZAVkR5++nbJwLMIgOCnQ==}
@@ -9504,6 +9541,9 @@ packages:
   thenify@3.3.1:
     resolution: {integrity: sha512-RVZSIV5IG10Hk3enotrhvz0T9em6cyHBLkH/YAZuKqd8hRkKhSfCGIcP2KUY0EPxndzANBmNllzWPwak+bheSw==}
 
+  threads@1.7.0:
+    resolution: {integrity: sha512-Mx5NBSHX3sQYR6iI9VYbgHKBLisyB+xROCBGjjWm1O9wb9vfLxdaGtmT/KCjUqMsSNW6nERzCW3T6H43LqjDZQ==}
+
   three-mesh-bvh@0.5.24:
     resolution: {integrity: sha512-VTIgfjz8aFoPKTQoMIQQv9jJD4ybFRZuKKE1/kqy78FQcuHQ0+iIWv7C5cSb2inlvs7bNMVY3yRx3RXGZfrvzQ==}
     peerDependencies:
@@ -9528,6 +9568,9 @@ packages:
 
   tiny-inflate@1.0.3:
     resolution: {integrity: sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==}
+
+  tiny-worker@2.3.0:
+    resolution: {integrity: sha512-pJ70wq5EAqTAEl9IkGzA+fN0836rycEuz2Cn6yeZ6FRzlVS5IDOkFHpIoEsksPRQV34GDqXm65+OlnZqUSyK2g==}
 
   tinyexec@1.4.0:
     resolution: {integrity: sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==}
@@ -11095,6 +11138,30 @@ snapshots:
 
   '@gar/promise-retry@1.0.3': {}
 
+  '@geoarrow/deck.gl-geoarrow@0.4.2(6a3a15d47a648261c8e08011b48504fd)':
+    dependencies:
+      '@deck.gl/aggregation-layers': 9.4.0(@deck.gl/core@9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@deck.gl/layers@9.4.0(@deck.gl/core@9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@loaders.gl/core@4.5.5)(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@deck.gl/core': 9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@deck.gl/geo-layers': 9.4.0(bec551d425bffeba3f4b8ebe7d0bd97e)
+      '@deck.gl/layers': 9.4.0(@deck.gl/core@9.4.0(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@loaders.gl/core@4.5.5)(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@geoarrow/geoarrow-js': 0.3.3(apache-arrow@21.2.0)(geotiff@2.1.3)(supports-color@5.5.0)
+      '@math.gl/polygon': 4.1.1
+      apache-arrow: 21.2.0
+      threads: 1.7.0(supports-color@5.5.0)
+    transitivePeerDependencies:
+      - geotiff
+      - supports-color
+
+  '@geoarrow/geoarrow-js@0.3.3(apache-arrow@21.2.0)(geotiff@2.1.3)(supports-color@5.5.0)':
+    dependencies:
+      '@math.gl/polygon': 4.1.1
+      apache-arrow: 21.2.0
+      proj4: 2.19.3(geotiff@2.1.3)
+      threads: 1.7.0(supports-color@5.5.0)
+    transitivePeerDependencies:
+      - geotiff
+      - supports-color
+
   '@geomatico/maplibre-cog-protocol@0.10.0(maplibre-gl@6.19.0(@types/react@18.3.32)(react@18.3.1)(use-sync-external-store@1.7.0(react@18.3.1)))':
     dependencies:
       '@mapbox/sphericalmercator': 2.0.2
@@ -11122,15 +11189,15 @@ snapshots:
   '@inquirer/ansi@2.1.1':
     optional: true
 
-  '@inquirer/checkbox@4.3.2(@types/node@18.19.130)':
+  '@inquirer/checkbox@4.3.2(@types/node@25.9.12)':
     dependencies:
       '@inquirer/ansi': 1.0.2
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
       '@inquirer/figures': 1.0.15
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       yoctocolors-cjs: 2.1.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/checkbox@5.3.1(@types/node@18.19.130)':
     dependencies:
@@ -11142,12 +11209,12 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/confirm@5.1.21(@types/node@18.19.130)':
+  '@inquirer/confirm@5.1.21(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/confirm@6.4.1(@types/node@18.19.130)':
     dependencies:
@@ -11157,18 +11224,18 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/core@10.3.2(@types/node@18.19.130)':
+  '@inquirer/core@10.3.2(@types/node@25.9.12)':
     dependencies:
       '@inquirer/ansi': 1.0.2
       '@inquirer/figures': 1.0.15
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       cli-width: 4.1.0
       mute-stream: 2.0.0
       signal-exit: 4.1.0
       wrap-ansi: 6.2.0
       yoctocolors-cjs: 2.1.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/core@12.1.1(@types/node@18.19.130)':
     dependencies:
@@ -11184,13 +11251,13 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/editor@4.2.23(@types/node@18.19.130)':
+  '@inquirer/editor@4.2.23(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/external-editor': 1.0.3(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/external-editor': 1.0.3(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/editor@5.5.0(@types/node@18.19.130)':
     dependencies:
@@ -11201,13 +11268,13 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/expand@4.0.23(@types/node@18.19.130)':
+  '@inquirer/expand@4.0.23(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       yoctocolors-cjs: 2.1.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/expand@5.2.1(@types/node@18.19.130)':
     dependencies:
@@ -11217,12 +11284,12 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/external-editor@1.0.3(@types/node@18.19.130)':
+  '@inquirer/external-editor@1.0.3(@types/node@25.9.12)':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/external-editor@3.1.1(@types/node@18.19.130)':
     dependencies:
@@ -11237,12 +11304,12 @@ snapshots:
   '@inquirer/figures@2.1.1':
     optional: true
 
-  '@inquirer/input@4.3.1(@types/node@18.19.130)':
+  '@inquirer/input@4.3.1(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/input@5.2.1(@types/node@18.19.130)':
     dependencies:
@@ -11252,12 +11319,12 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/number@3.0.23(@types/node@18.19.130)':
+  '@inquirer/number@3.0.23(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/number@4.3.1(@types/node@18.19.130)':
     dependencies:
@@ -11267,13 +11334,13 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/password@4.0.23(@types/node@18.19.130)':
+  '@inquirer/password@4.0.23(@types/node@25.9.12)':
     dependencies:
       '@inquirer/ansi': 1.0.2
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/password@5.3.1(@types/node@18.19.130)':
     dependencies:
@@ -11284,20 +11351,20 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/prompts@7.10.1(@types/node@18.19.130)':
+  '@inquirer/prompts@7.10.1(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/checkbox': 4.3.2(@types/node@18.19.130)
-      '@inquirer/confirm': 5.1.21(@types/node@18.19.130)
-      '@inquirer/editor': 4.2.23(@types/node@18.19.130)
-      '@inquirer/expand': 4.0.23(@types/node@18.19.130)
-      '@inquirer/input': 4.3.1(@types/node@18.19.130)
-      '@inquirer/number': 3.0.23(@types/node@18.19.130)
-      '@inquirer/password': 4.0.23(@types/node@18.19.130)
-      '@inquirer/rawlist': 4.1.11(@types/node@18.19.130)
-      '@inquirer/search': 3.2.2(@types/node@18.19.130)
-      '@inquirer/select': 4.4.2(@types/node@18.19.130)
+      '@inquirer/checkbox': 4.3.2(@types/node@25.9.12)
+      '@inquirer/confirm': 5.1.21(@types/node@25.9.12)
+      '@inquirer/editor': 4.2.23(@types/node@25.9.12)
+      '@inquirer/expand': 4.0.23(@types/node@25.9.12)
+      '@inquirer/input': 4.3.1(@types/node@25.9.12)
+      '@inquirer/number': 3.0.23(@types/node@25.9.12)
+      '@inquirer/password': 4.0.23(@types/node@25.9.12)
+      '@inquirer/rawlist': 4.1.11(@types/node@25.9.12)
+      '@inquirer/search': 3.2.2(@types/node@25.9.12)
+      '@inquirer/select': 4.4.2(@types/node@25.9.12)
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/prompts@8.8.1(@types/node@18.19.130)':
     dependencies:
@@ -11315,13 +11382,13 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/rawlist@4.1.11(@types/node@18.19.130)':
+  '@inquirer/rawlist@4.1.11(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       yoctocolors-cjs: 2.1.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/rawlist@5.4.1(@types/node@18.19.130)':
     dependencies:
@@ -11331,14 +11398,14 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/search@3.2.2(@types/node@18.19.130)':
+  '@inquirer/search@3.2.2(@types/node@25.9.12)':
     dependencies:
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
       '@inquirer/figures': 1.0.15
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       yoctocolors-cjs: 2.1.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/search@4.4.1(@types/node@18.19.130)':
     dependencies:
@@ -11349,15 +11416,15 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/select@4.4.2(@types/node@18.19.130)':
+  '@inquirer/select@4.4.2(@types/node@25.9.12)':
     dependencies:
       '@inquirer/ansi': 1.0.2
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
       '@inquirer/figures': 1.0.15
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       yoctocolors-cjs: 2.1.3
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/select@5.3.1(@types/node@18.19.130)':
     dependencies:
@@ -11369,9 +11436,9 @@ snapshots:
       '@types/node': 18.19.130
     optional: true
 
-  '@inquirer/type@3.0.10(@types/node@18.19.130)':
+  '@inquirer/type@3.0.10(@types/node@25.9.12)':
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   '@inquirer/type@4.3.1(@types/node@18.19.130)':
     optionalDependencies:
@@ -11412,7 +11479,7 @@ snapshots:
   '@jest/console@30.5.2':
     dependencies:
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       chalk: 4.1.2
       jest-message-util: 30.5.1
       jest-util: 30.5.1
@@ -11426,7 +11493,7 @@ snapshots:
       '@jest/test-result': 30.5.2
       '@jest/transform': 30.5.2(supports-color@7.2.0)
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       ansi-escapes: 4.3.2
       chalk: 4.1.2
       ci-info: 4.5.0
@@ -11434,7 +11501,7 @@ snapshots:
       fast-json-stable-stringify: 2.1.0
       graceful-fs: 4.2.12
       jest-changed-files: 30.5.1
-      jest-config: 30.5.2(@types/node@18.19.130)(supports-color@7.2.0)
+      jest-config: 30.5.2(@types/node@25.9.12)(supports-color@7.2.0)
       jest-haste-map: 30.5.1
       jest-message-util: 30.5.1
       jest-regex-util: 30.5.0
@@ -11464,7 +11531,7 @@ snapshots:
       '@jest/fake-timers': 30.5.2
       '@jest/types': 30.5.1
       '@types/jsdom': 21.1.7
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       jest-mock: 30.5.2
       jest-util: 30.5.1
       jsdom: 26.1.0(supports-color@7.2.0)
@@ -11473,7 +11540,7 @@ snapshots:
     dependencies:
       '@jest/fake-timers': 30.5.2
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       jest-mock: 30.5.2
 
   '@jest/expect-utils@30.5.2':
@@ -11491,7 +11558,7 @@ snapshots:
     dependencies:
       '@jest/types': 30.5.1
       '@sinonjs/fake-timers': 15.5.0
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       jest-message-util: 30.5.1
       jest-mock: 30.5.2
       jest-util: 30.5.1
@@ -11509,7 +11576,7 @@ snapshots:
 
   '@jest/pattern@30.5.0':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       jest-regex-util: 30.5.0
 
   '@jest/reporters@30.5.2(supports-color@7.2.0)':
@@ -11520,7 +11587,7 @@ snapshots:
       '@jest/transform': 30.5.2(supports-color@7.2.0)
       '@jest/types': 30.5.1
       '@jridgewell/trace-mapping': 0.3.31
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       chalk: 4.1.2
       collect-v8-coverage: 1.0.3
       exit-x: 0.2.2
@@ -11597,7 +11664,7 @@ snapshots:
       '@jest/schemas': 30.5.0
       '@types/istanbul-lib-coverage': 2.0.6
       '@types/istanbul-reports': 3.0.4
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       '@types/yargs': 17.0.35
       chalk: 4.1.2
 
@@ -11632,7 +11699,7 @@ snapshots:
       '@jupyterlab/core-meta': 4.6.6
       '@module-federation/runtime-tools': 2.9.4
       '@rspack/core': 2.3.4(@module-federation/runtime-tools@2.9.4)
-      ajv: 8.16.0
+      ajv: 8.20.0
       commander: 9.5.0
       css-loader: 7.1.5(@rspack/core@2.3.4(@module-federation/runtime-tools@2.9.4))(webpack@5.106.2)
       duplicate-package-checker-webpack-plugin: 3.0.0
@@ -12254,7 +12321,7 @@ snapshots:
       '@lumino/disposable': 2.1.6
       '@lumino/signaling': 2.1.6
       '@rjsf/utils': 5.24.13(react@18.3.1)
-      ajv: 8.16.0
+      ajv: 8.20.0
       json5: 2.2.3
       react: 18.3.1
 
@@ -14329,8 +14396,8 @@ snapshots:
   '@rjsf/validator-ajv8@5.24.13(@rjsf/utils@5.24.13(react@18.3.1))':
     dependencies:
       '@rjsf/utils': 5.24.13(react@18.3.1)
-      ajv: 8.16.0
-      ajv-formats: 2.1.1(ajv@8.16.0)
+      ajv: 8.20.0
+      ajv-formats: 2.1.1(ajv@8.20.0)
       lodash: 4.18.1
       lodash-es: 4.18.1
 
@@ -15038,7 +15105,7 @@ snapshots:
 
   '@types/jsdom@21.1.7':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       '@types/tough-cookie': 4.0.5
       parse5: 7.3.0
 
@@ -15599,9 +15666,9 @@ snapshots:
       clean-stack: 2.2.0
       indent-string: 4.0.0
 
-  ajv-formats@2.1.1(ajv@8.16.0):
+  ajv-formats@2.1.1(ajv@8.20.0):
     optionalDependencies:
-      ajv: 8.16.0
+      ajv: 8.20.0
 
   ajv-formats@3.0.1:
     dependencies:
@@ -16983,6 +17050,9 @@ snapshots:
       esrecurse: 4.3.0
       estraverse: 4.3.0
 
+  esm@3.2.25:
+    optional: true
+
   esniff@2.0.1:
     dependencies:
       d: 1.0.2
@@ -17668,17 +17738,17 @@ snapshots:
 
   inline-style-parser@0.2.9: {}
 
-  inquirer@12.9.6(@types/node@18.19.130):
+  inquirer@12.9.6(@types/node@25.9.12):
     dependencies:
       '@inquirer/ansi': 1.0.2
-      '@inquirer/core': 10.3.2(@types/node@18.19.130)
-      '@inquirer/prompts': 7.10.1(@types/node@18.19.130)
-      '@inquirer/type': 3.0.10(@types/node@18.19.130)
+      '@inquirer/core': 10.3.2(@types/node@25.9.12)
+      '@inquirer/prompts': 7.10.1(@types/node@25.9.12)
+      '@inquirer/type': 3.0.10(@types/node@25.9.12)
       mute-stream: 2.0.0
       run-async: 4.0.6
       rxjs: 7.8.2
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
 
   inquirer@14.3.1(@types/node@18.19.130):
     dependencies:
@@ -17829,6 +17899,8 @@ snapshots:
 
   is-obj@2.0.0: {}
 
+  is-observable@2.1.0: {}
+
   is-plain-obj@1.1.0: {}
 
   is-plain-obj@4.1.0: {}
@@ -17967,7 +18039,7 @@ snapshots:
       '@jest/expect': 30.5.2(supports-color@7.2.0)
       '@jest/test-result': 30.5.2
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       chalk: 4.1.2
       co: 4.6.0
       dedent: 1.7.2
@@ -17987,7 +18059,7 @@ snapshots:
       - babel-plugin-macros
       - supports-color
 
-  jest-cli@30.5.2(@types/node@18.19.130)(supports-color@7.2.0):
+  jest-cli@30.5.2(@types/node@25.9.12)(supports-color@7.2.0):
     dependencies:
       '@jest/core': 30.5.2(supports-color@7.2.0)
       '@jest/test-result': 30.5.2
@@ -17995,7 +18067,7 @@ snapshots:
       chalk: 4.1.2
       exit-x: 0.2.2
       import-local: 3.2.0
-      jest-config: 30.5.2(@types/node@18.19.130)(supports-color@7.2.0)
+      jest-config: 30.5.2(@types/node@25.9.12)(supports-color@7.2.0)
       jest-util: 30.5.1
       jest-validate: 30.5.1
       yargs: 17.7.3
@@ -18006,7 +18078,7 @@ snapshots:
       - supports-color
       - ts-node
 
-  jest-config@30.5.2(@types/node@18.19.130)(supports-color@7.2.0):
+  jest-config@30.5.2(@types/node@25.9.12)(supports-color@7.2.0):
     dependencies:
       '@babel/core': 7.29.13(supports-color@7.2.0)
       '@jest/get-type': 30.5.0
@@ -18032,7 +18104,7 @@ snapshots:
       slash: 3.0.0
       strip-json-comments: 3.1.1
     optionalDependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
     transitivePeerDependencies:
       - babel-plugin-macros
       - supports-color
@@ -18073,7 +18145,7 @@ snapshots:
       '@jest/environment': 30.5.2
       '@jest/fake-timers': 30.5.2
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       jest-mock: 30.5.2
       jest-util: 30.5.1
       jest-validate: 30.5.1
@@ -18082,7 +18154,7 @@ snapshots:
     dependencies:
       '@jest/types': 30.5.1
       '@parcel/watcher': 2.6.0
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       anymatch: 3.1.3
       fb-watchman: 2.0.4
       fdir: 6.5.0(picomatch@4.0.7)
@@ -18121,7 +18193,7 @@ snapshots:
     dependencies:
       '@jest/expect-utils': 30.5.2
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       jest-util: 30.5.1
 
   jest-regex-util@30.5.0: {}
@@ -18151,7 +18223,7 @@ snapshots:
       '@jest/test-result': 30.5.2
       '@jest/transform': 30.5.2(supports-color@7.2.0)
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       chalk: 4.1.2
       emittery: 0.13.1
       exit-x: 0.2.2
@@ -18179,7 +18251,7 @@ snapshots:
       '@jest/test-result': 30.5.2
       '@jest/transform': 30.5.2(supports-color@7.2.0)
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       chalk: 4.1.2
       cjs-module-lexer: 2.3.0
       collect-v8-coverage: 1.0.3
@@ -18227,7 +18299,7 @@ snapshots:
   jest-util@30.5.1:
     dependencies:
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       chalk: 4.1.2
       ci-info: 4.5.0
       graceful-fs: 4.2.12
@@ -18246,7 +18318,7 @@ snapshots:
     dependencies:
       '@jest/test-result': 30.5.2
       '@jest/types': 30.5.1
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       ansi-escapes: 4.3.2
       chalk: 4.1.2
       emittery: 0.13.1
@@ -18255,24 +18327,24 @@ snapshots:
 
   jest-worker@27.5.1:
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
   jest-worker@30.5.1:
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 25.9.12
       '@ungap/structured-clone': 1.4.0
       jest-util: 30.5.1
       merge-stream: 2.0.0
       supports-color: 8.1.1
 
-  jest@30.5.2(@types/node@18.19.130)(supports-color@7.2.0):
+  jest@30.5.2(@types/node@25.9.12)(supports-color@7.2.0):
     dependencies:
       '@jest/core': 30.5.2(supports-color@7.2.0)
       '@jest/types': 30.5.1
       import-local: 3.2.0
-      jest-cli: 30.5.2(@types/node@18.19.130)(supports-color@7.2.0)
+      jest-cli: 30.5.2(@types/node@25.9.12)(supports-color@7.2.0)
     transitivePeerDependencies:
       - '@types/node'
       - babel-plugin-macros
@@ -18465,7 +18537,7 @@ snapshots:
 
   lerc@3.0.0: {}
 
-  lerna@9.0.7(@types/node@18.19.130)(supports-color@7.2.0):
+  lerna@9.0.7(@types/node@25.9.12)(supports-color@7.2.0):
     dependencies:
       '@npmcli/arborist': 9.1.6(supports-color@7.2.0)
       '@npmcli/package-json': 7.0.2
@@ -18496,7 +18568,7 @@ snapshots:
       import-local: 3.1.0
       ini: 1.3.8
       init-package-json: 8.2.2
-      inquirer: 12.9.6(@types/node@18.19.130)
+      inquirer: 12.9.6(@types/node@25.9.12)
       is-ci: 3.0.1
       jest-diff: 30.5.2
       js-yaml: 4.1.1
@@ -19580,6 +19652,8 @@ snapshots:
       has-symbols: 1.1.0
       object-keys: 1.1.1
 
+  observable-fns@0.6.1: {}
+
   oidc-client@1.11.5:
     dependencies:
       acorn: 7.4.1
@@ -19819,6 +19893,8 @@ snapshots:
   parent-module@1.0.1:
     dependencies:
       callsites: 3.1.0
+
+  parquet-wasm@0.9.0: {}
 
   parse-conflict-json@4.0.0:
     dependencies:
@@ -21025,6 +21101,17 @@ snapshots:
     dependencies:
       any-promise: 1.3.0
 
+  threads@1.7.0(supports-color@5.5.0):
+    dependencies:
+      callsites: 3.1.0
+      debug: 4.4.3(supports-color@5.5.0)
+      is-observable: 2.1.0
+      observable-fns: 0.6.1
+    optionalDependencies:
+      tiny-worker: 2.3.0
+    transitivePeerDependencies:
+      - supports-color
+
   three-mesh-bvh@0.5.24(three@0.135.0):
     dependencies:
       three: 0.135.0
@@ -21046,6 +21133,11 @@ snapshots:
   timezone-groups@0.10.4: {}
 
   tiny-inflate@1.0.3: {}
+
+  tiny-worker@2.3.0:
+    dependencies:
+      esm: 3.2.25
+    optional: true
 
   tinyexec@1.4.0: {}
 
@@ -21102,12 +21194,12 @@ snapshots:
 
   ts-dedent@2.3.0: {}
 
-  ts-jest@29.4.15(@babel/core@7.29.13(supports-color@7.2.0))(@jest/transform@30.5.2(supports-color@7.2.0))(@jest/types@30.5.1)(@typescript/typescript6@6.0.2)(babel-jest@30.5.2(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0))(jest-util@30.5.1)(jest@30.5.2(@types/node@18.19.130)(supports-color@7.2.0)):
+  ts-jest@29.4.15(@babel/core@7.29.13(supports-color@7.2.0))(@jest/transform@30.5.2(supports-color@7.2.0))(@jest/types@30.5.1)(@typescript/typescript6@6.0.2)(babel-jest@30.5.2(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0))(jest-util@30.5.1)(jest@30.5.2(@types/node@25.9.12)(supports-color@7.2.0)):
     dependencies:
       bs-logger: 0.2.6
       fast-json-stable-stringify: 2.1.0
       handlebars: 4.7.10
-      jest: 30.5.2(@types/node@18.19.130)(supports-color@7.2.0)
+      jest: 30.5.2(@types/node@25.9.12)(supports-color@7.2.0)
       json5: 2.2.3
       lodash.memoize: 4.1.2
       make-error: 1.3.6

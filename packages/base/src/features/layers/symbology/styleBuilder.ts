@@ -16,12 +16,15 @@ export { DEFAULT_STROKE_WIDTH };
 export type SymbologyState = NonNullable<IVectorLayer['symbologyState']>;
 export type GeometryType = 'fill' | 'circle' | 'line';
 
+/** Default point radius in pixels (matches OL flat style). */
+export const DEFAULT_CIRCLE_RADIUS = 5;
+
 /** Default OL flat style used when no Grammar rules produce output. */
 export const DEFAULT_FLAT_STYLE: FlatStyle = {
   'fill-color': 'rgba(255,255,255,0.4)',
   'stroke-color': '#3399CC',
   'stroke-width': 1.25,
-  'circle-radius': 5,
+  'circle-radius': DEFAULT_CIRCLE_RADIUS,
   'circle-fill-color': 'rgba(255,255,255,0.4)',
   'circle-stroke-width': 1.25,
   'circle-stroke-color': '#3399CC',
