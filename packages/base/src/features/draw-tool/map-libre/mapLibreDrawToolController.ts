@@ -284,18 +284,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
-    const data = appendDrawnPolygon(collection, feature);
-    const updated: IJGISSource = {
-      name: source.name,
-      type: source.type,
-      parameters: {
-        ...source.parameters,
-        data,
-      },
-    };
-
-    this._host.getModel().sharedModel.updateSource(sourceId, updated);
-    this._setMapSourceData(sourceId, data);
+    this._writeSourceData(
+      sourceId,
+      source,
+      appendDrawnPolygon(collection, feature),
+    );
   }
 
   private _update(feature: GeoJSONStoreFeatures): void {
@@ -315,17 +308,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
-    const updated: IJGISSource = {
-      name: source.name,
-      type: source.type,
-      parameters: {
-        ...source.parameters,
-        data: updatedCollection,
-      },
-    };
-
-    this._host.getModel().sharedModel.updateSource(sourceId, updated);
-    this._setMapSourceData(sourceId, updatedCollection);
+    this._writeSourceData(sourceId, source, updatedCollection);
   }
 
   private _onChange = (ids: Array<string | number>, type: string): void => {
@@ -406,17 +389,25 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
+    this._writeSourceData(sourceId, source, updatedCollection);
+  }
+
+  private _writeSourceData(
+    sourceId: string,
+    source: IJGISSource,
+    data: FeatureCollection,
+  ): void {
     const updated: IJGISSource = {
       name: source.name,
       type: source.type,
       parameters: {
         ...source.parameters,
-        data: updatedCollection,
+        data,
       },
     };
 
     this._host.getModel().sharedModel.updateSource(sourceId, updated);
-    this._setMapSourceData(sourceId, updatedCollection);
+    this._setMapSourceData(sourceId, data);
   }
 
   /**
