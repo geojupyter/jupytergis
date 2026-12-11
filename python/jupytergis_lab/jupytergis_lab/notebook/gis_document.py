@@ -31,6 +31,7 @@ from jupytergis_core.schema import (
     IImageLayer,
     IImageSource,
     IMarkerSource,
+    IModelLayer,
     IOpenEOTileLayer,
     IOpenEOTileSource,
     IPolygonLayer,
@@ -2060,6 +2061,7 @@ class JGISLayer(JGISObject):
         | ITerrainLayer
         | IPolygonLayer
         | IGeoJsonLayer
+        | IModelLayer
         | dict[str, Any]
     ) = PrivateAttr(default_factory=dict)
 
@@ -2339,6 +2341,7 @@ OBJECT_FACTORY.register_factory(LayerType.OpenEOTileLayer, IOpenEOTileLayer)
 OBJECT_FACTORY.register_factory(LayerType.TerrainLayer, ITerrainLayer)
 OBJECT_FACTORY.register_factory(LayerType.PolygonLayer, IPolygonLayer)
 OBJECT_FACTORY.register_factory(LayerType.GeoJsonLayer, IGeoJsonLayer)
+OBJECT_FACTORY.register_factory(LayerType.ModelLayer, IModelLayer)
 
 OBJECT_FACTORY.register_factory(SourceType.VectorTileSource, IVectorTileSource)
 OBJECT_FACTORY.register_factory(SourceType.MarkerSource, IMarkerSource)

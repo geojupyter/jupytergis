@@ -4,14 +4,17 @@ import {
   PolygonLayer,
   type GeoJsonLayerProps,
 } from '@deck.gl/layers';
+import { ScenegraphLayer } from '@deck.gl/mesh-layers';
 import type {
   IGeoJsonLayer,
   IImageLayer,
   IJGISLayer,
   IJGISSource,
+  IModelLayer,
   IPolygonLayer,
   IPolygonSource,
 } from '@jupytergis/schema';
+import type { Feature, FeatureCollection, Point } from 'geojson';
 
 import { definedProps, errorMessage } from '@/src/tools';
 
@@ -36,6 +39,7 @@ export const DECK_OVERLAY_LAYER_TYPES = new Set([
   'PolygonLayer',
   'GeoJsonLayer',
   'ImageLayer',
+  'ModelLayer',
 ]);
 
 export type DeckImageData = {
@@ -57,6 +61,7 @@ export interface IDeckLayerBuildContext {
   geoJsonData: Map<string, unknown>;
   arrowTables: Map<string, INativeParquetSource>;
   imageData: Map<string, DeckImageData>;
+  modelUrl: (path: string) => string | undefined;
   getSource: (id: string) => IJGISSource | undefined;
   getter: (expression: string) => RecordGetter;
   log: LogFn;
@@ -357,6 +362,43 @@ export function createImageLayer(
   });
 }
 
+export function createModelLayer(
+  id: string,
+  layer: IJGISLayer,
+  ctx: IDeckLayerBuildContext,
+): ScenegraphLayer<Feature<Point>> | undefined {
+  const parameters = layer.parameters as IModelLayer | undefined;
+  const data = parameters?.source
+    ? (ctx.geoJsonData.get(parameters.source) as FeatureCollection | undefined)
+    : undefined;
+  const scenegraph = parameters?.model
+    ? ctx.modelUrl(parameters.model)
+    : undefined;
+  if (!data || !scenegraph) {
+    return undefined;
+  }
+
+  const points = (data.features ?? []).filter(
+    (feature): feature is Feature<Point> => feature.geometry?.type === 'Point',
+  );
+  if (points.length === 0) {
+    ctx.log('warning', `model layer "${layer.name ?? id}" has no points.`);
+    return undefined;
+  }
+
+  return new ScenegraphLayer<Feature<Point>>({
+    id,
+    data: points,
+    scenegraph,
+    getPosition: (feature) => feature.geometry.coordinates as [number, number],
+    // glTF models are Y-up, deck.gl is Z-up.
+    getOrientation: [0, 0, 90],
+    sizeScale: parameters?.sizeScale,
+    opacity: parameters?.opacity,
+    visible: layer.visible ?? true,
+  });
+}
+
 /**
  * Build deck.gl overlay layers for the given document layer ids.
  */
@@ -402,6 +444,14 @@ export function buildDeckOverlayLayers(
       }
       case 'ImageLayer': {
         const created = createImageLayer(id, layer, ctx);
+        if (created) {
+          layers.push(created);
+        }
+
+        break;
+      }
+      case 'ModelLayer': {
+        const created = createModelLayer(id, layer, ctx);
         if (created) {
           layers.push(created);
         }

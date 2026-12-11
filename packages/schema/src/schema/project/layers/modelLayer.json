@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "description": "ModelLayer",
+  "title": "IModelLayer",
+  "required": ["source", "model"],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "string",
+      "description": "The id of the source. The model is drawn at each of its points."
+    },
+    "model": {
+      "type": "string",
+      "description": "Path or URL of a glTF/GLB 3D model"
+    },
+    "sizeScale": {
+      "type": "number",
+      "description": "Multiplier for the model size. Model units are meters.",
+      "default": 1,
+      "minimum": 0
+    },
+    "opacity": {
+      "type": "number",
+      "description": "The opacity of the layer",
+      "default": 1,
+      "multipleOf": 0.1,
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}
