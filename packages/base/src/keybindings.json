@@ -32,7 +32,7 @@
   {
     "command": "jupytergis:deleteSelection",
     "keys": ["Delete"],
-    "selector": ".jgis-left-panel-container"
+    "selector": ".data-jgis-keybinding"
   },
   {
     "command": "jupytergis:renameSelected",
