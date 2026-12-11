@@ -15,11 +15,13 @@ import type {
   IDrawFeatureAttributes,
   IDrawToolAdapter,
 } from '../drawToolAdapter';
-import { appendDrawnPolygon } from './appendDrawnPolygon';
-import { drawnFeatureMode } from './drawnFeatureMode';
-import { polygonsForTerraDraw } from './polygonsForTerraDraw';
-import { removeDrawnPolygons } from './removeDrawnPolygons';
-import { replaceDrawnPolygon } from './replaceDrawnPolygon';
+import {
+  appendDrawnPolygon,
+  drawnFeatureMode,
+  polygonsForTerraDraw,
+  removeDrawnPolygons,
+  replaceDrawnPolygon,
+} from './utils';
 
 export interface IMapLibreDrawHost {
   getMap(): MlMap | undefined;

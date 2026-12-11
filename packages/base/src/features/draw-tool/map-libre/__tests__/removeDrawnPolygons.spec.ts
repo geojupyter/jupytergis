@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection } from 'geojson';
 
-import { removeDrawnPolygons } from '../removeDrawnPolygons';
+import { removeDrawnPolygons } from '../utils';
 
 const park: Feature = {
   type: 'Feature',

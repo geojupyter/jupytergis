@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection } from 'geojson';
 
-import { replaceDrawnPolygon } from '../replaceDrawnPolygon';
+import { replaceDrawnPolygon } from '../utils';
 
 const polygon: Feature = {
   type: 'Feature',

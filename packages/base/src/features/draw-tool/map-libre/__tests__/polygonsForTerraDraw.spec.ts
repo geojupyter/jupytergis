@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection } from 'geojson';
 
-import { polygonsForTerraDraw } from '../polygonsForTerraDraw';
+import { polygonsForTerraDraw } from '../utils';
 
 const polygon: Feature = {
   type: 'Feature',
