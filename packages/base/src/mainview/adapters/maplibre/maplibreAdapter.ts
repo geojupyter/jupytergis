@@ -243,7 +243,6 @@ export class MapLibreAdapter implements IMapAdapter {
     this._deckOverlay.attach(this._map);
     this._model.uiStateChanged.connect(this._onMapViewChanged);
     this._applyMapView(this._model.getUIState().mapView);
-    this._drawTool.start(); //todo do we want to start here or when flippin on tool
   }
 
   destroy(): void {
@@ -2700,6 +2699,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
   handleDrawModeChanged(isDrawing: boolean): void {
     if (isDrawing) {
+      this._drawTool.start();
       this._map.setRenderWorldCopies(false);
 
       return;
