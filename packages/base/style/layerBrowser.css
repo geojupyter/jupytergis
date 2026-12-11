@@ -183,6 +183,29 @@
   color: contrast-color(var(--jp-brand-color2));
 }
 
+.jGIS-layer-browser-tile-disabled {
+  cursor: not-allowed;
+}
+
+.jGIS-layer-browser-tile-disabled:hover {
+  transform: none;
+  background-color: var(--jp-layout-color1);
+  color: inherit;
+}
+
+.jGIS-layer-browser-tile-disabled .jGIS-layer-browser-tile-img-container {
+  opacity: 0.4;
+}
+
+.jGIS-layer-browser-tile-disabled .jGIS-layer-browser-icon {
+  display: none;
+}
+
+.jGIS-layer-browser-text-unsupported {
+  font-size: 0.75rem;
+  color: var(--jp-warn-color0);
+}
+
 .jGIS-layer-browser-tile-img-container {
   /* isolation: isolate; */
   /* border: medium; */
