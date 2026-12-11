@@ -971,8 +971,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       IJupyterGISClientState
     >;
 
-    this._mapAdapter?.setNavigationEnabled(!remoteUser);
-
     // If we are in following mode, update UI and viewport from the remote user.
     if (remoteUser) {
       const remoteState = clients.get(remoteUser);
@@ -989,6 +987,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
       const startedFollowing = this._followedClientId !== remoteUser;
       this._followedClientId = remoteUser;
+
+      if (startedFollowing) {
+        this._mapAdapter?.setNavigationEnabled(false);
+      }
 
       const remoteViewport = remoteState.viewportState;
       if (remoteViewport.value) {
@@ -1020,6 +1022,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     // If we are unfollowing, reset to local viewport and clear follow UI.
     if (this.state.remoteUser !== null) {
+      this._mapAdapter?.setNavigationEnabled(true);
       this.setState((old) => ({
         ...old,
         remoteUser: null,
