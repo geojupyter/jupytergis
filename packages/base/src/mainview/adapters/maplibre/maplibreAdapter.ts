@@ -69,6 +69,7 @@ import {
   MapLibreSubLayerType,
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
+import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
@@ -567,6 +568,31 @@ export class MapLibreAdapter implements IMapAdapter {
 
           const isTms = url.includes('{-y}');
 
+          // MapLibre draws one source layer per style layer: without a name,
+          // draw every layer the tiles hold, as OpenLayers does.
+          const center = this._map.getCenter();
+          const sourceLayers = sourceParameters.sourceLayer
+            ? [sourceParameters.sourceLayer]
+            : await detectVectorTileLayers({
+                url,
+                minZoom: sourceParameters.minZoom,
+                maxZoom: sourceParameters.maxZoom,
+                view: {
+                  longitude: center.lng,
+                  latitude: center.lat,
+                  zoom: this._map.getZoom(),
+                },
+                fetchTile: async (tileUrl) =>
+                  fetch(
+                    await maybeProxied(
+                      tileUrl,
+                      this._model,
+                      sourceParameters.httpHeaders,
+                    ),
+                  ),
+              });
+          this._vectorSourceLayers.set(id, sourceLayers);
+
           this._map.addSource(id, {
             type: 'vector',
             tiles: [url],
@@ -581,8 +607,9 @@ export class MapLibreAdapter implements IMapAdapter {
               return;
             }
 
-            const sourceLayer = this._resolveVectorSourceLayer(id);
-            const features = this._map.querySourceFeatures(id, { sourceLayer });
+            const features = sourceLayers.flatMap((sourceLayer) =>
+              this._map.querySourceFeatures(id, { sourceLayer }),
+            );
 
             const featureMap = new Map<string, FeatureLike>();
 
@@ -592,13 +619,13 @@ export class MapLibreAdapter implements IMapAdapter {
               const features = feature as MapGeoJSONFeature;
               const featureId =
                 feature.id !== undefined
-                  ? `${features.sourceLayer ?? sourceLayer}:${feature.id}`
-                  : `${features.sourceLayer ?? sourceLayer}:${JSON.stringify([
+                  ? `${features.sourceLayer}:${feature.id}`
+                  : `${features.sourceLayer}:${JSON.stringify([
                       feature.geometry,
                       feature.properties,
                     ])}`;
 
-              featureMap.set(featureId || `${sourceLayer}:${index}`, {
+              featureMap.set(featureId || `${features.sourceLayer}:${index}`, {
                 getProperties: () => feature.properties ?? {},
               } as unknown as FeatureLike);
             });
@@ -924,6 +951,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._sourceDataHandlers.delete(sourceId);
     }
 
+    this._vectorSourceLayers.delete(sourceId);
     this._model.clearTileFeatures(sourceId);
   }
 
@@ -1419,25 +1447,13 @@ export class MapLibreAdapter implements IMapAdapter {
     await this.addLayer(layerId, layerModel, this._layerOrder.length);
   }
 
-  private _resolveVectorSourceLayer(sourceId: string): string | undefined {
-    const source = this._model.getSource(sourceId);
-
-    if (!source || source.type !== 'VectorTileSource') {
-      return undefined;
-    }
-
-    const sourceParameters = source.parameters as IVectorTileSource;
-
-    return sourceParameters.sourceLayer || undefined;
-  }
-
   private _addVectorLayerGroup(
     id: string,
     sourceId: string,
     visible: boolean,
     opacity: number,
     symbologyState?: IGrammarSymbologyState,
-    sourceLayer?: string,
+    sourceLayers?: string[],
     beforeId?: string,
   ): void {
     // Same feature values OL reads from its source; needed for graduated/categorized scales.
@@ -1452,15 +1468,17 @@ export class MapLibreAdapter implements IMapAdapter {
       ? extractEncodingFieldValues(symbologyState, rows)
       : [];
 
-    const specs = grammarToMapLibreLayers({
-      id,
-      sourceId,
-      state: symbologyState,
-      featureValues,
-      opacity,
-      visible,
-      sourceLayer,
-    });
+    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) =>
+      grammarToMapLibreLayers({
+        id: sourceLayer ? `${id}:${sourceLayer}` : id,
+        sourceId,
+        state: symbologyState,
+        featureValues,
+        opacity,
+        visible,
+        sourceLayer,
+      }),
+    );
     for (const spec of specs) {
       this._map.addLayer(spec as any, beforeId);
     }
@@ -1687,23 +1705,13 @@ export class MapLibreAdapter implements IMapAdapter {
         case 'VectorTileLayer': {
           const parameters = layer.parameters as IVectorTileLayer;
 
-          const sourceLayer = this._resolveVectorSourceLayer(sourceId);
-
-          if (!sourceLayer) {
-            this._log(
-              'warning',
-              `No source-layer found for vector source ${sourceId}`,
-            );
-            return;
-          }
-
           this._addVectorLayerGroup(
             id,
             sourceId,
             visible,
             parameters.opacity ?? 1,
             parameters.symbologyState as IGrammarSymbologyState,
-            sourceLayer,
+            this._vectorSourceLayers.get(sourceId),
           );
 
           break;
@@ -1924,7 +1932,7 @@ export class MapLibreAdapter implements IMapAdapter {
             layer.visible ?? true,
             opacity,
             params.symbologyState as IGrammarSymbologyState,
-            this._resolveVectorSourceLayer(params.source),
+            this._vectorSourceLayers.get(params.source),
             beforeId,
           );
         } else {
@@ -2790,6 +2798,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _sourceUpdates = new Map<string, Promise<void>>();
   private _sourceBounds = new Map<string, number[]>();
   private _sourceErrors = new Map<string, string>();
+  private _vectorSourceLayers = new Map<string, string[]>();
   private _sourcesWithData = new Set<string>();
   private _objectUrls = new Map<string, string[]>();
   private _cogSources = new Map<string, ICogSourceInfo>();

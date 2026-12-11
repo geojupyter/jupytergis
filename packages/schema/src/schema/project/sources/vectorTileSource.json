@@ -51,7 +51,7 @@
     },
     "sourceLayer": {
       "type": "string",
-      "description": "Required for MapLibre rendering. Use **Detect** to find the layer name. Reopen the document after changing.",
+      "description": "The layer of the vector tiles that MapLibre draws. Leave empty to draw all of them. Use **Detect** to list them.",
       "default": ""
     }
   }
