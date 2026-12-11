@@ -3619,7 +3619,10 @@ export class OpenLayersAdapter implements IMapAdapter {
 
     if (jgisLayer.type === 'StorySegmentLayer') {
       const params = jgisLayer.parameters as IStorySegmentLayer;
-      const coords = getCenter(params.extent);
+      const coords = fromLonLat(
+        [params.longitude, params.latitude],
+        this._map.getView().getProjection(),
+      );
       const viewCenter = this._map.getView().getCenter();
       const alreadyCentered =
         viewCenter !== undefined &&

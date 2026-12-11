@@ -6,7 +6,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "default": "0.7.3"
+      "default": "0.7.4"
     },
     "layers": {
       "$ref": "#/definitions/jGISLayers"

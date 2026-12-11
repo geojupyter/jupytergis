@@ -668,7 +668,7 @@ export interface IJupyterGISModel extends DocumentRegistry.IModel {
   getSelectedStorySegmentId(): string | null;
   canRemoveStorySegment(): boolean;
   removeStorySegment(segmentId: string): boolean;
-  addStorySegment(viewState?: IViewState[string]): IStorySegmentRef | null;
+  addStorySegment(): IStorySegmentRef | null;
   segmentAdded: ISignal<IJupyterGISModel, IStorySegmentRef>;
   isSpectaMode(): boolean;
   isStoryPreviewActive(): boolean;
