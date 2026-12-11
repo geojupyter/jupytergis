@@ -1,6 +1,6 @@
 import type { IJupyterGISModel, IJGISSource } from '@jupytergis/schema';
 import type { FeatureCollection } from 'geojson';
-import type { Map as MlMap } from 'maplibre-gl';
+import type { Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import {
     TerraDraw,
     TerraDrawPolygonMode,
@@ -15,6 +15,7 @@ import type {
 } from '../drawToolAdapter';
 import { appendDrawnPolygon } from './appendDrawnPolygon';
 import { polygonsForTerraDraw } from './polygonsForTerraDraw';
+import { removeDrawnPolygons } from './removeDrawnPolygons';
 import { replaceDrawnPolygon } from './replaceDrawnPolygon';
 
 export interface IMapLibreDrawHost {
@@ -31,6 +32,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     private _geometryLabel = '';
     private _deleting = false;
     private _loadedLayerId: string | undefined;
+    private _shouldNotDeleteFromFile = false;
 
     constructor(private readonly _host: IMapLibreDrawHost) { }
 
@@ -68,7 +70,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
                     },
                     keyEvents: {
                         deselect: 'Escape',
-                        delete: null,
+                        delete: 'Delete',
                         rotate: null,
                         scale: null,
                     },
@@ -78,6 +80,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         draw.start();
         draw.on('finish', this._onFinish);
+        draw.on('change', this._onChange);
 
         this._draw = draw;
         this._setMode(
@@ -93,7 +96,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     }
 
     handleGeometryTypeChange(drawGeometryLabel: string): void {
-        this._deleting = false;
+        this._setDeleting(false);
 
         if (!drawGeometryLabel || this._geometryLabel === drawGeometryLabel) {
             this._geometryLabel = '';
@@ -109,10 +112,16 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     }
 
     toggleDeleteMode(): void {
-        this._deleting = !this._deleting;
+        const deleting = !this._deleting;
+
         this._geometryLabel = '';
-        this._setMode('static');
-        this._host.onDrawGeometryLabelChange(this._deleting ? 'delete' : '');
+        this._setDeleting(deleting);
+
+        if (!deleting) {
+            this._setMode('select');
+        }
+
+        this._host.onDrawGeometryLabelChange(deleting ? 'delete' : '');
     }
 
     enterLayer(): void {
@@ -126,7 +135,9 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
         this._loadPolygons(collection);
 
-        if (this._geometryLabel === '') {
+        if (this._deleting) {
+            this._setMode('static');
+        } else if (this._geometryLabel === '') {
             this._setMode('select');
         }
 
@@ -134,10 +145,10 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     }
 
     leaveDrawMode(): void {
-        this._deleting = false;
+        this._setDeleting(false);
         this._geometryLabel = '';
         this._setMode('static');
-        this._draw?.clear();
+        this._clearDraw();
         this._setLayerVisible(true);
         this._currentDrawLayerId = undefined;
         this._currentDrawSourceId = undefined;
@@ -259,6 +270,94 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         this._host.getModel().sharedModel.updateSource(sourceId, updated);
     }
 
+    private _onChange = (
+        ids: Array<string | number>,
+        type: string,
+    ): void => {
+        if (type !== 'delete' || this._shouldNotDeleteFromFile) {
+            return;
+        }
+
+        this._removeFromSource(ids);
+    };
+
+    private _onDeleteClick = (event: MapMouseEvent): void => {
+        const draw = this._draw;
+
+        if (!this._deleting || !draw) {
+            return;
+        }
+
+        const ids = draw
+            .getFeaturesAtLngLat(event.lngLat)
+            .filter((feature) => feature.properties.mode === 'polygon')
+            .map((feature) => feature.id)
+            .filter((id) => id !== undefined);
+
+        if (ids.length === 0) {
+            return;
+        }
+
+        draw.removeFeatures(ids);
+    };
+
+    private _setDeleting(deleting: boolean): void {
+        if (this._deleting === deleting) {
+            return;
+        }
+
+        this._deleting = deleting;
+        const map = this._host.getMap();
+
+        if (deleting) {
+            map?.on('click', this._onDeleteClick);
+            this._setMode('static');
+
+            return;
+        }
+
+        map?.off('click', this._onDeleteClick);
+    }
+
+    private _clearDraw(): void {
+        this._shouldNotDeleteFromFile = true;
+
+        try {
+            this._draw?.clear();
+        } finally {
+            this._shouldNotDeleteFromFile = false;
+        }
+    }
+
+    private _removeFromSource(ids: Array<string | number>): void {
+        const sourceId = this._currentDrawSourceId;
+        const source = sourceId
+            ? this._host.getModel().getSource(sourceId)
+            : undefined;
+        const collection = source ? featureCollectionData(source) : undefined;
+
+        if (!sourceId || !source || !collection) {
+            return;
+        }
+
+        const updatedCollection = removeDrawnPolygons(collection, ids);
+
+        if (updatedCollection === collection) {
+            return;
+        }
+
+        const updated: IJGISSource = {
+            name: source.name,
+            type: source.type,
+            parameters: {
+                ...source.parameters,
+                data: updatedCollection,
+            },
+        };
+
+        this._host.getModel().sharedModel.updateSource(sourceId, updated);
+    }
+
     private _bindSelectedLayer(): void {
         const selected = this._host.getModel().sharedModel.awareness.getLocalState()
             ?.selected?.value;
@@ -292,7 +391,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         }
 
         if (this._loadedLayerId !== undefined) {
-            draw.clear();
+            this._clearDraw();
         }
 
         draw.addFeatures(
