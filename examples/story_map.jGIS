@@ -37,12 +37,8 @@
           "markdown": "**Christ the Redeemer** (Portuguese: *Cristo Redentor*, standard Brazilian Portuguese: [\u02c8k\u027eistu \u0281ed\u1ebd\u02c8to\u0281]) is an Art Deco statue of Jesus in Rio de Janeiro, Brazil, created by French-Polish sculptor Paul Landowski and built by Brazilian engineer Heitor da Silva Costa, in collaboration with French engineer Albert Caquot.",
           "title": "The Redeemer"
         },
-        "extent": [
-          -4814802.663104911,
-          -2630126.461218188,
-          -4804544.428248574,
-          -2622570.615984798
-        ],
+        "latitude": -22.953105609744643,
+        "longitude": -43.2060325770675,
         "layerOverride": [],
         "transition": {
           "time": 2.0,
@@ -62,12 +58,8 @@
           "markdown": "**The Statue of Liberty** (Liberty Enlightening the World; French: *La Libert\u00e9 \u00e9clairant le monde*) is a colossal neoclassical sculpture of a robed and crowned female on Liberty Island in New York Harbor, within New York City.",
           "title": "The Statue of Liberty"
         },
-        "extent": [
-          -8244347.787989774,
-          4964878.911422763,
-          -8240146.493537257,
-          4967973.433151666
-        ],
+        "latitude": 40.687973332266864,
+        "longitude": -74.04136582038291,
         "layerOverride": [],
         "transition": {
           "time": 2.0,
@@ -107,12 +99,8 @@
           "markdown": "**The Thinker** (French: *Le Penseur*), by Auguste Rodin, is a bronze sculpture depicting a nude male figure of heroic size, seated on a large rock, leaning forward, his right elbow placed upon his left thigh, with the back of his right hand supporting his chin in a posture evocative of deep thought and contemplation.",
           "title": "The Thinker"
         },
-        "extent": [
-          255360.959592592,
-          6248688.604308756,
-          261009.190947415,
-          6252093.017728101
-        ],
+        "latitude": 48.85557430249654,
+        "longitude": 2.3193159924659326,
         "layerOverride": [],
         "transition": {
           "time": 2.0,

@@ -9,6 +9,12 @@ import type {
   IScalarScale,
   RGBA,
 } from '@jupytergis/schema';
+import {
+  isArrowRecordBatch,
+  isArrowTable,
+  type RecordBatch,
+  type Table,
+} from 'apache-arrow';
 import { py2vega } from 'py2vega-ts';
 import {
   codegenExpression,
@@ -20,6 +26,7 @@ import {
 import {
   computeCategorizedColorStops,
   computeGraduatedColorStops,
+  DEFAULT_CIRCLE_RADIUS,
   type SymbologyState,
 } from '@/src/features/layers/symbology/styleBuilder';
 
@@ -92,22 +99,24 @@ export function grammarToDeckAccessors(
   data?: unknown,
 ): IDeckSymbologyAccessors {
   const accessors = EMPTY_ACCESSORS();
-  if (!state?.layers?.length) {
-    return accessors;
-  }
-
-  for (const layer of state.layers) {
-    if (!canPaint(layer)) {
-      continue;
-    }
-
-    for (const rule of layer.rules) {
-      if (rule.when?.length) {
+  if (state?.layers?.length) {
+    for (const layer of state.layers) {
+      if (!canPaint(layer)) {
         continue;
       }
 
-      applyRule(rule, accessors, data);
+      for (const rule of layer.rules) {
+        if (rule.when?.length) {
+          continue;
+        }
+
+        applyRule(rule, accessors, data);
+      }
     }
+  }
+
+  if (accessors.getPointRadius === null) {
+    accessors.getPointRadius = DEFAULT_CIRCLE_RADIUS;
   }
 
   return accessors;
@@ -589,7 +598,33 @@ function isRgba(
   );
 }
 
+/**
+ * GeoArrow calls accessors with a row index, not a feature object.
+ * Constants pass through and functions get the Arrow row via `info.data.data.get(index)`.
+ */
+export function toArrowAccessor<T>(
+  accessor: T | ((feature: unknown) => T) | null,
+):
+  | T
+  | ((info: {
+      index: number;
+      data: { data: { get(index: number): unknown } };
+    }) => T)
+  | null {
+  if (accessor === null || typeof accessor !== 'function') {
+    return accessor;
+  }
+
+  const read = accessor as (feature: unknown) => T;
+
+  return (info) => read(info.data.data.get(info.index));
+}
+
 function collectFieldValues(data: unknown, field: string): unknown[] {
+  if (isArrowTable(data) || isArrowRecordBatch(data)) {
+    return collectArrowValues(data, field);
+  }
+
   const values: unknown[] = [];
   for (const feature of listFeatures(data)) {
     const value = readProperty(feature, field);
@@ -597,6 +632,26 @@ function collectFieldValues(data: unknown, field: string): unknown[] {
       values.push(value);
     }
   }
+  return values;
+}
+
+function collectArrowValues(
+  data: Table | RecordBatch,
+  field: string,
+): unknown[] {
+  const column = data.getChild(field);
+  if (!column) {
+    return [];
+  }
+
+  const values: unknown[] = [];
+  for (let index = 0; index < column.length; index++) {
+    const value = column.get(index);
+    if (value !== null && value !== undefined) {
+      values.push(value);
+    }
+  }
+
   return values;
 }
 

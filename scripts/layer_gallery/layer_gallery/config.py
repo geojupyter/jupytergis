@@ -16,6 +16,13 @@ _france_thumbnail = ThumbnailConfig(
     zoom=5,
 )
 _sanfrancisco_thumbnail = ThumbnailConfig(lat=37.7749, lng=-122.4194, zoom=5)
+_alps_thumbnail = ThumbnailConfig(lat=45.9, lng=6.9, zoom=9)
+
+_terrain_tiles = TileProvider(
+    name="Elevation.TerrainTiles",
+    url="https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+    attribution='Terrain Tiles by Mapzen on AWS Open Data, <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">data sources</a>',
+)
 
 gallery: GallerySpecification = {
     "OpenStreetMap": {
@@ -954,6 +961,26 @@ gallery: GallerySpecification = {
             },
             thumbnail=_france_thumbnail,
             description="Natural Earth 50m rivers and lake centerlines — transparent vector overlay, no API key required",
+        ),
+    },
+    # NOTE: Elevation entries have manually-created thumbnails.
+    "Elevation": {
+        "Hillshade": LayerEntry(
+            name="Elevation.Hillshade",
+            layer_type="HillshadeLayer",
+            source_type="RasterDemSource",
+            data_source=_terrain_tiles,
+            layer_parameters={"opacity": 0.3},
+            thumbnail=_alps_thumbnail,
+            description="Shaded relief from Mapzen Terrain Tiles on AWS, no API key required",
+        ),
+        "Terrain3D": LayerEntry(
+            name="Elevation.Terrain3D",
+            layer_type="TerrainLayer",
+            source_type="RasterDemSource",
+            data_source=_terrain_tiles,
+            thumbnail=_alps_thumbnail,
+            description="3D terrain from Mapzen Terrain Tiles on AWS, no API key required",
         ),
     },
     "Other": {

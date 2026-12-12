@@ -1,5 +1,10 @@
 import { ProcessingCommandIDs } from '@jupytergis/schema';
-import { LabIcon, redoIcon, undoIcon } from '@jupyterlab/ui-components';
+import {
+  LabIcon,
+  redoIcon,
+  searchIcon,
+  undoIcon,
+} from '@jupyterlab/ui-components';
 
 import * as BaseCommandIDs from './commands/BaseCommandIDs';
 import {
@@ -93,6 +98,7 @@ const iconObject = {
   [CommandIDs.renameSelected]: { iconClass: 'fa fa-pen' },
   [CommandIDs.removeSelected]: { iconClass: 'fa fa-trash' },
   [CommandIDs.togglePanel]: { icon: columns2Icon },
+  [CommandIDs.togglePlaceSearch]: { icon: searchIcon },
   [CommandIDs.toggleDeclutter]: { icon: ungroupIcon },
 };
 

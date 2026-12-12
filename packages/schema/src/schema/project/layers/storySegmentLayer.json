@@ -2,18 +2,19 @@
   "type": "object",
   "description": "StorySegmentLayer",
   "title": "IStorySegmentLayer",
-  "required": ["zoom", "extent", "transition"],
+  "required": ["zoom", "latitude", "longitude", "transition"],
   "properties": {
     "zoom": {
       "type": "number",
       "default": 0
     },
-    "extent": {
-      "type": "array",
-      "default": null,
-      "items": {
-        "type": "number"
-      }
+    "latitude": {
+      "type": "number",
+      "default": 0
+    },
+    "longitude": {
+      "type": "number",
+      "default": 0
     },
     "pitch": {
       "type": "number",

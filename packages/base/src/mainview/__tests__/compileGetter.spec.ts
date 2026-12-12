@@ -1,3 +1,14 @@
+jest.mock('@geoarrow/deck.gl-geoarrow', () => ({
+  GeoArrowScatterplotLayer: class {},
+  GeoArrowPathLayer: class {},
+  GeoArrowPolygonLayer: class {},
+}));
+jest.mock('apache-arrow', () => ({
+  RecordBatch: class {},
+  Schema: class {},
+  Table: class {},
+  tableFromIPC: jest.fn(),
+}));
 jest.mock(
   '@deck.gl/layers',
   () => ({
@@ -80,6 +91,7 @@ function deckContext(
   return {
     jsonRecords: new Map([['src', records]]),
     geoJsonData: new Map(),
+    arrowTables: new Map(),
     imageData: new Map(),
     getSource: () =>
       ({

@@ -9,7 +9,13 @@ from typing import Any
 
 from packaging.version import Version
 
-from . import v0_5_to_v0_6, v0_6_to_v0_7, v0_7_0_to_v0_7_1, v0_7_2_to_v0_7_3
+from . import (
+    v0_5_to_v0_6,
+    v0_6_to_v0_7,
+    v0_7_0_to_v0_7_1,
+    v0_7_2_to_v0_7_3,
+    v0_7_3_to_v0_7_4,
+)
 
 STEPS = [
     ("0.5.0", "0.6.0", v0_5_to_v0_6.migrate),
@@ -17,6 +23,7 @@ STEPS = [
     ("0.7.0", "0.7.1", v0_7_0_to_v0_7_1.migrate),
     ("0.7.1", "0.7.2", lambda doc: doc),
     ("0.7.2", "0.7.3", v0_7_2_to_v0_7_3.migrate),
+    ("0.7.3", "0.7.4", v0_7_3_to_v0_7_4.migrate),
 ]
 
 

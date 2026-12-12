@@ -13,16 +13,24 @@ import type {
   IPolygonSource,
 } from '@jupytergis/schema';
 
-import { errorMessage } from '@/src/tools';
+import { definedProps, errorMessage } from '@/src/tools';
 
+import { createGeoArrowLayers } from './createGeoArrowLayers';
 import {
   grammarToDeckAccessors,
   type DeckNumberAccessor,
 } from './grammarToDeckAccessors';
+import type { INativeParquetSource } from './types';
 
 export const DEFAULT_POLYGON_FIELD = 'polygon';
 
 export const JSON_RECORD_SOURCES = new Set(['PolygonSource']);
+
+/** VectorLayers that Deck draws instead of MapLibre. */
+export const DECK_VECTOR_FILE_SOURCES = new Set([
+  'ShapefileSource',
+  'GeoParquetSource',
+]);
 
 export const DECK_OVERLAY_LAYER_TYPES = new Set([
   'PolygonLayer',
@@ -47,6 +55,7 @@ export type LogFn = (
 export interface IDeckLayerBuildContext {
   jsonRecords: Map<string, unknown[]>;
   geoJsonData: Map<string, unknown>;
+  arrowTables: Map<string, INativeParquetSource>;
   imageData: Map<string, DeckImageData>;
   getSource: (id: string) => IJGISSource | undefined;
   getter: (expression: string) => RecordGetter;
@@ -284,23 +293,20 @@ export function createGeoJsonLayer(
 
   const style = grammarToDeckAccessors(parameters?.symbologyState, data);
   const getElevation = elevationAccessor(style.getElevation);
-  // deck.gl keeps attribute buffers while `data` is the same object.
-  // Accessor functions are not compared, so the grammar string is the trigger.
   const symbologyKey = JSON.stringify(parameters?.symbologyState ?? null);
 
   return new GeoJsonLayer({
     id,
     data: data as GeoJsonLayerProps['data'],
-    filled: parameters?.filled,
-    stroked: parameters?.stroked,
-    extruded: parameters?.extruded,
-    wireframe: parameters?.wireframe,
-    ...(style.getFillColor !== null
-      ? { getFillColor: style.getFillColor }
-      : {}),
-    ...(style.getLineColor !== null
-      ? { getLineColor: style.getLineColor }
-      : {}),
+    ...definedProps({
+      filled: parameters?.filled,
+      stroked: parameters?.stroked,
+      extruded: parameters?.extruded,
+      wireframe: parameters?.wireframe,
+      getFillColor: style.getFillColor ?? undefined,
+      getLineColor: style.getLineColor ?? undefined,
+      getElevation,
+    }),
     ...(style.getLineWidth !== null
       ? {
           getLineWidth: style.getLineWidth,
@@ -315,7 +321,6 @@ export function createGeoJsonLayer(
           pointRadiusUnits: 'pixels' as const,
         }
       : {}),
-    ...(getElevation !== undefined ? { getElevation } : {}),
     opacity: parameters?.opacity,
     visible: layer.visible ?? true,
     pickable: true,
@@ -379,6 +384,15 @@ export function buildDeckOverlayLayers(
       }
       case 'GeoJsonLayer':
       case 'VectorLayer': {
+        const sourceId = (layer.parameters as { source?: string } | undefined)
+          ?.source;
+        const native = sourceId ? ctx.arrowTables.get(sourceId) : undefined;
+        if (native) {
+          layers.push(...createGeoArrowLayers(id, layer, native, ctx.log));
+
+          break;
+        }
+
         const created = createGeoJsonLayer(id, layer, ctx);
         if (created) {
           layers.push(created);

@@ -1,5 +1,6 @@
 import { ICollaborativeContentProvider } from '@jupyter/collaborative-drive';
 import {
+  IJupyterGISMapAdapterRegistry,
   JupyterGISDocumentWidget,
   logoMiniIcon,
   logoMiniIconQGZ,
@@ -87,6 +88,7 @@ const activate = async (
   settingRegistry: ISettingRegistry,
   formSchemaRegistry: IJGISFormSchemaRegistry,
   state: IStateDB,
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry,
   commandPalette: ICommandPalette | null,
   collaborativeContentProvider: ICollaborativeContentProvider | null,
 ): Promise<void> => {
@@ -122,6 +124,7 @@ const activate = async (
     mimeTypeService: editorServices.mimeTypeService,
     consoleTracker,
     formSchemaRegistry,
+    mapAdapterRegistry,
     state,
     annotationModel,
   });
@@ -140,6 +143,7 @@ const activate = async (
     mimeTypeService: editorServices.mimeTypeService,
     consoleTracker,
     formSchemaRegistry,
+    mapAdapterRegistry,
     state,
     annotationModel,
   });
@@ -352,6 +356,7 @@ export const qgisplugin: JupyterFrontEndPlugin<void> = {
     ISettingRegistry,
     IJGISFormSchemaRegistryToken,
     IStateDB,
+    IJupyterGISMapAdapterRegistry,
   ],
   optional: [ICommandPalette, ICollaborativeContentProvider],
   autoStart: true,

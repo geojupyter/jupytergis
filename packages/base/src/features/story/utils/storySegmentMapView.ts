@@ -10,9 +10,9 @@ export function updateSegmentMapView(
     return false;
   }
 
-  const { zoom, extent, pitch, bearing } = model.getOptions();
+  const { latitude, longitude, zoom, pitch, bearing } = model.getOptions();
 
-  if (zoom === undefined || !extent?.length) {
+  if (zoom === undefined || latitude === undefined || longitude === undefined) {
     return false;
   }
 
@@ -20,8 +20,9 @@ export function updateSegmentMapView(
     ...layer,
     parameters: {
       ...layer.parameters,
+      latitude,
+      longitude,
       zoom,
-      extent,
       pitch,
       bearing,
     },

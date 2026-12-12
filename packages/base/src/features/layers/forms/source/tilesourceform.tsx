@@ -94,6 +94,7 @@ export function TileSourcePropertiesForm(
       formContext,
       removeFormEntry,
     );
+    removeFormEntry('ephemeral', dataCopy, schema, builtUiSchema);
 
     if ((schema.properties as IDict | undefined)?.sourceLayer) {
       builtUiSchema.sourceLayer = { 'ui:widget': SourceLayerWidget };

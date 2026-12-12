@@ -18,6 +18,8 @@ import {
   useFollowedState,
 } from '@/src/features/follow/useFollowedState';
 import { CreationFormWrapper } from '@/src/features/layers/layerCreationFormDialog';
+import { getUnsupportedReason } from '@/src/mainview/mapAdapterFeatures';
+import { getMapFeatures } from '@/src/mainview/mapFeaturesRegistry';
 
 import CUSTOM_RASTER_IMAGE from '../../../custom_raster.png';
 
@@ -61,6 +63,8 @@ export const LayerBrowserComponent: React.FC<ILayerBrowserDialogProps> = ({
   const filteredGallery = galleryWithCategory.filter((item) =>
     item.name.toLowerCase().includes(searchTerm),
   );
+
+  const features = getMapFeatures(model);
 
   useEffect(() => {
     model.sharedModel.layersChanged.connect(handleLayerChange);
@@ -223,50 +227,80 @@ export const LayerBrowserComponent: React.FC<ILayerBrowserDialogProps> = ({
             </p>
           </div>
         </div>
-        {filteredGallery.map((tile) => (
-          <div
-            className="jGIS-layer-browser-tile"
-            onClick={() => handleTileClick(tile)}
-          >
-            <div className="jGIS-layer-browser-tile-img-container">
-              <img
-                className="jGIS-layer-browser-img"
-                src={tile.thumbnail}
-              />
-              {activeLayers.indexOf(tile.name) === -1 ? (
-                <div className="jGIS-layer-browser-icon">
-                  <FontAwesomeIcon
-                    style={{ height: 20 }}
-                    icon={faPlus}
-                  />
-                </div>
-              ) : (
-                <div className="jGIS-layer-browser-icon jGIS-layer-browser-added">
-                  <FontAwesomeIcon
-                    style={{ height: 20 }}
-                    icon={faCheck}
-                  />
-                  <p className="jGIS-layer-browser-text-general">Added!</p>
-                </div>
-              )}
-            </div>
-            <div className="jGIS-layer-browser-text-container">
-              <div className="jGIS-layer-browser-text-info">
-                <h3 className="jGIS-layer-browser-text-header jGIS-layer-browser-text-general">
-                  {tile.name}
-                </h3>
-                {/* <p className="jGIS-layer-browser-text-general jGIS-layer-browser-text-description">
-                  {tile.description}
-                  placeholder
-                </p> */}
+        {filteredGallery.map((tile) => {
+          const unsupportedReason =
+            features &&
+            getUnsupportedReason(
+              features,
+              {
+                name: tile.name,
+                type: tile.layerType,
+                visible: true,
+                parameters: tile.layerParameters,
+              },
+              {
+                name: tile.name,
+                type: tile.sourceType,
+                parameters: tile.sourceParameters,
+              },
+            );
+
+          return (
+            <div
+              className={
+                unsupportedReason
+                  ? 'jGIS-layer-browser-tile jGIS-layer-browser-tile-disabled'
+                  : 'jGIS-layer-browser-tile'
+              }
+              onClick={
+                unsupportedReason ? undefined : () => handleTileClick(tile)
+              }
+            >
+              <div className="jGIS-layer-browser-tile-img-container">
+                <img
+                  className="jGIS-layer-browser-img"
+                  src={tile.thumbnail}
+                />
+                {activeLayers.indexOf(tile.name) === -1 ? (
+                  <div className="jGIS-layer-browser-icon">
+                    <FontAwesomeIcon
+                      style={{ height: 20 }}
+                      icon={faPlus}
+                    />
+                  </div>
+                ) : (
+                  <div className="jGIS-layer-browser-icon jGIS-layer-browser-added">
+                    <FontAwesomeIcon
+                      style={{ height: 20 }}
+                      icon={faCheck}
+                    />
+                    <p className="jGIS-layer-browser-text-general">Added!</p>
+                  </div>
+                )}
               </div>
-              <div>{tile.sourceType}</div>
-              <p className="jGIS-layer-browser-text-general jGIS-layer-browser-text-source">
-                {tile.description}
-              </p>
+              <div className="jGIS-layer-browser-text-container">
+                <div className="jGIS-layer-browser-text-info">
+                  <h3 className="jGIS-layer-browser-text-header jGIS-layer-browser-text-general">
+                    {tile.name}
+                  </h3>
+                  {/* <p className="jGIS-layer-browser-text-general jGIS-layer-browser-text-description">
+                    {tile.description}
+                    placeholder
+                  </p> */}
+                </div>
+                <div>{tile.sourceType}</div>
+                <p className="jGIS-layer-browser-text-general jGIS-layer-browser-text-source">
+                  {tile.description}
+                </p>
+                {unsupportedReason && (
+                  <p className="jGIS-layer-browser-text-general jGIS-layer-browser-text-unsupported">
+                    {unsupportedReason}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

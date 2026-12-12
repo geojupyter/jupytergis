@@ -1199,25 +1199,29 @@ export class JupyterGISModel implements IJupyterGISModel {
 
   /**
    * Adds a story segment from the current map view
-   * @returns Object with storySegmentId and storyMapId, or null if no extent/zoom found
+   * @returns Object with storySegmentId and storyMapId, or null if no center/zoom found
    */
-  addStorySegment(viewState?: IViewState[string]): IStorySegmentRef | null {
-    const state = viewState ?? this.getOptions();
-
-    const extent = state?.extent;
-    const zoom = state?.zoom;
+  addStorySegment(): IStorySegmentRef | null {
+    const { latitude, longitude, zoom, pitch, bearing } = this.getOptions();
     const { storyId } = this.getSelectedStory();
 
-    if (zoom === undefined || !extent) {
-      console.warn('No extent or zoom found');
+    if (
+      zoom === undefined ||
+      latitude === undefined ||
+      longitude === undefined
+    ) {
+      console.warn('No center or zoom found');
       return null;
     }
 
     const newStorySegmentId = UUID.uuid4();
 
     const layerParams: IStorySegmentLayer = {
-      extent,
+      latitude,
+      longitude,
       zoom,
+      pitch,
+      bearing,
       enableIdentify: false,
       transition: { type: 'linear', time: 1 },
       layerOverride: [],
@@ -1231,7 +1235,7 @@ export class JupyterGISModel implements IJupyterGISModel {
     const layerModel: IJGISLayer = {
       type: 'StorySegmentLayer',
       visible: true,
-      name: this._generateStorySegmentName(viewState),
+      name: this._generateStorySegmentName(),
       parameters: layerParams,
     };
 
@@ -1282,14 +1286,11 @@ export class JupyterGISModel implements IJupyterGISModel {
   /**
    * Generates a name for the next story segment based on the number of existing segments in the current story.
    */
-  private _generateStorySegmentName(viewState?: IViewState[string]): string {
+  private _generateStorySegmentName(): string {
     const { story } = this.getSelectedStory();
     const count = story?.storySegments?.length ?? 0;
-    const basename = count === 0 ? 'Story Segment' : `Story Segment ${count}`;
 
-    return viewState?.layerName
-      ? `${viewState.layerName} - ${basename}`
-      : basename;
+    return count === 0 ? 'Story Segment' : `Story Segment ${count}`;
   }
 
   get segmentAdded(): ISignal<this, IStorySegmentRef> {

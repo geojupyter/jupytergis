@@ -69,6 +69,11 @@
       "description": "Interpolate between grid cells when overzooming?",
       "default": false
     },
+    "ephemeral": {
+      "type": "boolean",
+      "description": "Whether the tiles are served by the Python kernel, and stop loading when it restarts",
+      "default": false
+    },
     "httpHeaders": {
       "type": "string",
       "description": "HTTP headers forwarded to the upstream tile server when requests go through the CORS proxy.",

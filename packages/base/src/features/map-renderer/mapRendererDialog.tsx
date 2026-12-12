@@ -4,28 +4,29 @@ import * as React from 'react';
 
 import { DEFAULT_MAP_ADAPTER } from '@/src/mainview/mapAdapter';
 import {
-  MAP_ADAPTER_FEATURES,
   getLayersUnsupportedBy,
   getSupportTable,
 } from '@/src/mainview/mapAdapterFeatures';
-
-const RENDERERS = Object.keys(MAP_ADAPTER_FEATURES) as IMapAdapterType[];
+import type { IJupyterGISMapAdapterRegistry } from '@/src/mainview/mapAdapterRegistry';
 
 interface IMapRendererProps {
   model: IJupyterGISModel;
+  registry: IJupyterGISMapAdapterRegistry;
   current: IMapAdapterType;
   selected: IMapAdapterType;
   onSelect: (type: IMapAdapterType) => void;
 }
 
 function MapRendererDialog(props: IMapRendererProps): JSX.Element {
-  const { model, current, selected, onSelect } = props;
-  const table = React.useMemo(() => getSupportTable(), []);
+  const { model, registry, current, selected, onSelect } = props;
+  const table = React.useMemo(() => getSupportTable(registry), [registry]);
   const skipped = React.useMemo(
-    () => getLayersUnsupportedBy(model, selected),
-    [model, selected],
+    () => getLayersUnsupportedBy(model, selected, registry),
+    [model, selected, registry],
   );
-  const name = (type: IMapAdapterType) => `${MAP_ADAPTER_FEATURES[type].name}`;
+  const renderers = registry.types();
+  const name = (type: IMapAdapterType) =>
+    registry.get(type)?.features.name ?? type;
 
   return (
     <div
@@ -40,7 +41,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
         aria-label="Map renderer"
         style={{ marginBottom: 12 }}
       >
-        {RENDERERS.map((type) => (
+        {renderers.map((type) => (
           <label
             key={type}
             style={{ display: 'block', margin: '4px 0' }}
@@ -69,7 +70,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
         <thead>
           <tr>
             <th style={{ textAlign: 'left' }}>Feature</th>
-            {RENDERERS.map((type) => (
+            {renderers.map((type) => (
               <th key={type}>
                 {name(type)}
                 {type === 'openlayers' ? ' ' : ' (experimental)'}
@@ -81,7 +82,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
           <tbody key={group.title}>
             <tr>
               <th
-                colSpan={RENDERERS.length + 1}
+                colSpan={renderers.length + 1}
                 style={{ textAlign: 'left', paddingTop: 24, paddingBottom: 8 }}
               >
                 {group.title}
@@ -90,7 +91,7 @@ function MapRendererDialog(props: IMapRendererProps): JSX.Element {
             {group.rows.map((r) => (
               <tr key={r.label}>
                 <td>{r.label}</td>
-                {RENDERERS.map((type) => {
+                {renderers.map((type) => {
                   const supported = r.support[type];
 
                   return (
@@ -129,12 +130,18 @@ class MapRendererBody
   implements Dialog.IBodyWidget<IMapAdapterType>
 {
   private _model: IJupyterGISModel;
+  private _registry: IJupyterGISMapAdapterRegistry;
   private _current: IMapAdapterType;
   private _selected: IMapAdapterType;
 
-  constructor(model: IJupyterGISModel, current: IMapAdapterType) {
+  constructor(
+    model: IJupyterGISModel,
+    registry: IJupyterGISMapAdapterRegistry,
+    current: IMapAdapterType,
+  ) {
     super();
     this._model = model;
+    this._registry = registry;
     this._current = current;
     this._selected = current;
   }
@@ -147,6 +154,7 @@ class MapRendererBody
     return (
       <MapRendererDialog
         model={this._model}
+        registry={this._registry}
         current={this._current}
         selected={this._selected}
         onSelect={(type) => {
@@ -160,9 +168,10 @@ class MapRendererBody
 
 export async function showMapRendererDialog(
   model: IJupyterGISModel,
+  registry: IJupyterGISMapAdapterRegistry,
 ): Promise<void> {
   const current = model.getOptions().mapAdapter ?? DEFAULT_MAP_ADAPTER;
-  const body = new MapRendererBody(model, current);
+  const body = new MapRendererBody(model, registry, current);
   const result = await showDialog({
     title: 'Select map renderer',
     body,

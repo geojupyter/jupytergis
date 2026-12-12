@@ -34,6 +34,10 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from '@/src/shared/components/NativeSelect';
+import {
+  stripJupyterButtonStyling,
+  useStripJupyterLabStyling,
+} from '@/src/shared/components/utils';
 
 import {
   CategoricalEditor,
@@ -942,6 +946,8 @@ const MappingRow: React.FC<IMappingRowProps> = ({
   onDelete,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const previewBtnRef = useRef<HTMLButtonElement | null>(null);
+  useStripJupyterLabStyling(previewBtnRef, stripJupyterButtonStyling);
 
   const handleFieldChange = useCallback(
     (index: number, value: string) => {
@@ -1177,18 +1183,19 @@ const MappingRow: React.FC<IMappingRowProps> = ({
             ))}
           </NativeSelect>
           <button
+            ref={previewBtnRef}
             type="button"
             className="jp-gis-grammar-preview-btn"
             onClick={() => setExpanded((v) => !v)}
             title={expanded ? 'Collapse editor' : 'Edit scale'}
           >
-            <ScalePreview scale={row.scale} />
             <span
               className="jp-gis-grammar-preview-chevron"
               aria-hidden="true"
             >
               {expanded ? '▾' : '▸'}
             </span>
+            <ScalePreview scale={row.scale} />
           </button>
         </div>
 

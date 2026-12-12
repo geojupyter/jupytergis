@@ -14,7 +14,7 @@ Story maps let you present a sequence of map views (segments) with optional text
 A story is created when you add the first **Story Segment** layer:
 
 1. Open the **+** menu from the toolbar.
-2. Add **Story Segment**. The new layer captures the current map view (zoom and extent) and becomes the first segment of a new story map.
+2. Add **Story Segment**. The new layer captures the current map view (center, zoom, tilt and rotation) and becomes the first segment of a new story map.
 3. The right panel will show the **Story Editor** so you can set story-level options and add more segments.
 
 If no story exists yet, the Story Editor panel shows an **Add Story Segment** button that does the same thing as the toolbar option.

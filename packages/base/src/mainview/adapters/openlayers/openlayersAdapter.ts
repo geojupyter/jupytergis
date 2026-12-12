@@ -155,7 +155,7 @@ import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import {
-  MAP_ADAPTER_FEATURES,
+  OPENLAYERS_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
 import {
@@ -3594,7 +3594,10 @@ export class OpenLayersAdapter implements IMapAdapter {
 
     if (jgisLayer.type === 'StorySegmentLayer') {
       const params = jgisLayer.parameters as IStorySegmentLayer;
-      const coords = getCenter(params.extent);
+      const coords = fromLonLat(
+        [params.longitude, params.latitude],
+        this._map.getView().getProjection(),
+      );
       const viewCenter = this._map.getView().getCenter();
       const alreadyCentered =
         viewCenter !== undefined &&
@@ -3915,7 +3918,7 @@ export class OpenLayersAdapter implements IMapAdapter {
   }
 
   get supportedFeatures() {
-    return MAP_ADAPTER_FEATURES.openlayers;
+    return OPENLAYERS_FEATURES;
   }
 
   private _map: OlMap;

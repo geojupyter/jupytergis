@@ -77,6 +77,7 @@ export const toggleLeftPanel = 'jupytergis:toggleLeftPanel';
 export const toggleRightPanel = 'jupytergis:toggleRightPanel';
 export const togglePanel = 'jupytergis:togglePanel';
 export const toggleStacBrowser = 'jupytergis:toggleStacBrowser';
+export const togglePlaceSearch = 'jupytergis:togglePlaceSearch';
 
 // Left panel tabs
 export const showLayersTab = 'jupytergis:showLayersTab';
