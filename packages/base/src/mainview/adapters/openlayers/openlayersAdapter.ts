@@ -159,6 +159,7 @@ import {
 } from '../../mapAdapterFeatures';
 import {
   getZoomExtentForOlLayer,
+  hasValidStoryCamera,
   isValidExtent,
   transformExtentToViewProjection,
 } from '../../utils/olLayerZoomExtent';
@@ -408,6 +409,11 @@ export class OpenLayersAdapter implements IMapAdapter {
       interactions,
       keyboardEventTarget: target,
     });
+
+    const notifyLayerZoomEligibilityChanged = () =>
+      this._callbacks?.onLayerZoomEligibilityChanged?.();
+    this._map.getLayerGroup().on('change', notifyLayerZoomEligibilityChanged);
+    this._map.on('change:view', notifyLayerZoomEligibilityChanged);
 
     for (const [sourceId, source] of Object.entries(sources)) {
       void this.addSource(sourceId, source);
@@ -3166,6 +3172,25 @@ export class OpenLayersAdapter implements IMapAdapter {
     });
   }
 
+  canZoomToLayer(id: string): boolean | undefined {
+    if (!this._map) {
+      return undefined;
+    }
+
+    const olLayer = this.getLayer(id);
+    if (olLayer) {
+      return this._getLayerZoomExtent(olLayer) !== undefined;
+    }
+
+    const layer = this._model.getLayer(id);
+    if (layer?.type === 'StorySegmentLayer') {
+      return hasValidStoryCamera(layer.parameters);
+    }
+
+    const stacExtent = this._getStacZoomExtent(layer);
+    return stacExtent && isValidExtent(stacExtent);
+  }
+
   onZoomToPosition(id: string) {
     // Check if the id is an annotation
     const annotation = this._model.annotationModel?.getAnnotation(id);
@@ -3180,14 +3205,7 @@ export class OpenLayersAdapter implements IMapAdapter {
       return;
     }
 
-    this._fitViewToExtent(
-      getZoomExtentForOlLayer(
-        olLayer,
-        this._map.getView().getProjection(),
-        (layer, source) => this._computeExtent(layer, source),
-      ),
-      id,
-    );
+    this._fitViewToExtent(this._getLayerZoomExtent(olLayer), id);
   }
 
   flyToPosition(
@@ -3592,6 +3610,45 @@ export class OpenLayersAdapter implements IMapAdapter {
     });
   }
 
+  private _getLayerZoomExtent(
+    olLayer: Layer | LayerGroup,
+  ): number[] | undefined {
+    const extent = getZoomExtentForOlLayer(
+      olLayer,
+      this._map.getView().getProjection(),
+      (layer, source) => this._computeExtent(layer, source),
+    );
+    if (!extent && olLayer instanceof StacLayer) {
+      const stacExtent = this._computeExtent(olLayer);
+      if (isValidExtent(stacExtent)) {
+        return stacExtent;
+      }
+      const bbox = this._getStacZoomExtent(
+        this._model.getLayer(olLayer.get('id')),
+      );
+      return isValidExtent(bbox) ? bbox : undefined;
+    }
+    return extent;
+  }
+
+  private _getStacZoomExtent(
+    layer: IJGISLayer | undefined,
+  ): number[] | undefined {
+    if (layer?.type !== 'StacLayer') {
+      return undefined;
+    }
+
+    const bbox = (layer.parameters as IStacLayer | undefined)?.data?.bbox;
+    if (bbox?.length === 4) {
+      return transformExtentToViewProjection(
+        [...bbox],
+        this._map.getView().getProjection(),
+        getProjection('EPSG:4326'),
+      );
+    }
+    return undefined;
+  }
+
   private _zoomToJgisLayerWithoutOlLayer(
     id: string,
     jgisLayer: IJGISLayer | undefined,
@@ -3600,21 +3657,12 @@ export class OpenLayersAdapter implements IMapAdapter {
       return;
     }
 
-    if (jgisLayer.type === 'StacLayer') {
-      const stacBbox = (jgisLayer.parameters as IStacLayer).data?.bbox;
-      if (stacBbox?.length === 4) {
-        const extent = transformExtentToViewProjection(
-          [...stacBbox],
-          this._map.getView().getProjection(),
-          getProjection('EPSG:4326'),
-        );
-
-        this._fitViewToExtent(extent, id, {
-          padding: [250, 250, 250, 250],
-        });
-
-        return;
-      }
+    const stacExtent = this._getStacZoomExtent(jgisLayer);
+    if (stacExtent) {
+      this._fitViewToExtent(stacExtent, id, {
+        padding: [250, 250, 250, 250],
+      });
+      return;
     }
 
     if (jgisLayer.type === 'StorySegmentLayer') {
@@ -3690,11 +3738,7 @@ export class OpenLayersAdapter implements IMapAdapter {
     layerId: string,
     olLayer: Layer | LayerGroup,
   ): void {
-    const extent = getZoomExtentForOlLayer(
-      olLayer,
-      this._map.getView().getProjection(),
-      (layer, source) => this._computeExtent(layer, source),
-    );
+    const extent = this._getLayerZoomExtent(olLayer);
     if (!isValidExtent(extent)) {
       return;
     }

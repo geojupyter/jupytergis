@@ -87,6 +87,8 @@ export interface IMapAdapter {
   registerMap(path?: string): void;
   unregisterMap(): void;
 
+  /** Reports whether the layer can be zoomed to, or undefined while it is unavailable. */
+  canZoomToLayer?(id: string): boolean | undefined;
   onZoomToPosition(id: string): void;
   convertFeatureToMs(args: string): void;
   updateClientPointerPositions(
@@ -193,6 +195,7 @@ export interface IMapAdapterCallbacks {
   onLayerAddSettled?: (id: string) => void;
   onLayerError?: (id: string, message: string) => void;
   onLayerLoaded?: (id: string) => void;
+  onLayerZoomEligibilityChanged?: () => void;
   onTileProgress?: (loaded: number, total: number) => void;
   onSourceDataError?: (sourceId: string) => void;
   onSourceDataLoaded?: (sourceId: string) => void;

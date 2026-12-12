@@ -30,7 +30,9 @@ import { Coordinate } from 'ol/coordinate';
 import { fromLonLat } from 'ol/proj';
 
 import {
+  getLayerZoomEligibility,
   getMapFeatures,
+  layerZoomEligibilityChanged,
   mapFeaturesChanged,
 } from '@/src/mainview/mapFeaturesRegistry';
 import { getLayerEditHandler } from '@/src/shared/formbuilder/editbehavior';
@@ -1988,6 +1990,22 @@ export function addCommands(
     },
   });
 
+  const resolveZoomTarget = (args: ReadonlyPartialJSONObject) => {
+    const model = resolveRendererWidget(args)?.model;
+    if (!model?.sharedModel.editable) {
+      return;
+    }
+
+    const selected = model.localState?.selected?.value;
+    const id =
+      typeof args.layerId === 'string'
+        ? args.layerId
+        : Object.keys(selected ?? {})[0];
+    if (id && model.getLayer(id)) {
+      return { model, id };
+    }
+  };
+
   commands.addCommand(CommandIDs.zoomToLayer, {
     label: trans.__('Zoom to Layer'),
     caption: 'Zoom to the selected layer in the current JupyterGIS document.',
@@ -2001,34 +2019,28 @@ export function addCommands(
       },
     },
 
-    execute: (args?: { filePath?: string; layerId?: string }) => {
-      const { filePath, layerId } = args ?? {};
-
-      // Determine model from provided file path or fallback to current widget
-      const current = filePath
-        ? tracker.find((w) => w.model.filePath === filePath)
-        : tracker.currentWidget;
-
-      if (!current || !current.model.sharedModel.editable) {
-        return;
+    isEnabled: (args) => {
+      const target = resolveZoomTarget(args);
+      return (
+        !!target && getLayerZoomEligibility(target.model, target.id) === true
+      );
+    },
+    execute: (args) => {
+      const target = resolveZoomTarget(args);
+      // A request made while the layer is loading can still be queued by the renderer.
+      if (
+        target &&
+        getLayerZoomEligibility(target.model, target.id) !== false
+      ) {
+        target.model.centerOnPosition(target.id);
       }
-
-      const model = current.model;
-
-      if (filePath && layerId) {
-        model.centerOnPosition(layerId);
-        return;
-      }
-
-      const selectedItems = model.localState?.selected?.value;
-      if (!selectedItems) {
-        return;
-      }
-
-      const selLayerId = Object.keys(selectedItems)[0];
-      model.centerOnPosition(selLayerId);
     },
   });
+
+  const notifyZoomToLayerChanged = () =>
+    commands.notifyCommandChanged(CommandIDs.zoomToLayer);
+  mapFeaturesChanged.connect(notifyZoomToLayerChanged);
+  layerZoomEligibilityChanged.connect(notifyZoomToLayerChanged);
 
   commands.addCommand(CommandIDs.exportGeoJSON, {
     label: trans.__('Export as GeoJSON'),
@@ -2968,12 +2980,14 @@ export function addCommands(
 
     const model = tracker.currentWidget?.model;
     model?.selectedChanged.connect(notifyCommandsChanged);
+    model?.sharedLayersChanged.connect(notifyZoomToLayerChanged);
     model?.storyPreviewActiveChanged.connect(
       notifyStoryPresentationCommandsChanged,
     );
 
     cleanup = () => {
       model?.selectedChanged.disconnect(notifyCommandsChanged);
+      model?.sharedLayersChanged.disconnect(notifyZoomToLayerChanged);
       model?.storyPreviewActiveChanged.disconnect(
         notifyStoryPresentationCommandsChanged,
       );

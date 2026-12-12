@@ -1,18 +1,22 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
 import { Signal } from '@lumino/signaling';
 
+import type { IMapAdapter } from './mapAdapter';
 import type { IMapAdapterFeatures } from './mapAdapterFeatures';
 
-const registry = new WeakMap<IJupyterGISModel, IMapAdapterFeatures>();
+const registry = new WeakMap<IJupyterGISModel, IMapAdapter>();
 
 export const mapFeaturesChanged = new Signal<object, IJupyterGISModel>({});
+export const layerZoomEligibilityChanged = new Signal<object, IJupyterGISModel>(
+  {},
+);
 
-export function setMapFeatures(
+export function setMapAdapter(
   model: IJupyterGISModel,
-  features: IMapAdapterFeatures | undefined,
+  adapter: IMapAdapter | undefined,
 ): void {
-  if (features) {
-    registry.set(model, features);
+  if (adapter) {
+    registry.set(model, adapter);
   } else {
     registry.delete(model);
   }
@@ -23,5 +27,12 @@ export function setMapFeatures(
 export function getMapFeatures(
   model?: IJupyterGISModel,
 ): IMapAdapterFeatures | undefined {
-  return model ? registry.get(model) : undefined;
+  return model ? registry.get(model)?.supportedFeatures : undefined;
+}
+
+export function getLayerZoomEligibility(
+  model: IJupyterGISModel,
+  id: string,
+): boolean | undefined {
+  return registry.get(model)?.canZoomToLayer?.(id);
 }

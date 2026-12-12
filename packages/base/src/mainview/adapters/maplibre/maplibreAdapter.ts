@@ -85,7 +85,10 @@ import {
   MAPLIBRE_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
-import { isValidExtent } from '../../utils/olLayerZoomExtent';
+import {
+  hasValidStoryCamera,
+  isValidExtent,
+} from '../../utils/olLayerZoomExtent';
 import {
   computePolygonRecordsExtent,
   JSON_RECORD_SOURCES,
@@ -1824,7 +1827,9 @@ export class MapLibreAdapter implements IMapAdapter {
         this._map.removeLayer(subId);
       }
     }
-    this._layerSubIds.delete(id);
+    if (this._layerSubIds.delete(id)) {
+      this._callbacks?.onLayerZoomEligibilityChanged?.();
+    }
   }
 
   removeLayer(id: string): void {
@@ -2389,6 +2394,22 @@ export class MapLibreAdapter implements IMapAdapter {
     delete window.jupytergisMaps[this._mapKey];
     this._map.getContainer().removeAttribute('data-jgis-map');
     this._mapKey = undefined;
+  }
+
+  canZoomToLayer(id: string): boolean | undefined {
+    if (!this._map) {
+      return undefined;
+    }
+
+    const layer = this._model.getLayer(id);
+    if (layer?.type === 'StorySegmentLayer') {
+      return hasValidStoryCamera(layer.parameters);
+    }
+
+    if (this._layerSubIds.has(id)) {
+      return isValidExtent(this._computeExtentForLayer(id));
+    }
+    return undefined;
   }
 
   onZoomToPosition(id: string): void {
