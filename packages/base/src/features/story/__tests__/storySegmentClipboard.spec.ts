@@ -52,7 +52,8 @@ function createParameters(
 ): IStorySegmentLayer {
   return {
     zoom: 4,
-    extent: [0, 1, 2, 3],
+    latitude: 1,
+    longitude: 0,
     transition: { type: 'linear', time: 1 },
     layerOverride: [{ targetLayer: 'roads', visible: false }],
     content: {

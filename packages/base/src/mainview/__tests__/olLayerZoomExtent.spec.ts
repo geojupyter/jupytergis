@@ -7,6 +7,7 @@ import type { Source } from 'ol/source';
 
 import {
   getZoomExtentForOlLayer,
+  hasValidStoryCamera,
   isValidExtent,
   transformExtentToViewProjection,
 } from '@/src/mainview/utils/olLayerZoomExtent';
@@ -55,6 +56,22 @@ describe('isValidExtent', () => {
     expect(isValidExtent(undefined)).toBe(false);
     expect(isValidExtent([])).toBe(false);
     expect(isValidExtent([0, 1])).toBe(false);
+  });
+});
+
+describe('hasValidStoryCamera', () => {
+  it('accepts a finite camera without an extent, including zero values', () => {
+    expect(hasValidStoryCamera({ longitude: 0, latitude: 0, zoom: 0 })).toBe(
+      true,
+    );
+  });
+
+  it('rejects missing and non-finite camera values', () => {
+    expect(hasValidStoryCamera(undefined)).toBe(false);
+    expect(hasValidStoryCamera({ longitude: 12, zoom: 4 })).toBe(false);
+    expect(
+      hasValidStoryCamera({ longitude: 12, latitude: 48, zoom: NaN }),
+    ).toBe(false);
   });
 });
 

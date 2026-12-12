@@ -17,7 +17,15 @@ import type { Feature as GeoJSONFeature, Geometry } from 'geojson';
 import type { IDrawToolAdapter } from '@/src/features/draw-tool';
 
 import { ClientPointer } from './CollaboratorPointers';
-import { IMapAdapterFeatures } from './mapAdapterFeatures';
+import {
+  IMapAdapterFeatures,
+  MAPLIBRE_FEATURES,
+  OPENLAYERS_FEATURES,
+} from './mapAdapterFeatures';
+import type {
+  IMapAdapterRegistration,
+  IJupyterGISMapAdapterRegistry,
+} from './mapAdapterRegistry';
 
 /**
  * Renderer used when a document does not specify one.
@@ -80,7 +88,7 @@ export interface IMapAdapter {
   unregisterMap(): void;
 
   /** Reports whether the layer can be zoomed to, or undefined while it is unavailable. */
-  canZoomToLayer(id: string): boolean | undefined;
+  canZoomToLayer?(id: string): boolean | undefined;
   onZoomToPosition(id: string): void;
   convertFeatureToMs(args: string): void;
   updateClientPointerPositions(
@@ -194,29 +202,27 @@ export interface IMapAdapterCallbacks {
   onClientPointerPositionChanged?: () => void;
 }
 
-/**
- * Factory for creating map adapters.
- * - OpenLayers → OpenLayers implementation
- */
+export const OPENLAYERS_REGISTRATION: IMapAdapterRegistration = {
+  features: OPENLAYERS_FEATURES,
+  load: async () =>
+    (await import('./adapters/openlayers/openlayersAdapter')).OpenLayersAdapter,
+};
+
+export const MAPLIBRE_REGISTRATION: IMapAdapterRegistration = {
+  features: MAPLIBRE_FEATURES,
+  load: async () =>
+    (await import('./adapters/maplibre/maplibreAdapter')).MapLibreAdapter,
+};
+
 export async function createMapAdapter(
   type: IMapAdapterType,
   model: IJupyterGISModel,
+  registry: IJupyterGISMapAdapterRegistry,
 ): Promise<IMapAdapter> {
-  switch (type) {
-    case 'openlayers': {
-      const { OpenLayersAdapter } =
-        await import('./adapters/openlayers/openlayersAdapter');
-      return new OpenLayersAdapter(model);
-    }
-
-    case 'maplibre': {
-      const { MapLibreAdapter } =
-        await import('./adapters/maplibre/maplibreAdapter');
-      return new MapLibreAdapter(model);
-    }
-
-    default: {
-      throw new Error(`Unknown map adapter type: ${JSON.stringify(type)}`);
-    }
+  const registration = registry.get(type);
+  if (!registration) {
+    throw new Error(`Unknown map adapter type: ${JSON.stringify(type)}`);
   }
+  const Adapter = await registration.load();
+  return new Adapter(model);
 }

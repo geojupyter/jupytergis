@@ -154,11 +154,12 @@ import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import {
-  MAP_ADAPTER_FEATURES,
+  OPENLAYERS_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
 import {
   getZoomExtentForOlLayer,
+  hasValidStoryCamera,
   isValidExtent,
   transformExtentToViewProjection,
 } from '../../utils/olLayerZoomExtent';
@@ -3183,9 +3184,7 @@ export class OpenLayersAdapter implements IMapAdapter {
 
     const layer = this._model.getLayer(id);
     if (layer?.type === 'StorySegmentLayer') {
-      return isValidExtent(
-        (layer.parameters as IStorySegmentLayer | undefined)?.extent,
-      );
+      return hasValidStoryCamera(layer.parameters);
     }
 
     const stacExtent = this._getStacZoomExtent(layer);
@@ -3668,7 +3667,10 @@ export class OpenLayersAdapter implements IMapAdapter {
 
     if (jgisLayer.type === 'StorySegmentLayer') {
       const params = jgisLayer.parameters as IStorySegmentLayer;
-      const coords = getCenter(params.extent);
+      const coords = fromLonLat(
+        [params.longitude, params.latitude],
+        this._map.getView().getProjection(),
+      );
       const viewCenter = this._map.getView().getCenter();
       const alreadyCentered =
         viewCenter !== undefined &&
@@ -3985,7 +3987,7 @@ export class OpenLayersAdapter implements IMapAdapter {
   }
 
   get supportedFeatures() {
-    return MAP_ADAPTER_FEATURES.openlayers;
+    return OPENLAYERS_FEATURES;
   }
 
   private _map: OlMap;

@@ -80,6 +80,7 @@ import {
   removeStorySegment,
 } from '../features/story/utils/storySegmentClipboard';
 import keybindings from '../keybindings.json';
+import type { IJupyterGISMapAdapterRegistry } from '../mainview/mapAdapterRegistry';
 import { getGeoJSONDataFromLayerSource, getUniqueFilePath } from '../tools';
 import { JupyterGISTracker, SYMBOLOGY_VALID_LAYER_TYPES } from '../types';
 import { JupyterGISDocumentWidget } from '../workspace/widget';
@@ -389,6 +390,7 @@ export function addCommands(
   translator: ITranslator,
   formSchemaRegistry: IJGISFormSchemaRegistry,
   layerBrowserRegistry: IJGISLayerBrowserRegistry,
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry,
   state: IStateDB,
   editorServices: IEditorServices,
   rendermime: IRenderMimeRegistry,
@@ -536,7 +538,7 @@ export function addCommands(
     execute: (args) => {
       const model = resolveRendererWidget(args)?.model;
       if (model) {
-        void showMapRendererDialog(model);
+        void showMapRendererDialog(model, mapAdapterRegistry);
       }
     },
   });
@@ -2354,6 +2356,24 @@ export function addCommands(
       current.model.setUIState({ stacBrowserOpen: !open });
       commands.notifyCommandChanged(CommandIDs.toggleStacBrowser);
     },
+  });
+
+  commands.addCommand(CommandIDs.togglePlaceSearch, {
+    label: trans.__('Search Places'),
+    caption: 'Toggle the place search bar in the current JupyterGIS document.',
+    isToggled: () =>
+      tracker.currentWidget?.model.getUIState().placeSearchOpen === true,
+    execute: () => {
+      const current = tracker.currentWidget;
+      if (!current) {
+        return;
+      }
+
+      const open = current.model.getUIState().placeSearchOpen === true;
+      current.model.setUIState({ placeSearchOpen: !open });
+      commands.notifyCommandChanged(CommandIDs.togglePlaceSearch);
+    },
+    ...icons.get(CommandIDs.togglePlaceSearch),
   });
 
   commands.addCommand(CommandIDs.togglePanel, {

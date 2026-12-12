@@ -58,9 +58,8 @@ import {
   setWorkerUrl,
   MapGeoJSONFeature,
 } from 'maplibre-gl';
-import { getCenter } from 'ol/extent';
 import { FeatureLike } from 'ol/Feature';
-import { toLonLat, transformExtent } from 'ol/proj';
+import { transformExtent } from 'ol/proj';
 import proj4 from 'proj4';
 
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
@@ -75,6 +74,7 @@ import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
+import { setDeckOverlayHost } from '../../deckOverlayRegistry';
 import {
   IMapAdapter,
   IMapAdapterOptions,
@@ -82,15 +82,19 @@ import {
   VIEWPORT_SYNC_INTERVAL,
 } from '../../mapAdapter';
 import {
-  MAP_ADAPTER_FEATURES,
+  MAPLIBRE_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
-import { isValidExtent } from '../../utils/olLayerZoomExtent';
+import {
+  hasValidStoryCamera,
+  isValidExtent,
+} from '../../utils/olLayerZoomExtent';
 import {
   computePolygonRecordsExtent,
   JSON_RECORD_SOURCES,
 } from '../deckgl/createDeckLayers';
 import { DeckOverlayHost } from '../deckgl/deckOverlayHost';
+import { extentFromNativeParquet } from '../deckgl/geoParquet';
 import {
   compileCogColorExpression,
   compileCogColorFunction,
@@ -255,6 +259,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._log(level, message),
     );
     this._deckOverlay.attach(this._map);
+    setDeckOverlayHost(this._model, this._deckOverlay);
     this._model.uiStateChanged.connect(this._onMapViewChanged);
     this._applyMapView(this._model.getUIState().mapView);
   }
@@ -263,6 +268,7 @@ export class MapLibreAdapter implements IMapAdapter {
     this.unregisterMap();
     this._model.uiStateChanged.disconnect(this._onMapViewChanged);
 
+    setDeckOverlayHost(this._model, undefined);
     this._deckOverlay?.detach(this._map);
     this._deckOverlay = undefined;
 
@@ -561,6 +567,27 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'GeoParquetSource': {
+          const ok = await this._deckOverlay?.ensureSource(id, source);
+          if (!ok) {
+            throw new Error(
+              `Deck source "${source.name ?? id}" could not be loaded.`,
+            );
+          }
+
+          const data = this._deckOverlay?.getGeoJsonData(id);
+          if (data) {
+            this._geojsonData.set(
+              id,
+              data as GeoJSONFeature | FeatureCollection,
+            );
+          }
+
+          this._cacheNativeParquetBounds(id);
+
+          break;
+        }
+
         case 'VectorTileSource': {
           const sourceParameters = source.parameters as IVectorTileSource;
 
@@ -572,8 +599,8 @@ export class MapLibreAdapter implements IMapAdapter {
             type: 'vector',
             tiles: [url],
             scheme: isTms ? 'tms' : 'xyz',
-            minzoom: sourceParameters.minZoom,
-            maxzoom: sourceParameters.maxZoom,
+            minzoom: sourceParameters.minZoom ?? 0,
+            maxzoom: sourceParameters.maxZoom ?? 24,
             attribution: sourceParameters.attribution,
           });
 
@@ -742,7 +769,8 @@ export class MapLibreAdapter implements IMapAdapter {
     if (
       !JSON_RECORD_SOURCES.has(source.type) &&
       source.type !== 'ImageSource' &&
-      source.type !== 'ShapefileSource'
+      source.type !== 'ShapefileSource' &&
+      source.type !== 'GeoParquetSource'
     ) {
       this._trackSourceExtZoom(id, source.type);
     }
@@ -848,7 +876,8 @@ export class MapLibreAdapter implements IMapAdapter {
     const deckOnlySource =
       JSON_RECORD_SOURCES.has(source.type) ||
       source.type === 'ImageSource' ||
-      source.type === 'ShapefileSource';
+      source.type === 'ShapefileSource' ||
+      source.type === 'GeoParquetSource';
     if (!deckOnlySource && !this._map.getSource(sourceId)) {
       for (const { layerId } of placements) {
         this.removeLayer(layerId);
@@ -1568,7 +1597,10 @@ export class MapLibreAdapter implements IMapAdapter {
         );
       }
 
-      if (source.type === 'ShapefileSource') {
+      if (
+        source.type === 'ShapefileSource' ||
+        source.type === 'GeoParquetSource'
+      ) {
         const data = this._deckOverlay.getGeoJsonData(sourceId);
         if (data) {
           this._geojsonData.set(
@@ -1576,6 +1608,10 @@ export class MapLibreAdapter implements IMapAdapter {
             data as GeoJSONFeature | FeatureCollection,
           );
         }
+      }
+
+      if (source.type === 'GeoParquetSource') {
+        this._cacheNativeParquetBounds(sourceId);
       }
 
       if (source.type === 'PolygonSource') {
@@ -2367,9 +2403,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const layer = this._model.getLayer(id);
     if (layer?.type === 'StorySegmentLayer') {
-      return isValidExtent(
-        (layer.parameters as IStorySegmentLayer | undefined)?.extent,
-      );
+      return hasValidStoryCamera(layer.parameters);
     }
 
     if (this._layerSubIds.has(id)) {
@@ -2388,11 +2422,10 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const layer = this._model.getLayer(id);
     if (layer?.type === 'StorySegmentLayer') {
-      const { extent, zoom, transition, pitch, bearing } =
+      const { latitude, longitude, zoom, transition, pitch, bearing } =
         layer.parameters as IStorySegmentLayer;
-      const [lng, lat] = toLonLat(getCenter(extent));
       this.flyToPosition(
-        { x: lng, y: lat },
+        { x: longitude, y: latitude },
         zoom,
         (transition.time ?? 1) * 1000,
         transition.type,
@@ -2476,6 +2509,12 @@ export class MapLibreAdapter implements IMapAdapter {
       case 'ShapefileSource':
         return this._computeGeoJsonExtent(sourceId);
 
+      case 'GeoParquetSource':
+        return (
+          this._sourceBounds.get(sourceId) ??
+          this._computeGeoJsonExtent(sourceId)
+        );
+
       case 'RasterSource':
       case 'WmsTileSource':
       case 'VectorTileSource':
@@ -2530,6 +2569,20 @@ export class MapLibreAdapter implements IMapAdapter {
     this._sourceBounds.set(sourceId, [left, bottom, right, top]);
   }
 
+  private _cacheNativeParquetBounds(sourceId: string): void {
+    const native = this._deckOverlay?.getNativeParquet(sourceId);
+    if (!native) {
+      return;
+    }
+
+    const extent = extentFromNativeParquet(native);
+    if (extent) {
+      this._sourceBounds.set(sourceId, extent);
+    } else {
+      this._sourceBounds.delete(sourceId);
+    }
+  }
+
   /** Cache lng/lat extent for a loaded PolygonSource into `_sourceBounds`. */
   private _cachePolygonSourceBounds(sourceId: string): void {
     const params = this._model.getSource(sourceId)?.parameters as
@@ -2554,6 +2607,14 @@ export class MapLibreAdapter implements IMapAdapter {
       return undefined;
     }
 
+    return this._computeGeometriesExtent(
+      this._featuresFromGeoJson(data).map((feature) => feature.geometry),
+    );
+  }
+
+  private _computeGeometriesExtent(
+    geometries: (Geometry | null | undefined)[],
+  ): number[] | undefined {
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -2582,9 +2643,7 @@ export class MapLibreAdapter implements IMapAdapter {
       visitCoords((geometry as any).coordinates);
     };
 
-    this._featuresFromGeoJson(data).forEach((feature) =>
-      visitGeometry(feature.geometry),
-    );
+    geometries.forEach(visitGeometry);
 
     const extent = [minX, minY, maxX, maxY];
     return isValidExtent(extent) ? extent : undefined;
@@ -2686,7 +2745,20 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   flyToGeometry(geometry: Geometry): void {
-    this._notImplemented('flyToGeometry', geometry);
+    const extent = this._computeGeometriesExtent([geometry]);
+    if (!extent) {
+      this._log(
+        'warning',
+        `Invalid geometry for flyToGeometry: ${JSON.stringify(geometry)}`,
+      );
+      return;
+    }
+
+    this._map.fitBounds(this._toLngLatBounds(extent), {
+      padding: 50,
+      duration: 1000,
+      maxZoom: 16,
+    });
   }
 
   highlightFeatureOnMap(featureOrGeometry: GeoJSONFeature | Geometry): void {
@@ -2740,7 +2812,7 @@ export class MapLibreAdapter implements IMapAdapter {
   };
 
   get supportedFeatures() {
-    return MAP_ADAPTER_FEATURES.maplibre;
+    return MAPLIBRE_FEATURES;
   }
   private _notImplemented(name: string, ...args: unknown[]): void {
     if (this._warnedOnce.has(name)) {

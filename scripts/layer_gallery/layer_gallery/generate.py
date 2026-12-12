@@ -149,6 +149,8 @@ def _build_gallery_entry(entry: LayerEntry) -> dict[str, Any]:
             "minZoom": tile_provider.get("min_zoom") or 0,
             "urlParameters": dict_keys_to_camel(build_url_parameters(tile_provider)),
         }
+        if entry.source_type == "RasterDemSource":
+            del source_params["maxZoom"], source_params["minZoom"]
 
     return {
         "thumbnailPath": relative_thumb,

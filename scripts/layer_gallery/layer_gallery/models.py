@@ -49,8 +49,19 @@ class LayerEntry(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     name: str
-    layer_type: Literal["RasterLayer", "VectorTileLayer", "VectorLayer"]
-    source_type: Literal["RasterSource", "VectorTileSource", "GeoJSONSource"]
+    layer_type: Literal[
+        "RasterLayer",
+        "VectorTileLayer",
+        "VectorLayer",
+        "HillshadeLayer",
+        "TerrainLayer",
+    ]
+    source_type: Literal[
+        "RasterSource",
+        "VectorTileSource",
+        "GeoJSONSource",
+        "RasterDemSource",
+    ]
 
     # TODO: pre-validate to resolve xyzservices -> TileProvider, get rid of
     # _resolve_tile_provider function

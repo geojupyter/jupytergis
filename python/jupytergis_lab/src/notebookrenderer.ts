@@ -1,4 +1,5 @@
 import {
+  IJupyterGISMapAdapterRegistry,
   JupyterGISOutputWidget,
   JupyterGISPanel,
   JupyterGISTracker,
@@ -114,6 +115,7 @@ export class YJupyterGISLuminoWidget extends Panel {
       externalCommands,
       tracker,
       formSchemaRegistry,
+      mapAdapterRegistry,
       state,
       annotationModel,
       rendermime,
@@ -123,6 +125,7 @@ export class YJupyterGISLuminoWidget extends Panel {
       model,
       commandRegistry: commands,
       formSchemaRegistry,
+      mapAdapterRegistry,
       state,
       annotationModel,
       rendermime,
@@ -156,6 +159,7 @@ interface IOptions {
   externalCommands?: IJGISExternalCommandRegistry;
   tracker?: JupyterGISTracker;
   formSchemaRegistry: IJGISFormSchemaRegistry;
+  mapAdapterRegistry: IJupyterGISMapAdapterRegistry;
   state?: IStateDB;
   annotationModel?: IAnnotationModel;
 }
@@ -163,7 +167,11 @@ interface IOptions {
 export const notebookRendererPlugin: JupyterFrontEndPlugin<void> = {
   id: 'jupytergis:yjswidget-plugin',
   autoStart: true,
-  requires: [IJGISFormSchemaRegistryToken, IRenderMimeRegistry],
+  requires: [
+    IJGISFormSchemaRegistryToken,
+    IRenderMimeRegistry,
+    IJupyterGISMapAdapterRegistry,
+  ],
   optional: [
     IJGISExternalCommandRegistryToken,
     IJupyterGISDocTracker,
@@ -178,6 +186,7 @@ export const notebookRendererPlugin: JupyterFrontEndPlugin<void> = {
     app: JupyterFrontEnd,
     formSchemaRegistry: IJGISFormSchemaRegistry,
     rendermime: IRenderMimeRegistry,
+    mapAdapterRegistry: IJupyterGISMapAdapterRegistry,
     externalCommandRegistry?: IJGISExternalCommandRegistry,
     jgisTracker?: JupyterGISTracker,
     yWidgetManager?: IJupyterYWidgetManager,
@@ -291,6 +300,7 @@ export const notebookRendererPlugin: JupyterFrontEndPlugin<void> = {
           annotationModel,
           state,
           formSchemaRegistry,
+          mapAdapterRegistry,
         });
         this._jgisWidget = widget.jgisWidget;
 

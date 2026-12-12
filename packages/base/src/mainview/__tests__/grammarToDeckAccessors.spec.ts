@@ -3,6 +3,7 @@ jest.mock('ol/style/flat', () => ({}));
 jest.mock('@/src/tools', () => ({ objectEntries: Object.entries }));
 
 import { IGrammarSymbologyState, RGBA } from '@jupytergis/schema';
+import { tableFromArrays } from 'apache-arrow';
 
 import {
   computeCategorizedColorStops,
@@ -14,6 +15,7 @@ import {
   DeckColorAccessor,
   DeckNumberAccessor,
   grammarToDeckAccessors,
+  toArrowAccessor,
 } from '../adapters/deckgl/grammarToDeckAccessors';
 
 function makeState(
@@ -515,12 +517,12 @@ describe('grammarToDeckAccessors', () => {
     expect(paintNumber(accessors.getPointRadius, { value: 3 })).toBe(6);
   });
 
-  it('returns nothing when symbology is missing', () => {
+  it('defaults circle radius when symbology is missing', () => {
     const empty = {
       getFillColor: null,
       getLineColor: null,
       getLineWidth: null,
-      getPointRadius: null,
+      getPointRadius: 5,
       getElevation: null,
     };
     expect(grammarToDeckAccessors(undefined)).toEqual(empty);
@@ -549,5 +551,49 @@ describe('grammarToDeckAccessors', () => {
       }),
     );
     expect(constant.getElevation).toBe(40);
+  });
+
+  it('scans an Arrow column and reads properties by row index', () => {
+    const table = tableFromArrays({
+      kind: ['x', 'y'],
+      height: Int32Array.from([3, 9]),
+    });
+    const batch = table.batches[0];
+    const fallback: RGBA = [1, 1, 1, 1];
+    const accessors = grammarToDeckAccessors(
+      makeState({
+        id: 'classified-categories',
+        fields: ['kind'],
+        mappings: [
+          {
+            scale: {
+              scheme: 'categorical',
+              params: { colorRamp: 'viridis', fallback },
+            },
+            encodings: ['fill-color'],
+          },
+        ],
+      }),
+      table,
+    );
+    const wrapped = toArrowAccessor(accessors.getFillColor);
+    const stops = computeCategorizedColorStops(
+      { colorRamp: 'viridis', reverseRamp: false } as never,
+      ['x', 'y'],
+    );
+
+    expect(typeof wrapped).toBe('function');
+    if (typeof wrapped !== 'function') {
+      return;
+    }
+
+    expect(wrapped({ index: 0, data: { data: batch } })).toEqual(
+      deckColor(stops[0].color),
+    );
+    expect(wrapped({ index: 1, data: { data: batch } })).toEqual(
+      deckColor(stops[1].color),
+    );
+    expect(toArrowAccessor(40)).toBe(40);
+    expect(toArrowAccessor(null)).toBeNull();
   });
 });

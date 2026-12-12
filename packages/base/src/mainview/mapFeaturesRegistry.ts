@@ -34,5 +34,5 @@ export function getLayerZoomEligibility(
   model: IJupyterGISModel,
   id: string,
 ): boolean | undefined {
-  return registry.get(model)?.canZoomToLayer(id);
+  return registry.get(model)?.canZoomToLayer?.(id);
 }

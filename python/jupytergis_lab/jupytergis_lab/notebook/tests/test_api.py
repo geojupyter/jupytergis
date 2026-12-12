@@ -549,26 +549,24 @@ class TestStoryMap(TestDocument):
         assert first.name == "Story Segment"
         assert second.name == "Story Segment 1"
 
-    def test_center_is_projected_to_the_view_projection(self):
+    def test_center_is_saved(self):
         self.doc._is_ready = True
         segment = self.doc.add_story_segment(center=(2.0, 47.0), zoom=5)
 
-        extent = self.doc._layers[segment._id]["parameters"]["extent"]
-        assert extent[0] == pytest.approx(222638.98, abs=0.01)
-        assert extent[1] == pytest.approx(5942074.07, abs=0.01)
-        assert extent[0] == extent[2]
-        assert extent[1] == extent[3]
+        parameters = self.doc._layers[segment._id]["parameters"]
+        assert parameters["longitude"] == 2.0
+        assert parameters["latitude"] == 47.0
 
-    def test_extent_is_projected_to_the_view_projection(self):
+    def test_extent_gives_its_center_on_the_map(self):
         self.doc._is_ready = True
         segment = self.doc.add_story_segment(
             extent=[2.0, 47.0, 3.0, 48.0],
             zoom=5,
         )
 
-        extent = self.doc._layers[segment._id]["parameters"]["extent"]
-        assert extent[0] == pytest.approx(222638.98, abs=0.01)
-        assert extent[2] == pytest.approx(333958.47, abs=0.01)
+        parameters = self.doc._layers[segment._id]["parameters"]
+        assert parameters["longitude"] == pytest.approx(2.5)
+        assert parameters["latitude"] == pytest.approx(47.50238)
 
     def test_center_defaults_to_the_map_center(self):
         doc = GISDocument(latitude=47.0, longitude=2.0, zoom=5)
@@ -577,7 +575,8 @@ class TestStoryMap(TestDocument):
 
         parameters = doc._layers[segment._id]["parameters"]
         assert parameters["zoom"] == 5
-        assert parameters["extent"][0] == pytest.approx(222638.98, abs=0.01)
+        assert parameters["longitude"] == 2.0
+        assert parameters["latitude"] == 47.0
 
     def test_extent_and_center_together_raise(self):
         self.doc._is_ready = True
