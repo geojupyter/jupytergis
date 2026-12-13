@@ -33,7 +33,10 @@ import {
   extractHeatmapGradient,
 } from '@/src/features/layers/symbology/heatmapGradient';
 import { DEFAULT_FLAT_STYLE } from '@/src/features/layers/symbology/styleBuilder';
-import { compileLayerFilters } from '@/src/mainview/utils/layerFilters';
+import {
+  compileLayerFilters,
+  LayerFilterExpression,
+} from '@/src/mainview/utils/layerFilters';
 
 import { grammarToOLStyle } from './grammarToOLStyle';
 
@@ -159,7 +162,7 @@ function compileGrammarLayer(
   className: string | undefined,
   declutter: string | false,
   resolutionForZoom?: (zoom: number) => number,
-  filter?: any[],
+  filter?: LayerFilterExpression,
 ): VectorImageLayer | HeatmapLayer {
   const kdeTransform = grammarLayer.preprocess?.find(
     (t): t is IKDETransform => t.type === 'kde',
@@ -257,7 +260,7 @@ function compileKDELayer(
   opacity: number,
   visible: boolean,
   className?: string,
-  filter?: any[],
+  filter?: LayerFilterExpression,
 ): HeatmapLayer {
   const gradient =
     extractHeatmapGradient(grammarLayer.rules) ?? DEFAULT_HEATMAP_GRADIENT;
@@ -298,7 +301,7 @@ function compileVectorLayer(
   className: string | undefined,
   declutter: string | false,
   resolutionForZoom?: (zoom: number) => number,
-  filter?: any[],
+  filter?: LayerFilterExpression,
 ): VectorImageLayer {
   const singleLayerState: IGrammarSymbologyState = {
     layers: [grammarLayer],

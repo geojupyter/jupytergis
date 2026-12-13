@@ -147,7 +147,6 @@ import {
   IMapAdapterOptions,
   VIEWPORT_SYNC_INTERVAL,
 } from '@/src/mainview/mapAdapter';
-import { setFeatureTimeMs } from '@/src/mainview/utils/featureTimeMs';
 import { compileLayerFilters } from '@/src/mainview/utils/layerFilters';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
@@ -3134,11 +3133,21 @@ export class OpenLayersAdapter implements IMapAdapter {
   convertFeatureToMs(args: string) {
     const json = JSON.parse(args);
     const { id: layerId, selectedFeature } = json;
-    setFeatureTimeMs(
-      this._model.getLayer(layerId),
-      this._sources,
-      selectedFeature,
+    // Look the source up by the id the document holds: a layer with two or
+    // more grammar layers is an OL LayerGroup, which has no source of its own.
+    const source = this._sources.get(
+      this._model.getLayer(layerId)?.parameters?.source,
     );
+
+    if (!(source instanceof VectorSource)) {
+      return;
+    }
+
+    source.forEachFeature((feature) => {
+      const time = feature.get(selectedFeature);
+      const parsedTime = typeof time === 'string' ? Date.parse(time) : time;
+      feature.set(`${selectedFeature}ms`, parsedTime);
+    });
   }
 
   onZoomToPosition(id: string) {

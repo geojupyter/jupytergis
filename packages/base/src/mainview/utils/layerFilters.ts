@@ -1,6 +1,9 @@
 import { IJGISFilter, IJGISFilterItem } from '@jupytergis/schema';
 
-function compileFilterItem(item: IJGISFilterItem): any[] {
+/** A filter expression in the array form OpenLayers and MapLibre both read. */
+export type LayerFilterExpression = [string, ...unknown[]];
+
+function compileFilterItem(item: IJGISFilterItem): LayerFilterExpression {
   const field = ['get', item.feature];
   // MapLibre has no `between` operator, so spell it out for both renderers.
   return item.operator === 'between'
@@ -14,7 +17,9 @@ function compileFilterItem(item: IJGISFilterItem): any[] {
  * when there is nothing to filter. Renderers apply it as a layer filter, so a
  * feature that fails it is not drawn at all, whatever its symbology says.
  */
-export function compileLayerFilters(filters?: IJGISFilter): any[] | undefined {
+export function compileLayerFilters(
+  filters?: IJGISFilter,
+): LayerFilterExpression | undefined {
   const items = filters?.appliedFilters ?? [];
   if (items.length === 0) {
     return undefined;

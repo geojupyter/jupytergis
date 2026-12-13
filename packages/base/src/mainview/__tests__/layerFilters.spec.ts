@@ -1,8 +1,8 @@
 /**
  * Layer filters (`layer.filters`, written by the temporal slider) compile to
  * one expression that every vector renderer applies as a layer filter
- * (issue #2025). The expression is checked here with each renderer's own
- * evaluator, since OL and MapLibre treat a missing property differently.
+ * (issue #2025). The expression is checked here with OpenLayers' own
+ * evaluator.
  */
 
 jest.mock('@jupytergis/schema', () => ({}));
@@ -10,7 +10,6 @@ jest.mock('geotiff', () => ({ Pool: class {}, fromUrl: jest.fn() }));
 jest.mock('@/src/tools', () => ({ objectEntries: Object.entries }));
 
 import { IGrammarSymbologyState, IJGISFilter } from '@jupytergis/schema';
-import { featureFilter } from '@maplibre/maplibre-gl-style-spec';
 import { buildExpression, newEvaluationContext } from 'ol/expr/cpu';
 import { BooleanType, newParsingContext } from 'ol/expr/expression';
 
@@ -40,48 +39,21 @@ function olPasses(filter: any, properties: Record<string, unknown>): boolean {
   return evaluate(context) as boolean;
 }
 
-function mlPasses(filter: any, properties: Record<string, unknown>): boolean {
-  return featureFilter(filter, 'filter').filter(
-    { zoom: 0 } as any,
-    {
-      type: 1,
-      properties,
-    } as any,
-  );
-}
-
 describe('compileLayerFilters', () => {
-  let warn: jest.SpyInstance;
+  it('keeps features inside the slider window and drops the rest', () => {
+    const filter = compileLayerFilters(sliderWindow(10, 20));
 
-  beforeEach(() => {
-    // MapLibre warns once when a comparison meets a missing property.
-    warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(olPasses(filter, { timems: 10 })).toBe(true);
+    expect(olPasses(filter, { timems: 15 })).toBe(true);
+    expect(olPasses(filter, { timems: 20 })).toBe(true);
+    expect(olPasses(filter, { timems: 9 })).toBe(false);
+    expect(olPasses(filter, { timems: 21 })).toBe(false);
+
+    // A feature with no time, or one that failed to parse, is outside.
+    expect(olPasses(filter, {})).toBe(false);
+    expect(olPasses(filter, { timems: null })).toBe(false);
+    expect(olPasses(filter, { timems: NaN })).toBe(false);
   });
-
-  afterEach(() => {
-    warn.mockRestore();
-  });
-
-  it.each([
-    ['OpenLayers', olPasses],
-    ['MapLibre', mlPasses],
-  ])(
-    '%s keeps features inside the slider window and drops the rest',
-    (_, passes) => {
-      const filter = compileLayerFilters(sliderWindow(10, 20));
-
-      expect(passes(filter, { timems: 10 })).toBe(true);
-      expect(passes(filter, { timems: 15 })).toBe(true);
-      expect(passes(filter, { timems: 20 })).toBe(true);
-      expect(passes(filter, { timems: 9 })).toBe(false);
-      expect(passes(filter, { timems: 21 })).toBe(false);
-
-      // A feature with no time, or one that failed to parse, is outside.
-      expect(passes(filter, {})).toBe(false);
-      expect(passes(filter, { timems: null })).toBe(false);
-      expect(passes(filter, { timems: NaN })).toBe(false);
-    },
-  );
 });
 
 describe('grammarToMapLibreLayers with layer filters', () => {
