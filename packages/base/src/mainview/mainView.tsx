@@ -35,7 +35,7 @@ import { ContextMenu, Menu } from '@lumino/widgets';
 import type { Feature as GeoJSONFeature, Geometry } from 'geojson';
 import * as React from 'react';
 
-import { CommandIDs } from '@/src/constants';
+import { CommandIDs, TEMPORAL_LAYER_TYPES } from '@/src/constants';
 import AnnotationFloater from '@/src/features/annotations/components/AnnotationFloater';
 import { EditFeatureAttributesDialog } from '@/src/features/draw-tool/components/EditFeatureAttributesDialog';
 import { FollowDialogMirror } from '@/src/features/follow';
@@ -946,7 +946,8 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       !!selectedLayers &&
       Object.keys(selectedLayers).length === 1 &&
       !this._model.getSource(selectedLayerId!) &&
-      layerType === 'VectorLayer';
+      !!layerType &&
+      TEMPORAL_LAYER_TYPES.includes(layerType);
     const displayTemporalController =
       isTemporalControllerActive && isSelectionValid;
 

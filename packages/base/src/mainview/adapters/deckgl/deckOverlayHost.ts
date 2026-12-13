@@ -77,6 +77,7 @@ export class DeckOverlayHost {
     }
     this._overlay = undefined;
     this._layerIds = [];
+    this._layers.clear();
 
     for (const url of this._modelUrls.values()) {
       if (url) {
@@ -254,6 +255,15 @@ export class DeckOverlayHost {
     return this._arrowTables.get(id);
   }
 
+  /** The layer as last given, e.g. with the temporal controller's filter. */
+  updateLayer(id: string, layer: IJGISLayer): void {
+    this._layers.set(id, layer);
+  }
+
+  removeLayer(id: string): void {
+    this._layers.delete(id);
+  }
+
   removeSource(id: string): void {
     this._jsonRecords.delete(id);
     this._geoJsonData.delete(id);
@@ -266,8 +276,11 @@ export class DeckOverlayHost {
       return;
     }
 
+    const getLayer = (id: string) =>
+      this._layers.get(id) ?? this._model.getLayer(id);
+
     this._layerIds = layerIds.filter((id) => {
-      const layer = this._model.getLayer(id);
+      const layer = getLayer(id);
 
       return layer !== undefined && this.isDeckBacked(layer);
     });
@@ -283,11 +296,7 @@ export class DeckOverlayHost {
       log: this._log,
     };
 
-    const layers = buildDeckOverlayLayers(
-      this._layerIds,
-      (id) => this._model.getLayer(id),
-      ctx,
-    );
+    const layers = buildDeckOverlayLayers(this._layerIds, getLayer, ctx);
 
     this._overlay.setProps({ layers: layers as any });
   }
@@ -489,6 +498,7 @@ export class DeckOverlayHost {
   private readonly _onLayerError: (id: string, message: string) => void;
   private _overlay?: MapLibreOverlay;
   private _layerIds: string[] = [];
+  private _layers = new Map<string, IJGISLayer>();
   private _jsonRecords = new Map<string, unknown[]>();
   private _geoJsonData = new Map<string, unknown>();
   private _arrowTables = new Map<string, INativeParquetSource>();

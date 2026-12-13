@@ -35,7 +35,7 @@ import {
 } from '@/src/mainview/mapFeaturesRegistry';
 import { getLayerEditHandler } from '@/src/shared/formbuilder/editbehavior';
 
-import { CommandIDs, icons } from '../constants';
+import { CommandIDs, icons, TEMPORAL_LAYER_TYPES } from '../constants';
 import { isFeatureStoreAvailable } from '../features/feature-store/availability';
 import { launchFollowable, registerFollowDialogs } from '../features/follow';
 import { LayerBrowserWidget } from '../features/layer-browser';
@@ -915,7 +915,7 @@ export function addCommands(
       return (
         Object.keys(selectedLayers).length === 1 &&
         !model.getSource(layerId) &&
-        layerType === 'VectorLayer'
+        TEMPORAL_LAYER_TYPES.includes(layerType)
       );
     },
 

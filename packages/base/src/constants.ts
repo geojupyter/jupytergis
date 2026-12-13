@@ -109,3 +109,5 @@ const iconObject = {
 export const icons = new Map<string, IRegisteredIcon>(
   Object.entries(iconObject),
 );
+
+export const TEMPORAL_LAYER_TYPES = ['VectorLayer', 'ModelLayer'];

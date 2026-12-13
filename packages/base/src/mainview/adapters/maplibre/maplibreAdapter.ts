@@ -1836,6 +1836,7 @@ export class MapLibreAdapter implements IMapAdapter {
     if (orderIndex !== -1) {
       this._layerOrder.splice(orderIndex, 1);
     }
+    this._deckOverlay?.removeLayer(id);
     this._syncDeckOverlay();
   }
 
@@ -1853,6 +1854,7 @@ export class MapLibreAdapter implements IMapAdapter {
         return;
       }
       this._layerVisibility.set(id, layer.visible ?? true);
+      this._deckOverlay.updateLayer(id, layer);
       this._syncDeckOverlay();
       return;
     }
