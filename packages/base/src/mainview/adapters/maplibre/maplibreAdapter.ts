@@ -72,9 +72,10 @@ import {
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
 import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
+import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
-import { debounce, loadFile, resolveGeoTiffUrl, throttle } from '@/src/tools';
+import { debounce, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import { setDeckOverlayHost } from '../../deckOverlayRegistry';
@@ -977,19 +978,23 @@ export class MapLibreAdapter implements IMapAdapter {
     url: string,
     parameters: IGeoTiffSource,
   ): Promise<string> {
-    const resolved = await resolveGeoTiffUrl(
+    const resolved = await resolveGeoTiffSource(
       url,
       this._model,
       parameters.httpHeaders,
     );
-
-    if (resolved.isObjectUrl) {
-      this._objectUrls.set(sourceId, [
-        ...(this._objectUrls.get(sourceId) ?? []),
-        resolved.url,
-      ]);
+    if ('url' in resolved) {
+      return resolved.url;
     }
-    return resolved.url;
+
+    // The COG protocol needs a URL: expose the in-memory file as one, revoked
+    // when the source is removed.
+    const objectUrl = URL.createObjectURL(resolved.blob);
+    this._objectUrls.set(sourceId, [
+      ...(this._objectUrls.get(sourceId) ?? []),
+      objectUrl,
+    ]);
+    return objectUrl;
   }
 
   private _revokeObjectUrls(sourceId: string): void {

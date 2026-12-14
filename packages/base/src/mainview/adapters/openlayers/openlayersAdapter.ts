@@ -148,15 +148,10 @@ import {
   IMapAdapterOptions,
   VIEWPORT_SYNC_INTERVAL,
 } from '@/src/mainview/mapAdapter';
+import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
-import {
-  debounce,
-  getCssVarValue,
-  loadFile,
-  resolveGeoTiffUrl,
-  throttle,
-} from '@/src/tools';
+import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import {
@@ -2713,12 +2708,16 @@ export class OpenLayersAdapter implements IMapAdapter {
             sourceParameters.urls.map(async (sourceInfo) => {
               // Remote URLs go through the proxy; local files are read with
               // range requests on /files/ when possible, otherwise whole.
-              const { url } = await resolveGeoTiffUrl(
+              const resolved = await resolveGeoTiffSource(
                 sourceInfo.url ?? '',
                 this._model,
                 sourceParameters.httpHeaders,
               );
-              return { ...addNoData(sourceInfo), url };
+              // OpenLayers takes either a url or a blob, not both.
+              const info = { ...addNoData(sourceInfo), url: undefined };
+              return 'url' in resolved
+                ? { ...info, url: resolved.url }
+                : { ...info, blob: resolved.blob };
             }),
           );
 

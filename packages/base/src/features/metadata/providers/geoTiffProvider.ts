@@ -1,10 +1,7 @@
-import { IJupyterGISModel } from '@jupytergis/schema';
-import { fromBlob, fromUrl, GeoTIFF, GeoTIFFImage } from 'geotiff';
+import { GeoTIFF, GeoTIFFImage } from 'geotiff';
 
-import { getRangeReadableFileUrl } from '@/src/shared/filesEndpoint';
+import { openGeoTiff } from '@/src/shared/geotiff';
 import { sampleBandRanges } from '@/src/shared/geotiffSampling';
-import { maybeProxied } from '@/src/shared/proxy';
-import { loadFile } from '@/src/tools';
 
 import {
   IBandMetadata,
@@ -26,12 +23,13 @@ export async function geoTiffProvider(
 ): Promise<Partial<ILayerMetadata>> {
   const { model, source } = context;
   const url: string | undefined = source.parameters?.urls?.[0]?.url;
+  const httpHeaders: string | undefined = source.parameters?.httpHeaders;
 
   if (!url) {
     return { notes: ['This source has no GeoTIFF URL.'] };
   }
 
-  const tiff = await openGeoTiff(url, model);
+  const tiff = await openGeoTiff(url, model, httpHeaders);
   const imageCount = await tiff.getImageCount();
   const image = await tiff.getImage(0);
 
@@ -61,41 +59,6 @@ export async function geoTiffProvider(
     ],
     notes: notes.length ? notes : undefined,
   };
-}
-
-/**
- * Open the GeoTIFF the same way the map does, so that local files come from the
- * existing (cached) loader rather than being fetched a second time.
- */
-export async function openGeoTiff(
-  url: string,
-  model: IJupyterGISModel,
-): Promise<GeoTIFF> {
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return await fromUrl(await maybeProxied(url, model));
-  }
-
-  if (url.startsWith('data:')) {
-    return await fromBlob(await (await fetch(url)).blob());
-  }
-
-  // Range requests on /files/ when the server supports them.
-  const filesUrl = await getRangeReadableFileUrl(url, model);
-  if (filesUrl) {
-    return await fromUrl(filesUrl);
-  }
-
-  const loaded = await loadFile({
-    filepath: url,
-    type: 'GeoTiffSource',
-    model,
-  });
-
-  if (!loaded?.file) {
-    throw new Error(`Failed to load GeoTIFF: ${url}`);
-  }
-
-  return await fromBlob(loaded.file);
 }
 
 /**
@@ -155,8 +118,13 @@ function readExtent(image: GeoTIFFImage, sourceProjection?: string) {
 
 /**
  * Per-band description, data type, nodata value and value range.
+ *
+ * Ranges come from the statistics GDAL stores in the file. When some are
+ * missing they are estimated by sampling the file (never reading it whole),
+ * and `statsNote` says so; a band whose range could not be found at all is
+ * left without `minimum`/`maximum`.
  */
-async function readBands(
+export async function readBands(
   tiff: GeoTIFF,
   image: GeoTIFFImage,
 ): Promise<{ bands: IBandMetadata[]; statsNote?: string }> {
@@ -195,13 +163,18 @@ async function readBands(
     return {
       bands,
       statsNote:
-        'This file does not store band statistics, and it is too large to compute them here.',
+        'This file does not store band statistics, and they could not be estimated without reading the whole file.',
     };
   }
 
   for (const band of bands) {
-    const range = sampled[band.band - 1];
-    if (range && (band.minimum === undefined || band.maximum === undefined)) {
+    const range = sampled.ranges[band.band - 1];
+    if (
+      range &&
+      Number.isFinite(range.minimum) &&
+      Number.isFinite(range.maximum) &&
+      (band.minimum === undefined || band.maximum === undefined)
+    ) {
       band.minimum = range.minimum;
       band.maximum = range.maximum;
     }
@@ -210,7 +183,9 @@ async function readBands(
   return {
     bands,
     statsNote:
-      'This file does not store band statistics; the value ranges shown were estimated from a downsampled overview.',
+      sampled.method === 'image'
+        ? 'This file does not store band statistics; the value ranges shown were estimated from a downsampled read of the file.'
+        : 'This file does not store band statistics and has no overviews; the value ranges shown were estimated from a sample of its tiles.',
   };
 }
 

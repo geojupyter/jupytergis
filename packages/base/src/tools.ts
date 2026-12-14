@@ -23,7 +23,6 @@ import {
   IOpenEOConnectionInfo,
 } from '@/src/features/layers/openeo/connection';
 import { DEFAULT_STROKE_WIDTH } from '@/src/features/layers/symbology/colorRampUtils';
-import { getRangeReadableFileUrl } from '@/src/shared/filesEndpoint';
 import { maybeProxied } from '@/src/shared/proxy';
 
 import { getGdal } from './gdal';
@@ -536,48 +535,6 @@ export const loadGeoTiff = async (
     sourceUrl: url,
   };
 };
-
-/**
- * A URL geotiff.js (or a COG reader) can open for a GeoTIFF source URL:
- * remote URLs go through the proxy, local files through the `/files/`
- * endpoint when it supports range requests, and otherwise the file is read
- * whole (data URL or contents API) and exposed as an object URL.
- *
- * `isObjectUrl` tells the caller it owns the URL and should revoke it.
- */
-export async function resolveGeoTiffUrl(
-  url: string,
-  model: IJupyterGISModel,
-  httpHeaders?: string,
-): Promise<{ url: string; isObjectUrl: boolean }> {
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    const proxied = await maybeProxied(url, model, httpHeaders);
-    return {
-      url: new URL(proxied, window.location.href).href,
-      isObjectUrl: false,
-    };
-  }
-
-  if (url.startsWith('data:')) {
-    const blob = await (await fetch(url)).blob();
-    return { url: URL.createObjectURL(blob), isObjectUrl: true };
-  }
-
-  const filesUrl = await getRangeReadableFileUrl(url, model);
-  if (filesUrl) {
-    return { url: filesUrl, isObjectUrl: false };
-  }
-
-  const geotiff = await loadFile({
-    filepath: url,
-    type: 'GeoTiffSource',
-    model,
-  });
-  if (!geotiff?.file) {
-    throw new Error(`Failed to load GeoTIFF: ${url}`);
-  }
-  return { url: URL.createObjectURL(geotiff.file), isObjectUrl: true };
-}
 
 interface IVectorEntry {
   source: Source;

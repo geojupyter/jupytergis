@@ -1,10 +1,10 @@
 import { IJGISLayer, IJupyterGISModel } from '@jupytergis/schema';
-import { fromArrayBuffer, fromUrl } from 'geotiff';
+import { fromArrayBuffer } from 'geotiff';
 import { useEffect, useState } from 'react';
 
 import { openEOTileUrl } from '@/src/features/layers/openeo/connection';
-import { sampleBandRanges } from '@/src/shared/geotiffSampling';
-import { resolveGeoTiffUrl } from '@/src/tools';
+import { readBands } from '@/src/features/metadata/providers/geoTiffProvider';
+import { openGeoTiff } from '@/src/shared/geotiff';
 
 import { getBandInfoFromZarr } from '../zarrBandDiscovery';
 
@@ -18,6 +18,9 @@ export interface IBandRow {
   };
 }
 
+/** Range used for bands whose range is neither stored nor estimated. */
+const DEFAULT_RANGE = { minimum: 0, maximum: 100 };
+
 const useGetBandInfo = (
   model: IJupyterGISModel,
   layer: IJGISLayer | null | undefined,
@@ -25,13 +28,13 @@ const useGetBandInfo = (
   const [bandRows, setBandRows] = useState<IBandRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  // Why some band ranges are estimates or defaults, to show to the user.
+  const [note, setNote] = useState<string | null>(null);
 
   const fetchBandInfo = async () => {
     setLoading(true);
     setError(null);
-
-    // Set when the GeoTIFF had to be read whole into an object URL.
-    let objectUrl: string | undefined;
+    setNote(null);
 
     try {
       const source = model.getSource(layer?.parameters?.source);
@@ -114,72 +117,43 @@ const useGetBandInfo = (
           return;
         }
 
-        const resolved = await resolveGeoTiffUrl(
+        tiff = await openGeoTiff(
           sourceInfo.url,
           model,
           source?.parameters?.httpHeaders,
         );
-        if (resolved.isObjectUrl) {
-          objectUrl = resolved.url;
-        }
-
-        tiff = await fromUrl(resolved.url);
       }
 
-      // Band statistics live in the full resolution image's GDAL metadata.
-      const image = await tiff.getImage(0);
-      const numberOfBands = image.getSamplesPerPixel();
+      const { bands, statsNote } = await readBands(
+        tiff,
+        await tiff.getImage(0),
+      );
 
-      // Pixel ranges, sampled from a small overview only when some band has
-      // no stored statistics. `undefined` when no overview is small enough:
-      // the file is then not read for pixels at all.
-      let sampled: { minimum: number; maximum: number }[] | undefined;
-      let sampledOnce = false;
-
-      const bandsArr: IBandRow[] = [];
-
-      for (let i = 0; i < numberOfBands; i++) {
-        const metadata = image.getGDALMetadata(i) ?? {};
-        let min = parseFloat(metadata['STATISTICS_MINIMUM']);
-        let max = parseFloat(metadata['STATISTICS_MAXIMUM']);
-
-        if (!Number.isFinite(min) || !Number.isFinite(max)) {
-          if (!sampledOnce) {
-            sampledOnce = true;
-            sampled = await sampleBandRanges(tiff);
-            if (!sampled) {
-              console.warn(
-                'No band statistics in this GeoTIFF and no overview small enough to sample. Fallback to default min/max.',
-              );
-            }
-          }
-          min = sampled?.[i]?.minimum ?? NaN;
-          max = sampled?.[i]?.maximum ?? NaN;
-        }
-
-        // fallback
-        if (!Number.isFinite(min) || !Number.isFinite(max)) {
-          min = 0;
-          max = 100;
-        }
-
-        bandsArr.push({
-          band: i + 1,
-          name: `Band ${i + 1}`,
-          stats: {
-            minimum: min,
-            maximum: max,
-          },
-        });
+      const missingRange = bands.some(
+        (b) => b.minimum === undefined || b.maximum === undefined,
+      );
+      if (missingRange) {
+        setNote(
+          `${statsNote ?? 'Some bands have no statistics.'} Bands without a known range use ${DEFAULT_RANGE.minimum}–${DEFAULT_RANGE.maximum}.`,
+        );
+      } else if (statsNote) {
+        setNote(statsNote);
       }
+
+      const bandsArr: IBandRow[] = bands.map((b) => ({
+        band: b.band,
+        name: b.name,
+        colorInterpretation: b.colorInterpretation,
+        stats:
+          b.minimum === undefined || b.maximum === undefined
+            ? { ...DEFAULT_RANGE }
+            : { minimum: b.minimum, maximum: b.maximum },
+      }));
 
       setBandRows(bandsArr);
     } catch (err: any) {
       setError(`Error fetching band info: ${err.message}`);
     } finally {
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
       setLoading(false);
     }
   };
@@ -188,7 +162,7 @@ const useGetBandInfo = (
     void fetchBandInfo();
   }, []);
 
-  return { bandRows, setBandRows, loading, error };
+  return { bandRows, setBandRows, loading, error, note };
 };
 
 export default useGetBandInfo;

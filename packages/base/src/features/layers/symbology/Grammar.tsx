@@ -645,7 +645,7 @@ const Grammar: React.FC<ISymbologyDialogProps> = ({
   );
 
   // For raster layers, expose band_N pseudo-fields derived from band metadata.
-  const { bandRows } = useGetBandInfo(model, layer);
+  const { bandRows, note: bandNote } = useGetBandInfo(model, layer);
 
   const bandStats = React.useMemo(() => {
     const map: Record<number, { min: number; max: number }> = {};
@@ -784,6 +784,9 @@ const Grammar: React.FC<ISymbologyDialogProps> = ({
 
   return (
     <div className="jp-gis-layer-symbology-container">
+      {isRasterLayer && bandNote ? (
+        <p className="m-0 text-xs text-muted-foreground">{bandNote}</p>
+      ) : null}
       {layers.map((uiLayer, i) => (
         <LayerSection
           key={uiLayer.id}
