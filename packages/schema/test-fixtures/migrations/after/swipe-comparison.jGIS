@@ -1,29 +1,38 @@
 {
-  "schemaVersion": "0.7.5",
   "layers": {
     "layer-a": {
       "name": "Layer A",
       "type": "RasterLayer",
       "visible": true,
-      "parameters": { "source": "source-a", "opacity": 1 }
+      "parameters": {
+        "source": "source-a",
+        "opacity": 1
+      }
     },
     "layer-b": {
       "name": "Layer B",
       "type": "RasterLayer",
       "visible": true,
-      "parameters": { "source": "source-b", "opacity": 1 }
+      "parameters": {
+        "source": "source-b",
+        "opacity": 1
+      }
     }
   },
   "sources": {
     "source-a": {
       "name": "Source A",
       "type": "RasterSource",
-      "parameters": { "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png" }
+      "parameters": {
+        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      }
     },
     "source-b": {
       "name": "Source B",
       "type": "RasterSource",
-      "parameters": { "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png" }
+      "parameters": {
+        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      }
     }
   },
   "layerTree": ["layer-a", "layer-b"],
@@ -31,6 +40,10 @@
     "latitude": 0,
     "longitude": 0,
     "zoom": 2,
-    "comparison": { "mode": "swipe", "left": ["layer-a"], "right": ["layer-b"] }
+    "comparison": {
+      "mode": "swipe",
+      "left": ["layer-a"],
+      "right": ["layer-b"]
+    }
   }
 }

@@ -28,6 +28,85 @@ STEPS = [
     ("0.7.4", "0.7.5", v0_7_4_to_v0_7_5.migrate),
 ]
 
+DEFAULT_OVERLAY_CONTENT_WIDTH = "100%"
+DEFAULT_MAP_PANEL_WIDTH = "25%"
+
+
+def _is_unset_width(width: Any) -> bool:
+    return not isinstance(width, str) or width.strip() == ""
+
+
+def _normalize_story_overlays(doc: dict[str, Any]) -> dict[str, Any]:
+    """Load-time story defaults, without a schema bump.
+
+    Unguided stories become guided, and an unset ``overlayContentWidth``
+    becomes 100%. Mirrors ``_normalizeStoryOverlays`` in the TypeScript runner.
+    """
+    stories = doc.get("stories")
+    if not isinstance(stories, dict):
+        return doc
+
+    changed = False
+    next_stories: dict[str, Any] = {}
+
+    for story_id, story in stories.items():
+        if not isinstance(story, dict):
+            next_stories[story_id] = story
+            continue
+
+        next_story = story
+        if story.get("storyType") == "unguided":
+            next_story = {**next_story, "storyType": "guided"}
+            changed = True
+        if _is_unset_width(next_story.get("overlayContentWidth")):
+            next_story = {
+                **next_story,
+                "overlayContentWidth": DEFAULT_OVERLAY_CONTENT_WIDTH,
+            }
+            changed = True
+
+        next_stories[story_id] = next_story
+
+    return {**doc, "stories": next_stories} if changed else doc
+
+
+def _normalize_map_panel_widths(doc: dict[str, Any]) -> dict[str, Any]:
+    """Load-time default of 25% for the panel width of map story segments.
+
+    Mirrors ``_normalizeMapPanelWidths`` in the TypeScript runner.
+    """
+    layers = doc.get("layers")
+    if not isinstance(layers, dict):
+        return doc
+
+    changed = False
+    next_layers: dict[str, Any] = {}
+
+    for layer_id, layer in layers.items():
+        is_segment = (
+            isinstance(layer, dict) and layer.get("type") == "StorySegmentLayer"
+        )
+        parameters = layer.get("parameters") if is_segment else None
+        content = parameters.get("content") if isinstance(parameters, dict) else None
+        if (
+            not isinstance(content, dict)
+            or content.get("contentMode") not in (None, "map")
+            or not _is_unset_width(content.get("panelWidth"))
+        ):
+            next_layers[layer_id] = layer
+            continue
+
+        next_layers[layer_id] = {
+            **layer,
+            "parameters": {
+                **parameters,
+                "content": {**content, "panelWidth": DEFAULT_MAP_PANEL_WIDTH},
+            },
+        }
+        changed = True
+
+    return {**doc, "layers": next_layers} if changed else doc
+
 
 def migrate(doc: dict[str, Any], to_version: str | None = None) -> dict[str, Any]:
     """Apply all necessary migration steps to bring *doc* up to *to_version*.
@@ -54,5 +133,8 @@ def migrate(doc: dict[str, Any], to_version: str | None = None) -> dict[str, Any
             result = fn(result)
             result["schemaVersion"] = to_v
             current = Version(to_v)
+
+    for normalize in (_normalize_story_overlays, _normalize_map_panel_widths):
+        result = normalize(result)
 
     return result
