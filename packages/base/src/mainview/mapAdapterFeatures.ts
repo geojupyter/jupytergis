@@ -5,7 +5,6 @@ import type {
   LayerType,
   SourceType,
   IMapAdapterType,
-  IVectorTileSource,
 } from '@jupytergis/schema';
 
 import type { IJupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
@@ -22,7 +21,6 @@ export interface IMapAdapterFeatures {
   readonly clusterSymbology: boolean;
   readonly zoomRangeSymbology: boolean;
   readonly customProjections: boolean;
-  readonly requiresVectorTileSourceLayer: boolean;
 }
 
 export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
@@ -68,7 +66,6 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
   clusterSymbology: false,
   zoomRangeSymbology: false,
   customProjections: false,
-  requiresVectorTileSourceLayer: true,
 };
 
 export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
@@ -114,7 +111,6 @@ export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   clusterSymbology: true,
   zoomRangeSymbology: true,
   customProjections: true,
-  requiresVectorTileSourceLayer: false,
 };
 
 /**
@@ -131,15 +127,6 @@ export function getUnsupportedReason(
 
   if (source && !features.sources[source.type]) {
     return `${features.name} does not support ${source.type} sources.`;
-  }
-
-  if (
-    features.requiresVectorTileSourceLayer &&
-    layer.type === 'VectorTileLayer' &&
-    source?.type === 'VectorTileSource' &&
-    !(source.parameters as IVectorTileSource)?.sourceLayer
-  ) {
-    return `${features.name} needs a source layer name to draw vector tiles. Set "Source layer" on the vector tile source.`;
   }
 
   return undefined;
