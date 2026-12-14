@@ -809,15 +809,11 @@ function getComparedSide(
   layerId: string,
   model: IJupyterGISModel | undefined,
 ): ComparedSide {
-  const layers = model?.getComparison()?.layers;
+  const comparison = model?.getComparison();
 
-  if (!layers) {
-    return null;
-  }
-
-  if (layers[0] === layerId) {
+  if (comparison?.left.includes(layerId)) {
     return 'left';
-  } else if (layers[1] === layerId) {
+  } else if (comparison?.right.includes(layerId)) {
     return 'right';
   } else {
     return null;

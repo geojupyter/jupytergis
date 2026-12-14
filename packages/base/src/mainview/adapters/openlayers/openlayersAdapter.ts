@@ -1221,8 +1221,7 @@ export class OpenLayersAdapter implements IMapAdapter {
   }
 
   /**
-   * Clip the first compared layer to the left of a vertical divider and the
-   * second to the right.
+   * Clip the compared layers to their side of a vertical divider.
    *
    * The clip is applied to the container elements OpenLayers renders each
    * layer into, because that is the only clip every renderer honours: setting
@@ -1256,19 +1255,25 @@ export class OpenLayersAdapter implements IMapAdapter {
     }
 
     const splitPercent = Math.min(100, Math.max(0, comparison.position * 100));
-    const [left, right] = comparison.layers;
-
-    setClipPath(viewport, left, `inset(0 ${100 - splitPercent}% 0 0)`);
-    setClipPath(viewport, right, `inset(0 0 0 ${splitPercent}%)`);
+    for (const layerId of comparison.left) {
+      setClipPath(viewport, layerId, `inset(0 ${100 - splitPercent}% 0 0)`);
+    }
+    for (const layerId of comparison.right) {
+      setClipPath(viewport, layerId, `inset(0 0 0 ${splitPercent}%)`);
+    }
   }
 
   private _unclipComparedLayers(): void {
     const viewport = this._map?.getViewport();
 
-    for (const layerId of this._comparison?.layers ?? []) {
-      if (viewport) {
-        setClipPath(viewport, layerId, '');
-      }
+    const comparison = this._comparison;
+
+    if (!viewport || !comparison) {
+      return;
+    }
+
+    for (const layerId of [...comparison.left, ...comparison.right]) {
+      setClipPath(viewport, layerId, '');
     }
   }
 

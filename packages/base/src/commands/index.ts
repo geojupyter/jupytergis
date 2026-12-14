@@ -1797,9 +1797,13 @@ export function addCommands(
         return;
       }
 
+      // Keep the divider where it is when switching the compared layers.
+      const position = model.getComparison()?.position;
       model.setComparison({
         mode: 'swipe',
-        layers: [layerIdLeft, layerIdRight],
+        left: [layerIdLeft],
+        right: [layerIdRight],
+        ...(position !== undefined ? { position } : {}),
       });
       commands.notifyCommandChanged(CommandIDs.stopComparing);
     },
@@ -3223,9 +3227,13 @@ namespace Private {
   export function isSelectedLayerCompared(tracker: JupyterGISTracker): boolean {
     const model = tracker.currentWidget?.model;
     const layerId = getSelectedLayerId(model);
-    const current = model?.getComparison()?.layers;
+    const comparison = model?.getComparison();
 
-    return !!layerId && !!current && current.includes(layerId);
+    return (
+      !!layerId &&
+      !!comparison &&
+      (comparison.left.includes(layerId) || comparison.right.includes(layerId))
+    );
   }
 
   /** The given or selected layer, when its type has a `declutter` parameter. */
