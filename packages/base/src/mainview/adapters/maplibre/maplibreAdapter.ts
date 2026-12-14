@@ -45,6 +45,7 @@ import type {
 } from 'geojson';
 import {
   addProtocol,
+  CustomLayerInterface,
   FullscreenControl,
   GeoJSONSource,
   IControl,
@@ -81,6 +82,7 @@ import { setDeckOverlayHost } from '../../deckOverlayRegistry';
 import {
   IMapAdapter,
   IMapAdapterOptions,
+  IMapLayerComparison,
   IMapProjection,
   VIEWPORT_SYNC_INTERVAL,
 } from '../../mapAdapter';
@@ -120,6 +122,32 @@ const registerProtocol = (): void => {
 };
 
 const IDENTIFY_HIT_TOLERANCE = 5;
+
+/**
+ * A custom layer that draws nothing: it limits what the layers above it draw
+ * to `box` (drawing-buffer pixels), or lifts that limit when `box` is null.
+ */
+function scissorLayer(
+  id: string,
+  box: (gl: WebGL2RenderingContext) => [number, number, number, number] | null,
+): CustomLayerInterface {
+  return {
+    id,
+    type: 'custom',
+    // A 3D layer keeps the layers above it out of MapLibre's opaque pass,
+    // which runs top to bottom and would draw them before the box is set.
+    renderingMode: '3d',
+    render: (gl) => {
+      const scissor = box(gl);
+      if (scissor) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(...scissor);
+      } else {
+        gl.disable(gl.SCISSOR_TEST);
+      }
+    },
+  };
+}
 
 interface IMapClickEvent {
   point: { x: number; y: number };
@@ -857,7 +885,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     // Remember where each dependent sits in the style: the first style layer
     // above it that is not itself being rebuilt.
-    const styleIds = this._map.getStyle().layers.map((l) => l.id);
+    const styleIds = this._map.getLayersOrder();
     const dependentSubIds = new Set(
       dependentIds.flatMap((layerId) => this._layerSubIds.get(layerId) ?? []),
     );
@@ -1142,7 +1170,7 @@ export class MapLibreAdapter implements IMapAdapter {
     sourceId: string,
     layer: IJGISLayer,
   ): void {
-    const ids = this._map.getStyle().layers.map((l) => l.id);
+    const ids = this._map.getLayersOrder();
     const beforeId = ids[ids.indexOf(id) + 1];
     const visible = layer.visible ?? true;
     const parameters = layer.parameters as IGeoTiffLayer;
@@ -1942,7 +1970,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
         if (Array.isArray(params.symbologyState?.layers)) {
           // Same as OL's _syncGrammarSubLayers: recompile and swap, keep z-position.
-          const ids = this._map.getStyle().layers.map((l) => l.id);
+          const ids = this._map.getLayersOrder();
           const beforeId = ids[ids.indexOf(subIds[subIds.length - 1]) + 1];
           for (const subId of subIds) {
             this._map.removeLayer(subId);
@@ -2092,6 +2120,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     // 🍝 bug fix for the layer-order bug fix: moveLayer leaves Terra Draw under the basemap
     this._raiseTerraDrawLayers();
+    this._placeComparisonClips();
   }
 
   private _raiseTerraDrawLayers(): void {
@@ -2719,8 +2748,81 @@ export class MapLibreAdapter implements IMapAdapter {
     this._model.updateLayerViewState(layerId, view);
   }
 
-  setLayerComparison(): void {
-    this._notImplemented('setLayerComparison');
+  /**
+   * Clip the first compared layer to the left of a vertical divider and the
+   * second to the right.
+   *
+   * MapLibre draws every layer into one canvas, so each compared layer is
+   * wrapped in scissor layers instead.
+   */
+  setLayerComparison(comparison: IMapLayerComparison | null): void {
+    const layersChanged =
+      comparison?.layers.join() !== this._comparison?.layers.join();
+    this._comparison = comparison;
+    if (layersChanged) {
+      this._placeComparisonClips();
+    }
+    this._map.triggerRepaint();
+  }
+
+  private _placeComparisonClips(): void {
+    for (const side of ['left', 'right']) {
+      for (const part of ['start', 'end', 'reset']) {
+        if (this._map.getLayer(`jgis-${side}-clip-${part}`)) {
+          this._map.removeLayer(`jgis-${side}-clip-${part}`);
+        }
+      }
+    }
+
+    this._comparison?.layers.forEach((layerId, index) => {
+      const order = this._map.getLayersOrder();
+      const positions = (this._layerSubIds.get(layerId) ?? [])
+        .map((subId) => order.indexOf(subId))
+        .filter((position) => position >= 0);
+      if (!positions.length) {
+        return;
+      }
+
+      const side = index === 0 ? 'left' : 'right';
+      const start = scissorLayer(`jgis-${side}-clip-start`, (gl) => {
+        // Terrain draws layers into tile textures first, where the box would
+        // cut them in the wrong place.
+        if (this._map.getTerrain()) {
+          this._notImplemented('setLayerComparison with 3D terrain');
+          return null;
+        }
+        const position = this._comparison?.position ?? 0;
+        const split = Math.round(
+          Math.min(1, Math.max(0, position)) * gl.drawingBufferWidth,
+        );
+        return index === 0
+          ? [0, 0, split, gl.drawingBufferHeight]
+          : [split, 0, gl.drawingBufferWidth - split, gl.drawingBufferHeight];
+      });
+      const end = scissorLayer(`jgis-${side}-clip-end`, () => null);
+      const above = order[Math.max(...positions) + 1];
+
+      this._map.addLayer(start, order[Math.min(...positions)]);
+      this._map.addLayer(end, above);
+
+      // MapLibre keeps a source's tile masks until a layer of another source
+      // draws its own, and masks drawn inside the scissor box would hide the
+      // next layer of the same source outside of it.
+      if (!this._map.getSource('jgis-clip-reset')) {
+        this._map.addSource('jgis-clip-reset', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+      }
+      this._map.addLayer(
+        {
+          id: `jgis-${side}-clip-reset`,
+          type: 'line',
+          source: 'jgis-clip-reset',
+        },
+        above,
+      );
+    });
   }
 
   handleLocationIndicatorToggled(): void {
@@ -2864,6 +2966,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _terrainLayerId: string | null = null;
   private _layerSubIds = new Map<string, string[]>();
   private _layerOrder: string[] = [];
+  private _comparison: IMapLayerComparison | null = null;
   private _pendingZoomLayerId: string | null = null;
   private _warnedOnce = new Set<string>();
   private _callbacks?: IMapAdapterOptions['callbacks'];
