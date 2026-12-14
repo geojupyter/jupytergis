@@ -56,6 +56,7 @@ import {
   RasterTileSource,
   ScaleControl,
   setWorkerUrl,
+  getVersion,
   MapGeoJSONFeature,
 } from 'maplibre-gl';
 import { FeatureLike } from 'ol/Feature';
@@ -63,6 +64,7 @@ import { transformExtent } from 'ol/proj';
 import proj4 from 'proj4';
 
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
+import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/mapLibreDrawToolController';
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
 import {
   grammarToMapLibreLayers,
@@ -116,32 +118,6 @@ const registerProtocol = (): void => {
   cogProtocolRegistred = true;
 };
 
-const noop = () => {
-  // Drawing is not supported by the MapLibre adapter yet.
-};
-
-const NOOP_DRAW_TOOL: IDrawToolAdapter = {
-  get currentDrawLayerId() {
-    return undefined;
-  },
-
-  get currentDrawSourceId() {
-    return undefined;
-  },
-
-  handleGeometryTypeChange: noop,
-  enterLayer: noop,
-  leaveDrawMode: noop,
-  deleteAtCoordinate: () => false,
-  deleteSelectedFeatures: () => false,
-  toggleDeleteMode: noop,
-  getFeatureAtCoordinate: () => undefined,
-  updateFeatureAttributes: () => false,
-  hasFeatureAtCoordinate: () => false,
-  setDrawLayerId: noop,
-  handleViewProjectionChanged: noop,
-};
-
 const IDENTIFY_HIT_TOLERANCE = 5;
 
 interface IMapClickEvent {
@@ -162,7 +138,14 @@ export class MapLibreAdapter implements IMapAdapter {
   constructor(model: IJupyterGISModel) {
     this._model = model;
     this._loadingLayers = new Set();
-    this._drawTool = NOOP_DRAW_TOOL;
+    this._drawTool = new MapLibreDrawToolController({
+      getMap: () => this._map,
+      getModel: () => this._model,
+      onDrawLayerIdChange: (layerId) =>
+        this._callbacks?.onDrawLayerIdChange?.(layerId),
+      onDrawGeometryLabelChange: (label) =>
+        this._callbacks?.onDrawGeometryLabelChange?.(label),
+    });
   }
 
   async initialize(
@@ -205,12 +188,15 @@ export class MapLibreAdapter implements IMapAdapter {
     // at a real served copy instead (copied into the labextension static
     // folder at build time, see the cp:maplibreworker script). The worker
     // imports ./maplibre-gl-shared.mjs, so that file must sit beside it.
-    setWorkerUrl(
-      new URL(
-        `${PageConfig.getOption('fullLabextensionsUrl')}/@jupytergis/jupytergis-core/static/maplibre-gl-worker.mjs`,
-        window.location.href,
-      ).href,
+    // MapLibre's own worker URL adds ?v=<version> so a cached worker from an
+    // older release is not reused. That older worker serializes
+    // StructArrayLayout2i4ub8, which 6.19 no longer registers.
+    const versionedWorkerUrl = new URL(
+      `${PageConfig.getOption('fullLabextensionsUrl')}/@jupytergis/jupytergis-core/static/maplibre-gl-worker.mjs`,
+      window.location.href,
     );
+    versionedWorkerUrl.searchParams.set('v', getVersion());
+    setWorkerUrl(versionedWorkerUrl.href);
 
     this._map = new MlMap({
       container: target,
@@ -262,6 +248,7 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   destroy(): void {
+    this._drawTool.stop();
     this.unregisterMap();
     this._model.uiStateChanged.disconnect(this._onMapViewChanged);
 
@@ -2076,25 +2063,34 @@ export class MapLibreAdapter implements IMapAdapter {
       .flatMap((layerId) => this._layerSubIds.get(layerId) ?? [])
       .filter((subId) => this._map.getLayer(subId));
 
-    if (desired.length === 0) {
-      return;
+    if (desired.length > 0) {
+      const wanted = new Set(desired);
+      const current = this._map
+        .getStyle()
+        .layers.map((styleLayer) => styleLayer.id)
+        .filter((styleId) => wanted.has(styleId));
+      let start = 0;
+
+      while (start < desired.length && current[start] === desired[start]) {
+        start++;
+      }
+
+      if (start < desired.length) {
+        for (const subId of desired.slice(start)) {
+          this._map.moveLayer(subId);
+        }
+      }
     }
 
-    const wanted = new Set(desired);
-    const current = this._map
-      .getStyle()
-      .layers.map((styleLayer) => styleLayer.id)
-      .filter((styleId) => wanted.has(styleId));
-    let start = 0;
-    while (start < desired.length && current[start] === desired[start]) {
-      start++;
-    }
-    if (start === desired.length) {
-      return;
-    }
+    // 🍝 bug fix for the layer-order bug fix: moveLayer leaves Terra Draw under the basemap
+    this._raiseTerraDrawLayers();
+  }
 
-    for (const subId of desired.slice(start)) {
-      this._map.moveLayer(subId);
+  private _raiseTerraDrawLayers(): void {
+    for (const layer of this._map.getStyle().layers) {
+      if (layer.id.startsWith('td-')) {
+        this._map.moveLayer(layer.id);
+      }
     }
   }
 
@@ -2773,7 +2769,14 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   handleDrawModeChanged(isDrawing: boolean): void {
-    this._notImplemented('handleDrawModeChanged', isDrawing);
+    if (isDrawing) {
+      this._drawTool.start();
+      this._map.setRenderWorldCopies(false);
+
+      return;
+    }
+
+    this._map.setRenderWorldCopies(true);
   }
 
   clearHighlightIfNotIdentifying(): void {
@@ -2829,7 +2832,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _model: IJupyterGISModel;
   private _deckOverlay?: DeckOverlayHost;
   private _mainViewId?: string;
-  private _drawTool: IDrawToolAdapter;
+  private _drawTool: MapLibreDrawToolController;
   private _mapKey?: string;
   private _loggerRegistry?: ILoggerRegistry;
   private _navigationControl?: NavigationControl;
