@@ -269,8 +269,7 @@
         "mapAdapter": {
           "type": "string",
           "title": "IMapAdapterType",
-          "description": "The map adapter to use rendering the map.",
-          "enum": ["openlayers", "maplibre"]
+          "description": "The map adapter to use rendering the map."
         },
         "latitude": {
           "type": "number",

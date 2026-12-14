@@ -1098,7 +1098,9 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     const requestedType =
       this._model.getOptions().mapAdapter ?? DEFAULT_MAP_ADAPTER;
     if (requestedType !== this._mapAdapterType) {
-      void this._remountMap(requestedType);
+      if (this.props.mapAdapterRegistry.get(requestedType)) {
+        void this._remountMap(requestedType);
+      }
       return;
     }
 

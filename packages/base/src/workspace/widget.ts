@@ -5,7 +5,7 @@ import {
   IJupyterGISModel,
   IJupyterGISOutputWidget,
 } from '@jupytergis/schema';
-import { MainAreaWidget } from '@jupyterlab/apputils';
+import { MainAreaWidget, showErrorMessage } from '@jupyterlab/apputils';
 import { ConsolePanel, IConsoleTracker } from '@jupyterlab/console';
 import { DocumentWidget } from '@jupyterlab/docregistry';
 import type { ILoggerRegistry } from '@jupyterlab/logconsole';
@@ -18,7 +18,7 @@ import { IStateDB } from '@jupyterlab/statedb';
 import { CommandRegistry } from '@lumino/commands';
 import { JSONValue } from '@lumino/coreutils';
 import { Message, MessageLoop } from '@lumino/messaging';
-import { ISignal, Signal } from '@lumino/signaling';
+import { ISignal } from '@lumino/signaling';
 import { SplitPanel, Widget } from '@lumino/widgets';
 
 import { ConsoleView } from '../features/console';
@@ -133,6 +133,14 @@ export class JupyterGISPanel extends SplitPanel {
     const readyPromise = model.sharedModel.initialSyncReady;
 
     void readyPromise.then(async () => {
+      if (!this._checkMapAdapter(model)) {
+        return;
+      }
+      model.sharedOptionsChanged.connect((_, changes) => {
+        if (changes.has('mapAdapter')) {
+          this._checkMapAdapter(model);
+        }
+      }, this);
       this._initModel({ model, commandRegistry });
       if (this._state) {
         const stored = await this._state.fetch(
@@ -147,6 +155,20 @@ export class JupyterGISPanel extends SplitPanel {
 
       this._initView(formSchemaRegistry, annotationModel, loggerRegistry);
     });
+  }
+
+  private _checkMapAdapter(model: IJupyterGISModel): boolean {
+    const { mapAdapter } = model.getOptions();
+    if (!mapAdapter || this._mapAdapterRegistry.get(mapAdapter)) {
+      return true;
+    }
+    if (!this.isDisposed) {
+      void showErrorMessage(
+        'Cannot open the map',
+        `Map renderer "${mapAdapter}" is not installed.`,
+      ).then(() => this.dispose());
+    }
+    return false;
   }
 
   _initModel(options: {
@@ -207,8 +229,7 @@ export class JupyterGISPanel extends SplitPanel {
     if (this._consoleView) {
       this._consoleView.dispose();
     }
-    Signal.clearData(this);
-    this._mainViewModel.dispose();
+    this._mainViewModel?.dispose();
     super.dispose();
   }
 
