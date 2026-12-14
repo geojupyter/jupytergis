@@ -498,8 +498,10 @@
   right: 0.125rem;
 }
 
-.jgis-controls-toolbar > .maplibregl-ctrl-group:last-child {
-  align-self: flex-start;
+.jgis-map-controls {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
   margin-left: auto;
   margin-right: 0.1rem;
   margin-bottom: 0.1rem;

@@ -57,6 +57,7 @@ import {
   ScaleControl,
   setWorkerUrl,
   MapGeoJSONFeature,
+  TerrainControl,
 } from 'maplibre-gl';
 import { FeatureLike } from 'ol/Feature';
 import { transformExtent } from 'ol/proj';
@@ -227,17 +228,22 @@ export class MapLibreAdapter implements IMapAdapter {
     });
     (window as any).mapDebug = this._map;
     this._scaleControl = new ScaleControl({});
-    this._mountControl(this._scaleControl);
+    this._mountControl(this._scaleControl, 'jgis-scale-control');
 
     this._fullscreenControl = new FullscreenControl({});
-    this._mountControl(this._fullscreenControl);
+    this._mountControl(this._fullscreenControl, 'jgis-fullscreen-control');
+
+    this._mapControls = document.createElement('div');
+    this._mapControls.className = 'jgis-map-controls';
+
+    this._controlsTarget?.appendChild(this._mapControls);
 
     if (zoomButtonsEnabled) {
       this._navigationControl = new NavigationControl({
         showCompass: true,
         visualizePitch: true,
       });
-      this._mountControl(this._navigationControl);
+      this._mountControl(this._navigationControl, 'jgis-navigation-control', this._mapControls);
     }
 
     this._setupViewEvents();
@@ -272,6 +278,7 @@ export class MapLibreAdapter implements IMapAdapter {
     const controls: Array<IControl | undefined> = [
       this._scaleControl,
       this._fullscreenControl,
+      this._terrainControl,
       this._presentationHadNavigationControl
         ? undefined
         : this._navigationControl,
@@ -280,6 +287,7 @@ export class MapLibreAdapter implements IMapAdapter {
     this._scaleControl = undefined;
     this._fullscreenControl = undefined;
     this._navigationControl = undefined;
+    this._terrainControl = undefined;
     this._map?.remove();
   }
 
@@ -619,9 +627,9 @@ export class MapLibreAdapter implements IMapAdapter {
                 feature.id !== undefined
                   ? `${features.sourceLayer ?? sourceLayer}:${feature.id}`
                   : `${features.sourceLayer ?? sourceLayer}:${JSON.stringify([
-                      feature.geometry,
-                      feature.properties,
-                    ])}`;
+                    feature.geometry,
+                    feature.properties,
+                  ])}`;
 
               featureMap.set(featureId || `${sourceLayer}:${index}`, {
                 getProperties: () => feature.properties ?? {},
@@ -780,7 +788,8 @@ export class MapLibreAdapter implements IMapAdapter {
   removeSource(id: string): void {
     const terrainSourceId = this._terrainSourceIdFor(id);
     if (this._map.getSource(terrainSourceId)) {
-      if (this._map.getTerrain()?.source === terrainSourceId) {
+      if (this._terrainControl?.options.source === terrainSourceId ||
+        this._map.getTerrain()?.source === terrainSourceId) {
         this._clearTerrain();
       }
       this._map.removeSource(terrainSourceId);
@@ -881,7 +890,7 @@ export class MapLibreAdapter implements IMapAdapter {
         this._callbacks?.onLayerError?.(
           layerId,
           this._sourceErrors.get(sourceId) ??
-            `Source "${source.name ?? sourceId}" could not be reloaded.`,
+          `Source "${source.name ?? sourceId}" could not be reloaded.`,
         );
       }
       return;
@@ -1073,14 +1082,14 @@ export class MapLibreAdapter implements IMapAdapter {
     setOpenEOColorFunction(
       tilesUrl,
       state &&
-        compileCogColorFunction(state, {
-          normalize: false,
-          onWarn: (message) =>
-            this._log(
-              'warning',
-              `MapLibreAdapter: OpenEO layer "${layer.name}": ${message}`,
-            ),
-        }),
+      compileCogColorFunction(state, {
+        normalize: false,
+        onWarn: (message) =>
+          this._log(
+            'warning',
+            `MapLibreAdapter: OpenEO layer "${layer.name}": ${message}`,
+          ),
+      }),
     );
   }
 
@@ -1580,7 +1589,7 @@ export class MapLibreAdapter implements IMapAdapter {
         this._callbacks?.onLayerError?.(
           id,
           this._sourceErrors.get(sourceId) ??
-            `Source "${source.name ?? sourceId}" could not be added.`,
+          `Source "${source.name ?? sourceId}" could not be added.`,
         );
         return;
       }
@@ -1638,7 +1647,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._callbacks?.onLayerError?.(
         id,
         this._sourceErrors.get(sourceId) ??
-          `Source "${source.name ?? sourceId}" could not be added.`,
+        `Source "${source.name ?? sourceId}" could not be added.`,
       );
       return;
     }
@@ -1889,7 +1898,7 @@ export class MapLibreAdapter implements IMapAdapter {
           // Opacity drags also land here; only repaint for a style change.
           const styleChanged =
             JSON.stringify(previous?.symbologyState) !==
-              JSON.stringify(next.symbologyState) ||
+            JSON.stringify(next.symbologyState) ||
             JSON.stringify(previous?.color) !== JSON.stringify(next.color);
 
           if (styleChanged) {
@@ -2043,9 +2052,13 @@ export class MapLibreAdapter implements IMapAdapter {
     this._deckOverlay?.syncLayers(this._layerOrder);
   }
 
-  private _mountControl(control: IControl): void {
+  private _mountControl(control: IControl, className?: string, target?: HTMLElement,): void {
     if (this._controlsTarget) {
-      this._controlsTarget.appendChild(control.onAdd(this._map));
+      const element = control.onAdd(this._map);
+      if (className) {
+        element.classList.add(className);
+      }
+      (target ?? this._controlsTarget).appendChild(element);
     } else {
       this._map.addControl(control);
     }
@@ -2115,6 +2128,8 @@ export class MapLibreAdapter implements IMapAdapter {
     exaggeration: number,
     visible: boolean,
   ): void {
+    // If the JupyterGIS terrain layer becomes hidden, remove
+    // the terrain effect and its toggle control.
     if (!visible) {
       if (this._terrainLayerId === layerId) {
         this._clearTerrain();
@@ -2145,18 +2160,49 @@ export class MapLibreAdapter implements IMapAdapter {
     }
 
     const wasActive = this._terrainLayerId === layerId;
-    this._map.setTerrain({ source: terrainSourceId, exaggeration });
+
+    // Create the built-in TerrainControl once the DEM source exists.
+    if (!this._terrainControl) {
+      this._terrainControl = new TerrainControl({
+        source: terrainSourceId,
+        exaggeration,
+      });
+
+      this._mountControl(this._terrainControl, 'jgis-terrain-control', this._mapControls);
+    } else {
+      // Update the configuration used when the user enables terrain.
+      this._terrainControl.options = {
+        source: terrainSourceId,
+        exaggeration,
+      };
+    }
+
     this._terrainLayerId = layerId;
 
-    // Terrain looks flat from straight above, so tilt when first enabled,
-    // unless a camera move (e.g. a story segment) is already running.
+    if (!wasActive || this._map.getTerrain()) {
+      this._map.setTerrain({
+        source: terrainSourceId,
+        exaggeration,
+      });
+    }
+
+    // Tilt the map when terrain is first enabled.
     if (!wasActive && this._map.getPitch() === 0 && !this._map.isMoving()) {
-      this._map.easeTo({ pitch: 60, duration: 800 });
+      this._map.easeTo({
+        pitch: 60,
+        duration: 800,
+      });
     }
   }
 
   private _clearTerrain(): void {
     this._map.setTerrain(null);
+
+    if (this._terrainControl) {
+      this._unmountControl(this._terrainControl);
+      this._terrainControl = undefined;
+    }
+
     this._terrainLayerId = null;
   }
 
@@ -2502,8 +2548,8 @@ export class MapLibreAdapter implements IMapAdapter {
       case 'MarkerSource': {
         const coords = (
           this._model.getSource(sourceId)?.parameters as
-            | IMarkerSource
-            | undefined
+          | IMarkerSource
+          | undefined
         )?.feature?.coords;
         if (!coords) {
           return undefined;
@@ -2859,6 +2905,8 @@ export class MapLibreAdapter implements IMapAdapter {
   private _scaleControl?: ScaleControl;
   private _highlight?: MapLibreHighlight;
   private _fullscreenControl?: FullscreenControl;
+  private _terrainControl?: TerrainControl;
+  private _mapControls?: HTMLDivElement;
   private _sourceDataHandlers = new Map<
     string,
     (e: MapSourceDataEvent) => void
