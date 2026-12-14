@@ -1,4 +1,5 @@
 export * from './features/annotations';
+export * from './features/draw-tool';
 export * from './features/feature-store/availability';
 export * from './features/processing/serverProcessing';
 export * from './commands/about';
