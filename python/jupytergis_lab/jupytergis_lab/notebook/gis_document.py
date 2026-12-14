@@ -497,7 +497,7 @@ class GISDocument(CommWidget):
 
         ``None`` means the front end's default renderer is used.
         """
-        return self._options.get("mapAdapter")
+        return cast("str | None", self._options.get("mapAdapter"))
 
     @map_adapter.setter
     def map_adapter(self, value: str | None) -> None:

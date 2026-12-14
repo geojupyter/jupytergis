@@ -11,7 +11,6 @@ import type {
   IMapAdapterType,
   JgisCoordinates,
 } from '@jupytergis/schema';
-import { Notification } from '@jupyterlab/apputils';
 import { ILoggerRegistry } from '@jupyterlab/logconsole';
 import type { Feature as GeoJSONFeature, Geometry } from 'geojson';
 
@@ -217,16 +216,9 @@ export async function createMapAdapter(
   model: IJupyterGISModel,
   registry: IJupyterGISMapAdapterRegistry,
 ): Promise<IMapAdapter> {
-  let registration = registry.get(type);
+  const registration = registry.get(type);
   if (!registration) {
-    registration = registry.get(DEFAULT_MAP_ADAPTER);
-    if (!registration) {
-      throw new Error(`Unknown map adapter type: ${JSON.stringify(type)}`);
-    }
-    Notification.warning(
-      `Map renderer "${type}" is not available, using ${registration.features.name} instead.`,
-      { autoClose: 5000 },
-    );
+    throw new Error(`Unknown map adapter type: ${JSON.stringify(type)}`);
   }
   const Adapter = await registration.load();
   return new Adapter(model);
