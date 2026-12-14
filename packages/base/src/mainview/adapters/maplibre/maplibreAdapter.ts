@@ -72,6 +72,7 @@ import {
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
 import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
+import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
@@ -977,28 +978,18 @@ export class MapLibreAdapter implements IMapAdapter {
     url: string,
     parameters: IGeoTiffSource,
   ): Promise<string> {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      const proxied = await maybeProxied(
-        url,
-        this._model,
-        parameters.httpHeaders,
-      );
-      return new URL(proxied, window.location.href).href;
+    const resolved = await resolveGeoTiffSource(
+      url,
+      this._model,
+      parameters.httpHeaders,
+    );
+    if ('url' in resolved) {
+      return resolved.url;
     }
 
-    let blob: Blob;
-    if (url.startsWith('data:')) {
-      blob = await (await fetch(url)).blob();
-    } else {
-      const geotiff = await loadFile({
-        filepath: url,
-        type: 'GeoTiffSource',
-        model: this._model,
-      });
-      blob = geotiff.file;
-    }
-
-    const objectUrl = URL.createObjectURL(blob);
+    // The COG protocol needs a URL: expose the in-memory file as one, revoked
+    // when the source is removed.
+    const objectUrl = URL.createObjectURL(resolved.blob);
     this._objectUrls.set(sourceId, [
       ...(this._objectUrls.get(sourceId) ?? []),
       objectUrl,

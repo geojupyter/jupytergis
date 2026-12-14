@@ -1,10 +1,10 @@
 import { IJGISLayer, IJupyterGISModel } from '@jupytergis/schema';
-import { fromArrayBuffer, fromUrl, fromBlob } from 'geotiff';
+import { fromArrayBuffer } from 'geotiff';
 import { useEffect, useState } from 'react';
 
 import { openEOTileUrl } from '@/src/features/layers/openeo/connection';
-import { maybeProxied } from '@/src/shared/proxy';
-import { loadFile } from '@/src/tools';
+import { readBands } from '@/src/features/metadata/providers/geoTiffProvider';
+import { openGeoTiff } from '@/src/shared/geotiff';
 
 import { getBandInfoFromZarr } from '../zarrBandDiscovery';
 
@@ -18,6 +18,9 @@ export interface IBandRow {
   };
 }
 
+/** Range used for bands whose range is neither stored nor estimated. */
+const DEFAULT_RANGE = { minimum: 0, maximum: 100 };
+
 const useGetBandInfo = (
   model: IJupyterGISModel,
   layer: IJGISLayer | null | undefined,
@@ -25,10 +28,13 @@ const useGetBandInfo = (
   const [bandRows, setBandRows] = useState<IBandRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  // Why some band ranges are estimates or defaults, to show to the user.
+  const [note, setNote] = useState<string | null>(null);
 
   const fetchBandInfo = async () => {
     setLoading(true);
     setError(null);
+    setNote(null);
 
     try {
       const source = model.getSource(layer?.parameters?.source);
@@ -111,114 +117,38 @@ const useGetBandInfo = (
           return;
         }
 
-        const isRemote =
-          sourceInfo.url.startsWith('http://') ||
-          sourceInfo.url.startsWith('https://');
-
-        if (isRemote) {
-          const url = await maybeProxied(
-            sourceInfo.url,
-            model,
-            source?.parameters?.httpHeaders,
-          );
-
-          tiff = await fromUrl(url);
-        } else {
-          // Handle local GeoTIFF file
-          const preloadedFile = await loadFile({
-            filepath: sourceInfo.url,
-            type: 'GeoTiffSource',
-            model,
-          });
-
-          if (!preloadedFile.file) {
-            setError('Failed to load local file.');
-            setLoading(false);
-            return;
-          }
-
-          tiff = await fromBlob(preloadedFile.file);
-        }
+        tiff = await openGeoTiff(
+          sourceInfo.url,
+          model,
+          source?.parameters?.httpHeaders,
+        );
       }
 
-      const imageCount = await tiff.getImageCount();
-      const image =
-        imageCount > 1
-          ? await tiff.getImage(imageCount - 1)
-          : await tiff.getImage();
+      const { bands, statsNote } = await readBands(
+        tiff,
+        await tiff.getImage(0),
+      );
 
-      const numberOfBands = image.getSamplesPerPixel();
-
-      const bandsArr: IBandRow[] = [];
-
-      for (let i = 0; i < numberOfBands; i++) {
-        // Get min/max from metadata
-        const metadata = image.getGDALMetadata?.();
-
-        let min = Infinity;
-        let max = -Infinity;
-
-        if (metadata) {
-          const m1 = parseFloat(metadata['STATISTICS_MINIMUM']);
-          const m2 = parseFloat(metadata['STATISTICS_MAXIMUM']);
-
-          if (!isNaN(m1) && !isNaN(m2)) {
-            min = m1;
-            max = m2;
-          }
-        }
-
-        // fallback to sampling
-        if (min === Infinity || max === -Infinity) {
-          try {
-            const raster = await image.readRasters({
-              samples: [i],
-              width: 64,
-              height: 64,
-              resampleMethod: 'nearest',
-            });
-
-            if (!Array.isArray(raster)) {
-              throw new Error('Expected raster to be an array of TypedArrays');
-            }
-
-            const bandData = raster[0];
-
-            min = Infinity;
-            max = -Infinity;
-
-            for (let j = 0; j < bandData.length; j++) {
-              const val = bandData[j];
-              if (val < min) {
-                min = val;
-              }
-              if (val > max) {
-                max = val;
-              }
-            }
-          } catch (err) {
-            console.warn(
-              `Could not calculate statistics for band ${i + 1}. Fallback to default min/max.`,
-              err,
-            );
-          }
-        }
-
-        // fallback
-        if (min === Infinity || max === -Infinity) {
-          min = 0;
-          max = 100;
-        }
-
-        bandsArr.push({
-          band: i + 1,
-          name: `Band ${i + 1}`,
-          stats: {
-            minimum: min,
-            maximum: max,
-          },
-        });
+      const missingRange = bands.some(
+        (b) => b.minimum === undefined || b.maximum === undefined,
+      );
+      if (missingRange) {
+        setNote(
+          `${statsNote ?? 'Some bands have no statistics.'} Bands without a known range use ${DEFAULT_RANGE.minimum}–${DEFAULT_RANGE.maximum}.`,
+        );
+      } else if (statsNote) {
+        setNote(statsNote);
       }
+
+      const bandsArr: IBandRow[] = bands.map((b) => ({
+        band: b.band,
+        name: b.name,
+        colorInterpretation: b.colorInterpretation,
+        stats:
+          b.minimum === undefined || b.maximum === undefined
+            ? { ...DEFAULT_RANGE }
+            : { minimum: b.minimum, maximum: b.maximum },
+      }));
 
       setBandRows(bandsArr);
     } catch (err: any) {
@@ -232,7 +162,7 @@ const useGetBandInfo = (
     void fetchBandInfo();
   }, []);
 
-  return { bandRows, setBandRows, loading, error };
+  return { bandRows, setBandRows, loading, error, note };
 };
 
 export default useGetBandInfo;
