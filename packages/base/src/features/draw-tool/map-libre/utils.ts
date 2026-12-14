@@ -48,7 +48,7 @@ export function polygonsForTerraDraw(collection: FeatureCollection): Feature[] {
       type: 'Feature',
       geometry: feature.geometry,
       properties: {
-        ...(feature.properties ?? {}),
+        ...feature.properties,
         mode,
       },
     };
