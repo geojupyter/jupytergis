@@ -2,6 +2,7 @@ import { IJupyterGISModel } from '@jupytergis/schema';
 import { fromBlob, fromUrl, GeoTIFF, GeoTIFFImage } from 'geotiff';
 
 import { getRangeReadableFileUrl } from '@/src/shared/filesEndpoint';
+import { sampleBandRanges } from '@/src/shared/geotiffSampling';
 import { maybeProxied } from '@/src/shared/proxy';
 import { loadFile } from '@/src/tools';
 
@@ -12,19 +13,6 @@ import {
   IPyramidLevel,
 } from '../types';
 import { buildCrsMetadata, transformExtent } from '../utils/crs';
-
-/**
- * Largest image we are willing to decode just to compute band statistics when
- * the file does not carry them. Files above this are reported without
- * statistics rather than pulling tens of megabytes in the background.
- */
-const MAX_PIXELS_FOR_STATS = 16_000_000;
-
-/**
- * Size the statistics sample is resampled down to. Enough to characterize the
- * value range, small enough to decode instantly.
- */
-const STATS_SAMPLE_SIZE = 128;
 
 /**
  * Read metadata straight out of a GeoTIFF/COG.
@@ -48,7 +36,7 @@ export async function geoTiffProvider(
   const image = await tiff.getImage(0);
 
   const notes: string[] = [];
-  const { bands, statsNote } = await readBands(tiff, image, imageCount);
+  const { bands, statsNote } = await readBands(tiff, image);
   if (statsNote) {
     notes.push(statsNote);
   }
@@ -171,7 +159,6 @@ function readExtent(image: GeoTIFFImage, sourceProjection?: string) {
 async function readBands(
   tiff: GeoTIFF,
   image: GeoTIFFImage,
-  imageCount: number,
 ): Promise<{ bands: IBandMetadata[]; statsNote?: string }> {
   const bandCount = image.getSamplesPerPixel();
   const noData = image.getGDALNoData();
@@ -203,7 +190,7 @@ async function readBands(
     return { bands };
   }
 
-  const sampled = await sampleBandRanges(tiff, image, imageCount);
+  const sampled = await sampleBandRanges(tiff);
   if (!sampled) {
     return {
       bands,
@@ -225,60 +212,6 @@ async function readBands(
     statsNote:
       'This file does not store band statistics; the value ranges shown were estimated from a downsampled overview.',
   };
-}
-
-/**
- * Estimate each band's value range by decoding the smallest available overview.
- *
- * Returns `undefined` when there is no overview small enough to make this
- * cheap, so the caller can say so rather than stalling on a large download.
- */
-async function sampleBandRanges(
-  tiff: GeoTIFF,
-  image: GeoTIFFImage,
-  imageCount: number,
-): Promise<{ minimum: number; maximum: number }[] | undefined> {
-  const smallest = imageCount > 1 ? await tiff.getImage(imageCount - 1) : image;
-
-  if (smallest.getWidth() * smallest.getHeight() > MAX_PIXELS_FOR_STATS) {
-    return undefined;
-  }
-
-  try {
-    const rasters = await smallest.readRasters({
-      width: Math.min(STATS_SAMPLE_SIZE, smallest.getWidth()),
-      height: Math.min(STATS_SAMPLE_SIZE, smallest.getHeight()),
-      resampleMethod: 'nearest',
-    });
-
-    if (!Array.isArray(rasters)) {
-      return undefined;
-    }
-
-    const noData = image.getGDALNoData();
-
-    return rasters.map((band) => {
-      let minimum = Infinity;
-      let maximum = -Infinity;
-
-      for (let i = 0; i < band.length; i++) {
-        const value = band[i];
-        if (!Number.isFinite(value) || value === noData) {
-          continue;
-        }
-        if (value < minimum) {
-          minimum = value;
-        }
-        if (value > maximum) {
-          maximum = value;
-        }
-      }
-
-      return { minimum, maximum };
-    });
-  } catch {
-    return undefined;
-  }
 }
 
 /**
