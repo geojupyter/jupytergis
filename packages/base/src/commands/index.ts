@@ -7,7 +7,6 @@ import {
   IJGISLayerItem,
   IJGISSource,
   IJupyterGISModel,
-  JgisCoordinates,
   LayerType,
   SourceType,
   IFeatureStoreSource,
@@ -26,8 +25,6 @@ import { IStateDB } from '@jupyterlab/statedb';
 import { ITranslator } from '@jupyterlab/translation';
 import { CommandRegistry } from '@lumino/commands';
 import { ReadonlyPartialJSONObject, UUID } from '@lumino/coreutils';
-import { Coordinate } from 'ol/coordinate';
-import { fromLonLat } from 'ol/proj';
 
 import {
   getMapFeatures,
@@ -2201,17 +2198,10 @@ export function addCommands(
       };
 
       const success = (pos: GeolocationPosition) => {
-        const location: Coordinate = fromLonLat([
-          pos.coords.longitude,
-          pos.coords.latitude,
-        ]);
-
-        const jgisLocation: JgisCoordinates = {
-          x: location[0],
-          y: location[1],
-        };
-
-        viewModel.geolocationChanged.emit(jgisLocation);
+        viewModel.geolocationChanged.emit({
+          x: pos.coords.longitude,
+          y: pos.coords.latitude,
+        });
       };
 
       const error = (err: GeolocationPositionError) => {
