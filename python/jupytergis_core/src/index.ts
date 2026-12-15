@@ -10,6 +10,7 @@ import {
   annotationPlugin,
   openEOTokensPlugin,
 } from './plugin';
+import skillPlugin from './skill';
 import tourPlugin from './tour';
 
 export * from './factory';
@@ -25,4 +26,5 @@ export default [
   annotationPlugin,
   openEOTokensPlugin,
   tourPlugin,
+  skillPlugin,
 ];

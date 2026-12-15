@@ -21,7 +21,8 @@
   "files": [
     "lib/**/*.{d.ts,eot,gif,html,jpg,js,js.map,json,png,svg,woff2,ttf}",
     "style/**/*.{css,js,eot,gif,html,jpg,json,png,svg,woff2,ttf}",
-    "schema/**/*.{json,js,ts}"
+    "schema/**/*.{json,js,ts}",
+    "skills/*.md"
   ],
   "sideEffects": [
     "style/*.css",
@@ -61,6 +62,7 @@
     "watch:labextension": "jupyter-builder watch ."
   },
   "dependencies": {
+    "@jupyter-ai/agent-lite": "^0.22.0",
     "@jupyter/collaborative-drive": "^4.1.2 || ^5.0.0-alpha.0",
     "@jupytergis/base": "^0.18.9",
     "@jupytergis/schema": "^0.18.9",
@@ -120,6 +122,10 @@
     "outputDir": "jupytergis_core/labextension",
     "webpackConfig": "./webpack.config.js",
     "sharedPackages": {
+      "@jupyter-ai/agent-lite": {
+        "singleton": true,
+        "bundled": false
+      },
       "@jupytergis/base": {
         "singleton": true,
         "bundled": true
