@@ -1,3 +1,8 @@
+---
+name: jupytergis
+description: "Create and change JupyterGIS maps (.jGIS files): add a basemap, add data from GeoJSON, Shapefile, GeoParquet, GeoTIFF, vector tiles or images, colour it by a field, zoom to it, add story stops, and undo a change."
+---
+
 Use this for any request to create or change a JupyterGIS map (a `.jGIS` file).
 
 ## How to change a map
