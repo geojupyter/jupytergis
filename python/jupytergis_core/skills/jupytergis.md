@@ -3,18 +3,22 @@ Use this for any request to create or change a JupyterGIS map (a `.jGIS` file).
 ## How to change a map
 
 - Run JupyterGIS commands with `execute_command`. `discover_commands` with the query `jupytergis` lists them with their arguments.
-- Every command below takes `filePath`: the path of the `.jGIS` file from the file browser root, with no leading `/` (`untitled.jGIS`, `maps/city.jGIS`).
-- The map must be open in a tab. A command on a closed map, or with a wrong path, reports success but changes nothing. If you do not know which map to change, ask.
-- Change the map only through these commands. Never write to the `.jGIS` file yourself: the open map keeps its own copy and will not follow.
+- Every command below takes `filePath`: the path of the `.jGIS` file from the file browser root, with no leading `/` (`untitled.jGIS`, `maps/city.jGIS`). If you do not know which map to change, ask.
+- The map must be open in a tab. A command on a closed map, or with a wrong path, reports success but changes nothing.
+- Read the map with `jupyterlab-ai-commands:get-file-info` and `{ "filePath": "<path>" }`. Its `content` is the live map as JSON: `layers` (each layer's id is its key), `layerTree` (layer ids from bottom to top) and `options` (the current view). If `widgetType` is not `JupyterGISDocumentWidget`, the map is not open: open it with `docmanager:open` and `{ "path": "<path>" }` first.
+- After a change, read the map again to check that it worked.
+- Change the map only through JupyterGIS commands. Never write to the `.jGIS` file yourself: the open map keeps its own copy and will not follow.
 - Do only what the message asks.
 
 ## New map
 
 Only when no map is open or the user asks for a new one. Call `jupytergis:create-new-jGIS-file` with `{ "cwd": "<folder, or empty for the root>" }`. It creates and opens `untitled.jGIS` (or `untitled1.jGIS`, and so on). The result's `title` is the file name, so `filePath` is the folder followed by that name.
 
+A new map is empty: add a basemap right away, unless the user asked for none.
+
 ## Basemap
 
-Add it before the data: later layers draw on top of earlier ones. Use `jupytergis:newRasterWithParams`, and always pass `minZoom` and `maxZoom`:
+Use `jupytergis:newRasterWithParams`, and always pass `minZoom` and `maxZoom`:
 
 ```json
 {
@@ -37,6 +41,8 @@ Other basemaps that need no API key:
 - Dark grey, which makes bright data colours stand out: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, attribution `Esri`.
 
 Do not use CARTO basemaps: they need an API key.
+
+A new layer always goes on top, and no command moves layers. A basemap added after the data hides it: ask the user to drag the basemap to the bottom of the **Layers** panel.
 
 ## Data
 
@@ -61,11 +67,17 @@ The image `coordinates` are its four corners as `[longitude, latitude]`: top lef
 }
 ```
 
+### Learn the fields
+
+Before styling by a field, learn its name and its values. Never read a whole data file into the chat: it can be many megabytes.
+
+- URL: `browser_fetch` with `maxContentChars` around 3000 shows the first features.
+- Local file: start a kernel with `jupyterlab-ai-commands:start-kernel` and `{ "language": "python" }`, then run a few lines of Python with `jupyterlab-ai-commands:execute-in-kernel`, using the `kernelId` it returned. Print the first feature's properties, and the minimum, median and maximum of a number field, or the distinct values of a text field. Paths in the kernel start from the file browser root, not from the map.
+- Do not use the `jupytergis` Python package (`GISDocument`) in that kernel: it waits forever.
+
 ## Style
 
-GeoJSON, Shapefile and GeoParquet layers take their style in the same call, as `parameters.symbologyState`. No command changes a layer's style afterwards: to restyle it, undo the layer and add it again with the new style. Vector tiles, GeoTIFF and images get a default style; the user can change it by right-clicking the layer and choosing **Edit Symbology**.
-
-Before styling by a field, learn its name and a few of its values. Never read a whole data file: it can be many megabytes.
+GeoJSON, Shapefile and GeoParquet layers take their style in the same call, as `parameters.symbologyState`. No command changes a layer's style afterwards: to restyle the last layer you added, undo it and add it again with the new style. Vector tiles, GeoTIFF and images get a default style.
 
 Which encodings to set depends on the geometry:
 
@@ -73,7 +85,7 @@ Which encodings to set depends on the geometry:
 - Lines: `stroke-color`, `stroke-width`.
 - Points: `circle-fill-color` and `circle-radius` (always set the radius, or nothing draws), and optionally `circle-stroke-color`, `circle-stroke-width`.
 
-Colours are `[red, green, blue, alpha]`, with red, green and blue from 0 to 255 and alpha from 0 to 1.
+Colours are `[red, green, blue, alpha]`, with red, green and blue from 0 to 255 and alpha from 0 to 1. `parameters.opacity` sets the opacity of the whole layer, from 0 to 1 in steps of 0.1.
 
 One colour for every feature (here polygons, with a faint fill so the ground shows through):
 
@@ -93,7 +105,7 @@ One colour for every feature (here polygons, with a faint fill so the ground sho
 }
 ```
 
-Colour by a numeric field (here points coloured by `mag`):
+Colour by a number field (here points coloured by `mag`):
 
 ```json
 "symbologyState": {
@@ -139,24 +151,27 @@ Colour by category (here regions by their `nom`). List each value to colour in `
 }
 ```
 
-`parameters.opacity` (0 to 1) sets the opacity of the whole layer.
-
 ## Show the data
 
-The map does not move when a layer is added. To show a new layer, find its id in the `.jGIS` file: it is the key under `layers` whose `name` is the name you gave. Then call `jupytergis:zoomToLayer` with `{ "filePath": "<path>", "layerId": "<id>" }`. This works for vector layers and GeoTIFF, not for images. If the layer is not in the file yet, read it again a moment later; if it is still missing, do not zoom.
+The map does not move when a layer is added. To show a layer, call `jupytergis:zoomToLayer` with `{ "filePath": "<path>", "layerId": "<id>" }`, taking the id from the live map. This works for vector layers and GeoTIFF, not for images. It is the only way to move the map.
+
+## Story
+
+A story is a list of stops the reader steps through; each stop keeps the view of the moment it was added. To add a stop, show its layer with `jupytergis:zoomToLayer`, then call `jupytergis:addStorySegment` with no arguments. The first call creates the story. It works on the map in the active tab, so make sure that is the map you mean.
+
+Stops get default titles and no text. Tell the user to write them in **Open Story Editor** in the toolbar.
 
 ## Undo
 
 `jupytergis:undo` with `{ "filePath": "<path>" }` undoes the last change. One call removes the last layer added, with its data source.
 
-## Not possible from the chat yet
+## Ask the user
 
-Say so plainly and tell the user where to do it:
+No command does these yet. Say so plainly and tell the user where to do it:
 
-- Move the camera to a place: the user pans and zooms the map.
-- Change the style of a layer that is already on the map: right-click the layer, **Edit Symbology**.
+- Move the map to a place that is not a layer: the user pans and zooms.
+- Restyle a layer that is not the last one added: right-click the layer, **Edit Symbology**.
 - 3D terrain or tilting the map: click the renderer name at the bottom right of the map (**OpenLayers**) to switch to MapLibre, then use the **+** button in the toolbar, **Add Raster Layer** > **3D Terrain**.
-- Story maps: **Open Story Editor** in the toolbar.
 
 ## Guidelines
 
