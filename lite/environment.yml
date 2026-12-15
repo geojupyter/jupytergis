@@ -17,6 +17,7 @@ dependencies:
   - pip:
       - yjs-widgets>=0.6,<0.7
       - my-jupyter-shared-drive>=0.2.2
+      - jupyter-ai-agent-lite>=0.22,<0.23
       - ../jupytergis_lab-0.0.1-py3-none-any.whl
       - ../jupytergis_core-0.0.1-py3-none-any.whl
       - ../jupytergis_lite-0.0.1-py3-none-any.whl
