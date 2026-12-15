@@ -2569,7 +2569,6 @@ export function addCommands(
         console.warn(
           'Fold to Feature Store: select a feature store layer first.',
         );
-
         return;
       }
 

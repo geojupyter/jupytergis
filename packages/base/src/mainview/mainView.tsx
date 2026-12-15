@@ -376,6 +376,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this,
     );
     this._model.sharedSourcesChanged.disconnect(this._onSourcesChange, this);
+    this._model.featureStoresChanged.disconnect(
+      this._onFeatureStoresChanged,
+      this,
+    );
     this._model.sharedModel.changed.disconnect(this._onSharedModelStateChange);
     this._model.sharedAnnotationsChanged.disconnect(
       this._onAnnotationsChanged,

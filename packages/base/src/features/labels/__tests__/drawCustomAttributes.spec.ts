@@ -13,6 +13,10 @@ describe('drawCustomAttributes', () => {
       '_fromDrawTool',
       'geometry',
       '_geometry',
+      'mode',
+      'selected',
+      'snappingPoint',
+      'closingPoint',
     ])('reserves %s', (key) => {
       expect(isReservedDrawCustomAttributeKey(key)).toBe(true);
     });
@@ -35,6 +39,11 @@ describe('drawCustomAttributes', () => {
       expect(validateDrawCustomAttributeKey('_id')).toEqual({
         valid: false,
         error: '"_id" is a reserved attribute name.',
+      });
+
+      expect(validateDrawCustomAttributeKey('mode')).toEqual({
+        valid: false,
+        error: '"mode" is a reserved attribute name.',
       });
     });
 
