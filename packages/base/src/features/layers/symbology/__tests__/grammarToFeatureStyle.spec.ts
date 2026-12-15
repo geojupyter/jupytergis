@@ -11,12 +11,12 @@ import {
 } from '@/src/features/layers/symbology/styleBuilder';
 
 import {
-  DeckColor,
-  DeckColorAccessor,
-  DeckNumberAccessor,
-  grammarToDeckAccessors,
+  FeatureColor,
+  FeatureColorAccessor,
+  FeatureNumberAccessor,
+  grammarToFeatureStyle,
   toArrowAccessor,
-} from '../adapters/deckgl/grammarToDeckAccessors';
+} from '../grammarToFeatureStyle';
 
 function makeState(
   ...rules: IGrammarSymbologyState['layers'][number]['rules']
@@ -50,9 +50,9 @@ function feature(properties: Record<string, unknown>): {
 }
 
 function paintColor(
-  accessor: DeckColorAccessor | null | undefined,
+  accessor: FeatureColorAccessor | null | undefined,
   properties: Record<string, unknown>,
-): DeckColor | null | undefined {
+): FeatureColor | null | undefined {
   if (typeof accessor !== 'function') {
     return accessor;
   }
@@ -60,7 +60,7 @@ function paintColor(
 }
 
 function paintNumber(
-  accessor: DeckNumberAccessor | null | undefined,
+  accessor: FeatureNumberAccessor | null | undefined,
   properties: Record<string, unknown>,
 ): number | null | undefined {
   if (typeof accessor !== 'function') {
@@ -69,13 +69,13 @@ function paintNumber(
   return accessor(feature(properties));
 }
 
-function deckColor(rgba: readonly number[]): DeckColor {
+function featureColor(rgba: readonly number[]): FeatureColor {
   return [rgba[0], rgba[1], rgba[2], Math.round(rgba[3] * 255)];
 }
 
-describe('grammarToDeckAccessors', () => {
+describe('grammarToFeatureStyle', () => {
   it('converts constant fill and stroke, scaling alpha to 0-255', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState(
         constantColor('fill-color', [255, 0, 0, 1]),
         constantColor('stroke-color', [0, 0, 255, 0.5]),
@@ -87,7 +87,7 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('keeps the first constant for each prop', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState(
         constantColor('fill-color', [1, 2, 3, 1]),
         constantColor('fill-color', [9, 9, 9, 1]),
@@ -97,14 +97,14 @@ describe('grammarToDeckAccessors', () => {
 
     expect(accessors.getFillColor).toEqual([1, 2, 3, 255]);
     expect(
-      grammarToDeckAccessors(
+      grammarToFeatureStyle(
         makeState(constantColor('circle-fill-color', [4, 5, 6, 1])),
       ).getFillColor,
     ).toEqual([4, 5, 6, 255]);
   });
 
   it('converts constant line width and point radius', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'size',
         mappings: [
@@ -127,7 +127,7 @@ describe('grammarToDeckAccessors', () => {
 
   it('interpolates explicit color stops and falls back otherwise', () => {
     const fallback: RGBA = [9, 9, 9, 1];
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'ramp',
         fields: ['value'],
@@ -162,9 +162,11 @@ describe('grammarToDeckAccessors', () => {
     expect(paintColor(accessors.getFillColor, { value: 20 })).toEqual([
       100, 0, 0, 255,
     ]);
-    expect(paintColor(accessors.getFillColor, {})).toEqual(deckColor(fallback));
+    expect(paintColor(accessors.getFillColor, {})).toEqual(
+      featureColor(fallback),
+    );
     expect(paintColor(accessors.getFillColor, { value: 'nope' })).toEqual(
-      deckColor(fallback),
+      featureColor(fallback),
     );
   });
 
@@ -181,7 +183,7 @@ describe('grammarToDeckAccessors', () => {
       fallback: [1, 2, 3, 1] as RGBA,
       domain: [0, 100] as [number, number],
     };
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'classified',
         fields: ['value'],
@@ -207,18 +209,18 @@ describe('grammarToDeckAccessors', () => {
     );
 
     expect(paintColor(accessors.getFillColor, { value: 0 })).toEqual(
-      deckColor(stops[0].color),
+      featureColor(stops[0].color),
     );
     expect(
       paintColor(accessors.getFillColor, {
         value: stops.at(-1)?.value as number,
       }),
-    ).toEqual(deckColor(stops.at(-1)?.color ?? []));
+    ).toEqual(featureColor(stops.at(-1)?.color ?? []));
   });
 
   it('matches categorical values and falls back on a miss', () => {
     const fallback: RGBA = [1, 1, 1, 1];
-    const explicit = grammarToDeckAccessors(
+    const explicit = grammarToFeatureStyle(
       makeState({
         id: 'categories',
         fields: ['kind'],
@@ -245,14 +247,14 @@ describe('grammarToDeckAccessors', () => {
       10, 0, 0, 255,
     ]);
     expect(paintColor(explicit.getFillColor, { kind: 'c' })).toEqual(
-      deckColor(fallback),
+      featureColor(fallback),
     );
 
     const data = {
       type: 'FeatureCollection',
       features: [feature({ kind: 'x' }), feature({ kind: 'y' })],
     };
-    const classified = grammarToDeckAccessors(
+    const classified = grammarToFeatureStyle(
       makeState({
         id: 'classified-categories',
         fields: ['kind'],
@@ -274,15 +276,15 @@ describe('grammarToDeckAccessors', () => {
     );
 
     expect(paintColor(classified.getLineColor, { kind: 'x' })).toEqual(
-      deckColor(stops[0].color),
+      featureColor(stops[0].color),
     );
     expect(paintColor(classified.getLineColor, { kind: 'missing' })).toEqual(
-      deckColor(fallback),
+      featureColor(fallback),
     );
   });
 
   it('interpolates a scalar domain and uses the fallback when the field is missing', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'width',
         fields: ['value'],
@@ -324,7 +326,7 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('reads identity colors and numbers from the feature', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'identity',
         fields: ['swatch'],
@@ -336,7 +338,7 @@ describe('grammarToDeckAccessors', () => {
         ],
       }),
     );
-    const radius = grammarToDeckAccessors(
+    const radius = grammarToFeatureStyle(
       makeState({
         id: 'identity-radius',
         fields: ['size'],
@@ -361,7 +363,7 @@ describe('grammarToDeckAccessors', () => {
 
   it('reads a bare record when the row has no properties bag', () => {
     const rows = [{ value: 0 }, { value: 10 }];
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'record',
         fields: ['value'],
@@ -401,7 +403,7 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('evaluates a vega expression against feature properties', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'expression',
         fields: ['value'],
@@ -430,7 +432,7 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('evaluates a python expression after py2vega', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'expression',
         fields: ['value'],
@@ -459,7 +461,7 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('uses fallback when an expression fails or returns the wrong type', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'expression',
         mappings: [
@@ -494,7 +496,7 @@ describe('grammarToDeckAccessors', () => {
   });
 
   it('evaluates numeric expressions for width and radius', () => {
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'expression',
         fields: ['value'],
@@ -525,12 +527,12 @@ describe('grammarToDeckAccessors', () => {
       getPointRadius: 5,
       getElevation: null,
     };
-    expect(grammarToDeckAccessors(undefined)).toEqual(empty);
-    expect(grammarToDeckAccessors({ layers: [] })).toEqual(empty);
+    expect(grammarToFeatureStyle(undefined)).toEqual(empty);
+    expect(grammarToFeatureStyle({ layers: [] })).toEqual(empty);
   });
 
   it('reads elevation from an identity field and a constant', () => {
-    const identity = grammarToDeckAccessors(
+    const identity = grammarToFeatureStyle(
       makeState({
         id: 'elevation',
         fields: ['height'],
@@ -539,7 +541,7 @@ describe('grammarToDeckAccessors', () => {
     );
     expect(paintNumber(identity.getElevation, { height: 12 })).toBe(12);
 
-    const constant = grammarToDeckAccessors(
+    const constant = grammarToFeatureStyle(
       makeState({
         id: 'elevation',
         mappings: [
@@ -560,7 +562,7 @@ describe('grammarToDeckAccessors', () => {
     });
     const batch = table.batches[0];
     const fallback: RGBA = [1, 1, 1, 1];
-    const accessors = grammarToDeckAccessors(
+    const accessors = grammarToFeatureStyle(
       makeState({
         id: 'classified-categories',
         fields: ['kind'],
@@ -588,10 +590,10 @@ describe('grammarToDeckAccessors', () => {
     }
 
     expect(wrapped({ index: 0, data: { data: batch } })).toEqual(
-      deckColor(stops[0].color),
+      featureColor(stops[0].color),
     );
     expect(wrapped({ index: 1, data: { data: batch } })).toEqual(
-      deckColor(stops[1].color),
+      featureColor(stops[1].color),
     );
     expect(toArrowAccessor(40)).toBe(40);
     expect(toArrowAccessor(null)).toBeNull();

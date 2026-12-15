@@ -6,16 +6,16 @@ import {
 import type { IJGISLayer } from '@jupytergis/schema';
 import type { RecordBatch } from 'apache-arrow';
 
+import {
+  grammarToFeatureStyle,
+  toArrowAccessor,
+  type FeatureColorAccessor,
+  type FeatureNumberAccessor,
+} from '@/src/features/layers/symbology/grammarToFeatureStyle';
 import { definedProps } from '@/src/tools';
 
 import type { LogFn } from './createDeckLayers';
 import { geometryFamily } from './geoParquet';
-import {
-  grammarToDeckAccessors,
-  toArrowAccessor,
-  type DeckColorAccessor,
-  type DeckNumberAccessor,
-} from './grammarToDeckAccessors';
 import type { INativeParquetSource } from './types';
 
 interface IPaintParameters {
@@ -24,7 +24,7 @@ interface IPaintParameters {
   stroked?: boolean;
   extruded?: boolean;
   wireframe?: boolean;
-  symbologyState?: Parameters<typeof grammarToDeckAccessors>[0];
+  symbologyState?: Parameters<typeof grammarToFeatureStyle>[0];
 }
 
 /**
@@ -38,10 +38,7 @@ export function createGeoArrowLayers(
   log: LogFn,
 ): unknown[] {
   const parameters = layer.parameters as IPaintParameters | undefined;
-  const style = grammarToDeckAccessors(
-    parameters?.symbologyState,
-    source.table,
-  );
+  const style = grammarToFeatureStyle(parameters?.symbologyState, source.table);
   const symbologyKey = JSON.stringify(parameters?.symbologyState ?? null);
   const family = geometryFamily(source.geometryType);
   const layers: unknown[] = [];
@@ -160,8 +157,8 @@ function geometryData(batch: RecordBatch, column: string): unknown {
 }
 
 function colorProps(
-  fill: DeckColorAccessor | null,
-  line: DeckColorAccessor | null,
+  fill: FeatureColorAccessor | null,
+  line: FeatureColorAccessor | null,
 ): Record<string, unknown> {
   const getFillColor = toArrowAccessor(fill);
   const getLineColor = toArrowAccessor(line);
@@ -173,7 +170,7 @@ function colorProps(
 }
 
 function widthProps(
-  accessor: DeckNumberAccessor | null,
+  accessor: FeatureNumberAccessor | null,
 ): Record<string, unknown> {
   const value = toArrowAccessor(accessor);
   if (value === null) {

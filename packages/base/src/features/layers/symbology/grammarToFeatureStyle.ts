@@ -30,27 +30,29 @@ import {
   type SymbologyState,
 } from '@/src/features/layers/symbology/styleBuilder';
 
-/** Deck.gl RGBA. Alpha is 0–255. */
-export type DeckColor = [number, number, number, number];
+/** RGBA with alpha 0–255. */
+export type FeatureColor = [number, number, number, number];
 
-export type DeckColorAccessor = DeckColor | ((feature: unknown) => DeckColor);
+export type FeatureColorAccessor =
+  | FeatureColor
+  | ((feature: unknown) => FeatureColor);
 
-export type DeckNumberAccessor = number | ((feature: unknown) => number);
+export type FeatureNumberAccessor = number | ((feature: unknown) => number);
 
 /**
- * Deck.gl paint props compiled from grammar symbology.
+ * Paint props compiled from grammar symbology.
  * A constant is an array or number. A data-driven scale is a function of one feature.
  * Width and radius are pixels.
  */
-export interface IDeckSymbologyAccessors {
-  getFillColor: DeckColorAccessor | null;
-  getLineColor: DeckColorAccessor | null;
-  getLineWidth: DeckNumberAccessor | null;
-  getPointRadius: DeckNumberAccessor | null;
-  getElevation: DeckNumberAccessor | null;
+export interface IFeatureStyleAccessors {
+  getFillColor: FeatureColorAccessor | null;
+  getLineColor: FeatureColorAccessor | null;
+  getLineWidth: FeatureNumberAccessor | null;
+  getPointRadius: FeatureNumberAccessor | null;
+  getElevation: FeatureNumberAccessor | null;
 }
 
-const EMPTY_ACCESSORS = (): IDeckSymbologyAccessors => ({
+const EMPTY_ACCESSORS = (): IFeatureStyleAccessors => ({
   getFillColor: null,
   getLineColor: null,
   getLineWidth: null,
@@ -68,11 +70,11 @@ const WIDTH_ENCODINGS = new Set<Encoding>([
   'circle-stroke-width',
 ]);
 
-const EMPTY_COLOR: DeckColor = [0, 0, 0, 0];
+const EMPTY_COLOR: FeatureColor = [0, 0, 0, 0];
 
 interface IColorStop {
   stop: number;
-  color: DeckColor;
+  color: FeatureColor;
 }
 
 interface INumberStop {
@@ -86,7 +88,7 @@ const EMPTY_GLOBAL = Object.freeze({});
 const expressionCache = new Map<string, VegaFn | null>();
 
 /**
- * Compile grammar scales into deck.gl accessor values.
+ * Compile grammar scales into per-feature accessor values.
  *
  * Walks grammar layers and rules in document order. The first scale for each
  * prop wins. Guarded rules and preprocessed layers are skipped. Expression
@@ -94,10 +96,10 @@ const expressionCache = new Map<string, VegaFn | null>();
  * vega-expression. `data` supplies attribute values for colorMap and
  * categorical classification.
  */
-export function grammarToDeckAccessors(
+export function grammarToFeatureStyle(
   state: IGrammarSymbologyState | undefined,
   data?: unknown,
-): IDeckSymbologyAccessors {
+): IFeatureStyleAccessors {
   const accessors = EMPTY_ACCESSORS();
   if (state?.layers?.length) {
     for (const layer of state.layers) {
@@ -128,7 +130,7 @@ function canPaint(layer: IGrammarLayer): boolean {
 
 function applyRule(
   rule: IEncodingRule,
-  accessors: IDeckSymbologyAccessors,
+  accessors: IFeatureStyleAccessors,
   data: unknown,
 ): void {
   const field = rule.fields?.[0];
@@ -138,7 +140,7 @@ function applyRule(
 
     switch (scale.scheme) {
       case 'constant_rgba': {
-        const color = toDeckColor(scale.params.value);
+        const color = toFeatureColor(scale.params.value);
         for (const encoding of mapping.encodings) {
           assignColor(accessors, encoding, color);
         }
@@ -202,9 +204,9 @@ function applyRule(
 }
 
 function assignColor(
-  accessors: IDeckSymbologyAccessors,
+  accessors: IFeatureStyleAccessors,
   encoding: Encoding,
-  color: DeckColorAccessor,
+  color: FeatureColorAccessor,
 ): void {
   if (accessors.getFillColor === null && FILL_ENCODINGS.has(encoding)) {
     accessors.getFillColor = color;
@@ -215,9 +217,9 @@ function assignColor(
 }
 
 function assignNumber(
-  accessors: IDeckSymbologyAccessors,
+  accessors: IFeatureStyleAccessors,
   encoding: Encoding,
-  value: DeckNumberAccessor,
+  value: FeatureNumberAccessor,
 ): void {
   if (accessors.getLineWidth === null && WIDTH_ENCODINGS.has(encoding)) {
     accessors.getLineWidth = value;
@@ -248,8 +250,8 @@ function colorMapAccessor(
   field: string | undefined,
   scale: IColorMapScale,
   data: unknown,
-): (feature: unknown) => DeckColor {
-  const fallback = toDeckColor(scale.params.fallback);
+): (feature: unknown) => FeatureColor {
+  const fallback = toFeatureColor(scale.params.fallback);
   const stops = resolveColorMapStops(field, scale, data);
   if (!field || stops.length < 2) {
     return () => fallback;
@@ -269,7 +271,7 @@ function resolveColorMapStops(
   const explicit = scale.params.colorStops;
   if (explicit && explicit.length >= 2) {
     return explicit
-      .map((stop) => ({ stop: stop.stop, color: toDeckColor(stop.color) }))
+      .map((stop) => ({ stop: stop.stop, color: toFeatureColor(stop.color) }))
       .sort((a, b) => a.stop - b.stop);
   }
 
@@ -298,15 +300,15 @@ function resolveColorMapStops(
       (stop): stop is { value: number; color: RGBA } =>
         typeof stop.value === 'number',
     )
-    .map((stop) => ({ stop: stop.value, color: toDeckColor(stop.color) }));
+    .map((stop) => ({ stop: stop.value, color: toFeatureColor(stop.color) }));
 }
 
 function categoricalAccessor(
   field: string | undefined,
   scale: ICategoricalScale,
   data: unknown,
-): (feature: unknown) => DeckColor {
-  const fallback = toDeckColor(scale.params.fallback);
+): (feature: unknown) => FeatureColor {
+  const fallback = toFeatureColor(scale.params.fallback);
   const stops = resolveCategoricalStops(field, scale, data);
   if (!field || stops.length === 0) {
     return () => fallback;
@@ -326,12 +328,12 @@ function resolveCategoricalStops(
   field: string | undefined,
   scale: ICategoricalScale,
   data: unknown,
-): Array<{ value: string | number; color: DeckColor }> {
+): Array<{ value: string | number; color: FeatureColor }> {
   const explicit = scale.params.colorStops;
   if (explicit && explicit.length > 0) {
     return explicit.map((stop) => ({
       value: stop.stop,
-      color: toDeckColor(stop.color),
+      color: toFeatureColor(stop.color),
     }));
   }
 
@@ -351,7 +353,7 @@ function resolveCategoricalStops(
     if (typeof stop.value !== 'string' && typeof stop.value !== 'number') {
       return [];
     }
-    return [{ value: stop.value, color: toDeckColor(stop.color) }];
+    return [{ value: stop.value, color: toFeatureColor(stop.color) }];
   });
 }
 
@@ -383,13 +385,13 @@ function scalarAccessor(
 
 function identityColorAccessor(
   field: string | undefined,
-): (feature: unknown) => DeckColor {
+): (feature: unknown) => FeatureColor {
   return (feature) => {
     if (!field) {
       return EMPTY_COLOR;
     }
     const value = readProperty(feature, field);
-    return isRgba(value) ? toDeckColor(value) : EMPTY_COLOR;
+    return isRgba(value) ? toFeatureColor(value) : EMPTY_COLOR;
   };
 }
 
@@ -412,8 +414,8 @@ function identityNumberAccessor(
  */
 function expressionColorAccessor(
   scale: IExpressionScale,
-): (feature: unknown) => DeckColor {
-  const fallback = toDeckColor(
+): (feature: unknown) => FeatureColor {
+  const fallback = toFeatureColor(
     isRgba(scale.params.fallback)
       ? scale.params.fallback
       : ([0, 0, 0, 0] as RGBA),
@@ -431,7 +433,7 @@ function expressionColorAccessor(
     try {
       const value = fn(datumFor(feature), EMPTY_GLOBAL);
 
-      return isRgba(value) ? toDeckColor(value) : fallback;
+      return isRgba(value) ? toFeatureColor(value) : fallback;
     } catch {
       return fallback;
     }
@@ -523,7 +525,7 @@ function datumFor(feature: unknown): Record<string, unknown> {
   return feature as Record<string, unknown>;
 }
 
-function interpolateColor(stops: IColorStop[], value: number): DeckColor {
+function interpolateColor(stops: IColorStop[], value: number): FeatureColor {
   if (value <= stops[0].stop) {
     return stops[0].color;
   }
@@ -578,10 +580,10 @@ function lerp(start: number, end: number, t: number): number {
   return Math.round(start + (end - start) * t);
 }
 
-/** Grammar alpha is 0–1. Deck.gl alpha is 0–255. */
-function toDeckColor(
+/** Grammar alpha is 0–1. Output alpha is 0–255. */
+function toFeatureColor(
   rgba: readonly [number, number, number, number],
-): DeckColor {
+): FeatureColor {
   const alpha = Math.round(rgba[3] * 255);
   return [rgba[0], rgba[1], rgba[2], Math.min(255, Math.max(0, alpha))];
 }
