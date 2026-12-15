@@ -244,10 +244,10 @@ export class MapLibreAdapter implements IMapAdapter {
     });
     (window as any).mapDebug = this._map;
     this._scaleControl = new ScaleControl({});
-    this._mountControl(this._scaleControl, 'jgis-scale-control');
+    this._mountControl(this._scaleControl);
 
     this._fullscreenControl = new FullscreenControl({});
-    this._mountControl(this._fullscreenControl, 'jgis-fullscreen-control');
+    this._mountControl(this._fullscreenControl);
 
     this._mapControls = document.createElement('div');
     this._mapControls.className = 'jgis-map-controls';
@@ -259,11 +259,7 @@ export class MapLibreAdapter implements IMapAdapter {
         showCompass: true,
         visualizePitch: true,
       });
-      this._mountControl(
-        this._navigationControl,
-        'jgis-navigation-control',
-        this._mapControls,
-      );
+      this._mountControl(this._navigationControl, this._mapControls);
     }
 
     this._setupViewEvents();
@@ -305,6 +301,9 @@ export class MapLibreAdapter implements IMapAdapter {
         : this._navigationControl,
     ];
     controls.forEach((control) => control && this._unmountControl(control));
+    this._mapControls?.remove();
+    this._mapControls = undefined;
+
     this._scaleControl = undefined;
     this._fullscreenControl = undefined;
     this._navigationControl = undefined;
@@ -835,10 +834,7 @@ export class MapLibreAdapter implements IMapAdapter {
   removeSource(id: string): void {
     const terrainSourceId = this._terrainSourceIdFor(id);
     if (this._map.getSource(terrainSourceId)) {
-      if (
-        this._terrainControl?.options.source === terrainSourceId ||
-        this._map.getTerrain()?.source === terrainSourceId
-      ) {
+      if (this._terrainControl?.options.source === terrainSourceId) {
         this._clearTerrain();
       }
       this._map.removeSource(terrainSourceId);
@@ -2074,14 +2070,14 @@ export class MapLibreAdapter implements IMapAdapter {
 
   private _mountControl(
     control: IControl,
-    className?: string,
+    // className?: string,
     target?: HTMLElement,
   ): void {
     if (this._controlsTarget) {
       const element = control.onAdd(this._map);
-      if (className) {
-        element.classList.add(className);
-      }
+      // if (className) {
+      //   element.classList.add(className);
+      // }
       (target ?? this._controlsTarget).appendChild(element);
     } else {
       this._map.addControl(control);
@@ -2162,8 +2158,6 @@ export class MapLibreAdapter implements IMapAdapter {
     exaggeration: number,
     visible: boolean,
   ): void {
-    // If the JupyterGIS terrain layer becomes hidden, remove
-    // the terrain effect and its toggle control.
     if (!visible) {
       if (this._terrainLayerId === layerId) {
         this._clearTerrain();
@@ -2195,20 +2189,14 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const wasActive = this._terrainLayerId === layerId;
 
-    // Create the built-in TerrainControl once the DEM source exists.
     if (!this._terrainControl) {
       this._terrainControl = new TerrainControl({
         source: terrainSourceId,
         exaggeration,
       });
 
-      this._mountControl(
-        this._terrainControl,
-        'jgis-terrain-control',
-        this._mapControls,
-      );
+      this._mountControl(this._terrainControl, this._mapControls);
     } else {
-      // Update the configuration used when the user enables terrain.
       this._terrainControl.options = {
         source: terrainSourceId,
         exaggeration,
@@ -2224,7 +2212,8 @@ export class MapLibreAdapter implements IMapAdapter {
       });
     }
 
-    // Tilt the map when terrain is first enabled.
+    // Terrain looks flat from straight above, so tilt when first enabled,
+    // unless a camera move (e.g. a story segment) is already running.
     if (!wasActive && this._map.getPitch() === 0 && !this._map.isMoving()) {
       this._map.easeTo({
         pitch: 60,
@@ -2408,7 +2397,7 @@ export class MapLibreAdapter implements IMapAdapter {
         showCompass: true,
         visualizePitch: true,
       });
-      this._mountControl(this._navigationControl);
+      this._mountControl(this._navigationControl, this._mapControls);
     }
   }
 
@@ -2437,9 +2426,10 @@ export class MapLibreAdapter implements IMapAdapter {
   enterPresentationMode(): void {
     this._inPresentationMode = true;
     this.setNavigationEnabled(false);
-    if (this._navigationControl) {
+    if (this._navigationControl && this._terrainControl) {
       this._presentationHadNavigationControl = true;
       this._unmountControl(this._navigationControl);
+      this._unmountControl(this._terrainControl);
     }
   }
 
@@ -2447,7 +2437,10 @@ export class MapLibreAdapter implements IMapAdapter {
     this._inPresentationMode = false;
     this.setNavigationEnabled(true);
     if (this._presentationHadNavigationControl && this._navigationControl) {
-      this._mountControl(this._navigationControl);
+      this._mountControl(this._navigationControl, this._mapControls);
+      if (this._terrainControl) {
+        this._mountControl(this._terrainControl, this._mapControls);
+      }
       this._presentationHadNavigationControl = false;
     }
   }
