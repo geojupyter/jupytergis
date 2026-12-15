@@ -52,6 +52,7 @@ import {
   LngLatBoundsLike,
   Map as MlMap,
   MapSourceDataEvent,
+  Marker,
   NavigationControl,
   RasterDEMSourceSpecification,
   RasterTileSource,
@@ -61,6 +62,7 @@ import {
   MapGeoJSONFeature,
 } from 'maplibre-gl';
 import { FeatureLike } from 'ol/Feature';
+import { circular } from 'ol/geom/Polygon';
 import { transformExtent } from 'ol/proj';
 import proj4 from 'proj4';
 
@@ -74,7 +76,7 @@ import {
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
 import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
 import { resolveGeoTiffSource } from '@/src/shared/geotiff';
-import { markerIcon } from '@/src/shared/icons';
+import { locationIndicatorSrc, markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
 
@@ -110,6 +112,7 @@ import {
 import { MapLibreHighlight } from './maplibreHighlight';
 
 const WORLD_EXTENT = [-180, -85.051129, 180, 85.051129];
+const LOCATION_ACCURACY_ID = 'jgis-location-accuracy';
 type MLCoordinates = [number, number];
 
 let cogProtocolRegistred = false;
@@ -2109,6 +2112,10 @@ export class MapLibreAdapter implements IMapAdapter {
       }
     }
 
+    if (this._map.getLayer(LOCATION_ACCURACY_ID)) {
+      this._map.moveLayer(LOCATION_ACCURACY_ID);
+    }
+
     // 🍝 bug fix for the layer-order bug fix: moveLayer leaves Terra Draw under the basemap
     this._raiseTerraDrawLayers();
     this._placeComparisonClips();
@@ -2816,8 +2823,17 @@ export class MapLibreAdapter implements IMapAdapter {
     });
   }
 
-  handleLocationIndicatorToggled(): void {
-    this._notImplemented('handleLocationIndicatorToggled');
+  handleLocationIndicatorToggled(uiState: IJGISUIState): void {
+    const active = Boolean(uiState.locationIndicatorActive);
+    if (active === this._locationIndicatorActive) {
+      return;
+    }
+    this._locationIndicatorActive = active;
+    if (active) {
+      this.startLocationIndicator();
+    } else {
+      this.stopLocationIndicator();
+    }
   }
 
   flyToGeometry(geometry: Geometry): void {
@@ -2851,15 +2867,70 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   handleGeolocationChanged(newPosition: JgisCoordinates): void {
-    this._notImplemented('handleGeolocationChanged', newPosition);
+    this.flyToPosition(newPosition, this._map.getZoom());
   }
 
   startLocationIndicator(): void {
-    this._notImplemented('startLocationIndicator');
+    this._geolocationWatchId ??= navigator.geolocation.watchPosition(
+      ({ coords }) => this._showLocation(coords),
+      (err) => {
+        console.warn(`Geolocation error (${err.code}): ${err.message}`);
+        this._model.setUIState({ locationIndicatorActive: false });
+      },
+      { enableHighAccuracy: true, timeout: 5000, maximumAge: Infinity },
+    );
   }
 
   stopLocationIndicator(): void {
-    this._notImplemented('stopLocationIndicator');
+    if (this._geolocationWatchId !== undefined) {
+      navigator.geolocation.clearWatch(this._geolocationWatchId);
+      this._geolocationWatchId = undefined;
+    }
+    this._locationMarker?.remove();
+    this._locationMarker = undefined;
+    if (this._map.getLayer(LOCATION_ACCURACY_ID)) {
+      this._map.removeLayer(LOCATION_ACCURACY_ID);
+      this._map.removeSource(LOCATION_ACCURACY_ID);
+    }
+  }
+
+  private _showLocation({
+    longitude,
+    latitude,
+    accuracy,
+  }: GeolocationCoordinates): void {
+    const data: GeoJSONFeature = {
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: circular([longitude, latitude], accuracy).getCoordinates(),
+      },
+      properties: {},
+    };
+    const source = this._map.getSource(LOCATION_ACCURACY_ID) as
+      | GeoJSONSource
+      | undefined;
+    if (source) {
+      void source.setData(data);
+    } else {
+      this._map.addSource(LOCATION_ACCURACY_ID, { type: 'geojson', data });
+      this._map.addLayer({
+        id: LOCATION_ACCURACY_ID,
+        type: 'fill',
+        source: LOCATION_ACCURACY_ID,
+        paint: { 'fill-color': 'rgba(135, 206, 250, 0.5)' },
+      });
+    }
+
+    if (this._locationMarker) {
+      this._locationMarker.setLngLat([longitude, latitude]);
+    } else {
+      const icon = document.createElement('img');
+      icon.src = locationIndicatorSrc;
+      this._locationMarker = new Marker({ element: icon })
+        .setLngLat([longitude, latitude])
+        .addTo(this._map);
+    }
   }
 
   computeFeatureFloaterPosition(
@@ -2964,6 +3035,9 @@ export class MapLibreAdapter implements IMapAdapter {
   private _controlsTarget?: HTMLElement;
   private _scaleControl?: ScaleControl;
   private _highlight?: MapLibreHighlight;
+  private _locationIndicatorActive = false;
+  private _geolocationWatchId?: number;
+  private _locationMarker?: Marker;
   private _fullscreenControl?: FullscreenControl;
   private _sourceDataHandlers = new Map<
     string,

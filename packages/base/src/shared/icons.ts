@@ -5,6 +5,7 @@
 
 // This file is based on iconimports.ts in @jupyterlab/ui-components, but is manually generated.
 
+import { faCrosshairs } from '@fortawesome/free-solid-svg-icons';
 import { LabIcon } from '@jupyterlab/ui-components';
 
 import bookOpenSvgStr from '../../style/icons/book_open.svg';
@@ -157,3 +158,30 @@ export const ungroupIcon = new LabIcon({
   name: 'jupytergis::ungroup',
   svgstr: ungroupSvgStr,
 });
+
+/**
+ * Built as an inline SVG rather than via OL's Icon `color` option as this icon needs a
+ * contrasting white stroke and the OL API does not support that in a single icon.
+ */
+const [crosshairsWidth, crosshairsHeight, , , crosshairsPathData] =
+  faCrosshairs.icon;
+const crosshairsPath = Array.isArray(crosshairsPathData)
+  ? crosshairsPathData.join(' ')
+  : crosshairsPathData;
+export const locationIndicatorSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  `<svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 ${crosshairsWidth} ${crosshairsHeight}"
+  >
+    <path
+      d="${crosshairsPath}"
+      fill="blue"
+      stroke="white"
+      stroke-width="40"
+      paint-order="stroke"
+      stroke-linejoin="round"
+    />
+  </svg>`,
+)}`;

@@ -60,7 +60,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
   },
   drawTool: true,
   storyMaps: true,
-  geolocation: false,
+  geolocation: true,
   layerComparison: true,
   heatmapSymbology: true,
   clusterSymbology: false,

@@ -1,4 +1,3 @@
-import { faCrosshairs } from '@fortawesome/free-solid-svg-icons';
 import {
   IJGISLayer,
   IJGISSource,
@@ -149,7 +148,7 @@ import {
   VIEWPORT_SYNC_INTERVAL,
 } from '@/src/mainview/mapAdapter';
 import { resolveGeoTiffSource } from '@/src/shared/geotiff';
-import { markerIcon } from '@/src/shared/icons';
+import { locationIndicatorSrc, markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
@@ -1108,36 +1107,10 @@ export class OpenLayersAdapter implements IMapAdapter {
       );
     });
 
-    /**
-     * Built as an inline SVG rather than via OL's Icon `color` option as this icon needs a
-     * contrasting white stroke and the OL API does not support that in a single icon.
-     */
-    const [iconWidth, iconHeight, , , iconPathData] = faCrosshairs.icon;
-    const iconPath = Array.isArray(iconPathData)
-      ? iconPathData.join(' ')
-      : iconPathData;
-    const crosshairsSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="24"
-        height="24"
-        viewBox="0 0 ${iconWidth} ${iconHeight}"
-      >
-        <path
-          d="${iconPath}"
-          fill="blue"
-          stroke="white"
-          stroke-width="40"
-          paint-order="stroke"
-          stroke-linejoin="round"
-        />
-      </svg>`,
-    )}`;
-
     this._geolocationPositionFeature = new Feature();
     this._geolocationPositionFeature.setStyle(
       new Style({
-        image: new Icon({ src: crosshairsSrc }),
+        image: new Icon({ src: locationIndicatorSrc }),
       }),
     );
 
@@ -1886,7 +1859,11 @@ export class OpenLayersAdapter implements IMapAdapter {
     const view = this._map.getView();
     const zoom = view.getZoom();
     if (zoom) {
-      this.flyToPosition(newPosition, zoom);
+      const [x, y] = fromLonLat(
+        [newPosition.x, newPosition.y],
+        view.getProjection(),
+      );
+      this.flyToPosition({ x, y }, zoom);
     } else {
       throw new Error(
         'Could not move to geolocation, because current zoom is not defined.',
