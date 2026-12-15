@@ -48,10 +48,6 @@ module.exports = {
   },
   resolve: {
     alias: {
-      'geotiff/dist-module': path.resolve(
-        require.resolve('geotiff'),
-        '../../dist-module',
-      ),
       // Absolute CJS path so rspack does not pick threads' ESM `index.mjs` shim.
       threads: require.resolve('threads'),
     },
@@ -75,6 +71,11 @@ module.exports = {
       },
     },
     rules: [
+      // Serve geotiff's decoder worker as a file (see geotiff-worker-loader.js).
+      {
+        test: /geotiff[\\/]dist-module[\\/]worker[\\/]create\.js$/,
+        loader: path.resolve(__dirname, 'geotiff-worker-loader.js'),
+      },
       {
         test: /\.wasm$/,
         include: /[\\/]parquet-wasm[\\/]/,
@@ -125,12 +126,6 @@ module.exports = {
       process: 'process/browser',
       Buffer: ['buffer', 'Buffer'],
     }),
-    // geotiff starts its decoder workers from a data: URL, which a strict
-    // worker-src CSP (e.g. notebook.link) blocks. Serve the worker as a file.
-    new rspack.NormalModuleReplacementPlugin(
-      /geotiff[\\/]dist-module[\\/]worker[\\/]create\.js$/,
-      path.resolve(__dirname, 'geotiff-worker.js'),
-    ),
     new HideRspackNativeRulesFromVueLoader(),
     new VueLoaderPlugin(),
   ],

@@ -45,6 +45,7 @@ import type {
 } from 'geojson';
 import {
   addProtocol,
+  CustomLayerInterface,
   FullscreenControl,
   GeoJSONSource,
   IControl,
@@ -56,6 +57,7 @@ import {
   RasterTileSource,
   ScaleControl,
   setWorkerUrl,
+  getVersion,
   MapGeoJSONFeature,
   TerrainControl,
 } from 'maplibre-gl';
@@ -64,12 +66,15 @@ import { transformExtent } from 'ol/proj';
 import proj4 from 'proj4';
 
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
+import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/mapLibreDrawToolController';
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
 import {
   grammarToMapLibreLayers,
   MapLibreSubLayerType,
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
+import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
+import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
 import { debounce, loadFile, throttle } from '@/src/tools';
@@ -79,6 +84,7 @@ import { setDeckOverlayHost } from '../../deckOverlayRegistry';
 import {
   IMapAdapter,
   IMapAdapterOptions,
+  IMapLayerComparison,
   IMapProjection,
   VIEWPORT_SYNC_INTERVAL,
 } from '../../mapAdapter';
@@ -117,33 +123,33 @@ const registerProtocol = (): void => {
   cogProtocolRegistred = true;
 };
 
-const noop = () => {
-  // Drawing is not supported by the MapLibre adapter yet.
-};
-
-const NOOP_DRAW_TOOL: IDrawToolAdapter = {
-  get currentDrawLayerId() {
-    return undefined;
-  },
-
-  get currentDrawSourceId() {
-    return undefined;
-  },
-
-  handleGeometryTypeChange: noop,
-  enterLayer: noop,
-  leaveDrawMode: noop,
-  deleteAtCoordinate: () => false,
-  deleteSelectedFeatures: () => false,
-  toggleDeleteMode: noop,
-  getFeatureAtCoordinate: () => undefined,
-  updateFeatureAttributes: () => false,
-  hasFeatureAtCoordinate: () => false,
-  setDrawLayerId: noop,
-  handleViewProjectionChanged: noop,
-};
-
 const IDENTIFY_HIT_TOLERANCE = 5;
+
+/**
+ * A custom layer that draws nothing: it limits what the layers above it draw
+ * to `box` (drawing-buffer pixels), or lifts that limit when `box` is null.
+ */
+function scissorLayer(
+  id: string,
+  box: (gl: WebGL2RenderingContext) => [number, number, number, number] | null,
+): CustomLayerInterface {
+  return {
+    id,
+    type: 'custom',
+    // A 3D layer keeps the layers above it out of MapLibre's opaque pass,
+    // which runs top to bottom and would draw them before the box is set.
+    renderingMode: '3d',
+    render: (gl) => {
+      const scissor = box(gl);
+      if (scissor) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(...scissor);
+      } else {
+        gl.disable(gl.SCISSOR_TEST);
+      }
+    },
+  };
+}
 
 interface IMapClickEvent {
   point: { x: number; y: number };
@@ -163,7 +169,14 @@ export class MapLibreAdapter implements IMapAdapter {
   constructor(model: IJupyterGISModel) {
     this._model = model;
     this._loadingLayers = new Set();
-    this._drawTool = NOOP_DRAW_TOOL;
+    this._drawTool = new MapLibreDrawToolController({
+      getMap: () => this._map,
+      getModel: () => this._model,
+      onDrawLayerIdChange: (layerId) =>
+        this._callbacks?.onDrawLayerIdChange?.(layerId),
+      onDrawGeometryLabelChange: (label) =>
+        this._callbacks?.onDrawGeometryLabelChange?.(label),
+    });
   }
 
   async initialize(
@@ -206,12 +219,15 @@ export class MapLibreAdapter implements IMapAdapter {
     // at a real served copy instead (copied into the labextension static
     // folder at build time, see the cp:maplibreworker script). The worker
     // imports ./maplibre-gl-shared.mjs, so that file must sit beside it.
-    setWorkerUrl(
-      new URL(
-        `${PageConfig.getOption('fullLabextensionsUrl')}/@jupytergis/jupytergis-core/static/maplibre-gl-worker.mjs`,
-        window.location.href,
-      ).href,
+    // MapLibre's own worker URL adds ?v=<version> so a cached worker from an
+    // older release is not reused. That older worker serializes
+    // StructArrayLayout2i4ub8, which 6.19 no longer registers.
+    const versionedWorkerUrl = new URL(
+      `${PageConfig.getOption('fullLabextensionsUrl')}/@jupytergis/jupytergis-core/static/maplibre-gl-worker.mjs`,
+      window.location.href,
     );
+    versionedWorkerUrl.searchParams.set('v', getVersion());
+    setWorkerUrl(versionedWorkerUrl.href);
 
     this._map = new MlMap({
       container: target,
@@ -268,6 +284,7 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   destroy(): void {
+    this._drawTool.stop();
     this.unregisterMap();
     this._model.uiStateChanged.disconnect(this._onMapViewChanged);
 
@@ -600,6 +617,31 @@ export class MapLibreAdapter implements IMapAdapter {
 
           const isTms = url.includes('{-y}');
 
+          // MapLibre draws one source layer per style layer: without a name,
+          // draw every layer the tiles hold, as OpenLayers does.
+          const center = this._map.getCenter();
+          const sourceLayers = sourceParameters.sourceLayer
+            ? [sourceParameters.sourceLayer]
+            : await detectVectorTileLayers({
+                url,
+                minZoom: sourceParameters.minZoom,
+                maxZoom: sourceParameters.maxZoom,
+                view: {
+                  longitude: center.lng,
+                  latitude: center.lat,
+                  zoom: this._map.getZoom(),
+                },
+                fetchTile: async (tileUrl) =>
+                  fetch(
+                    await maybeProxied(
+                      tileUrl,
+                      this._model,
+                      sourceParameters.httpHeaders,
+                    ),
+                  ),
+              });
+          this._vectorSourceLayers.set(id, sourceLayers);
+
           this._map.addSource(id, {
             type: 'vector',
             tiles: [url],
@@ -614,8 +656,9 @@ export class MapLibreAdapter implements IMapAdapter {
               return;
             }
 
-            const sourceLayer = this._resolveVectorSourceLayer(id);
-            const features = this._map.querySourceFeatures(id, { sourceLayer });
+            const features = sourceLayers.flatMap((sourceLayer) =>
+              this._map.querySourceFeatures(id, { sourceLayer }),
+            );
 
             const featureMap = new Map<string, FeatureLike>();
 
@@ -625,13 +668,13 @@ export class MapLibreAdapter implements IMapAdapter {
               const features = feature as MapGeoJSONFeature;
               const featureId =
                 feature.id !== undefined
-                  ? `${features.sourceLayer ?? sourceLayer}:${feature.id}`
-                  : `${features.sourceLayer ?? sourceLayer}:${JSON.stringify([
-                    feature.geometry,
-                    feature.properties,
-                  ])}`;
+                  ? `${features.sourceLayer}:${feature.id}`
+                  : `${features.sourceLayer}:${JSON.stringify([
+                      feature.geometry,
+                      feature.properties,
+                    ])}`;
 
-              featureMap.set(featureId || `${sourceLayer}:${index}`, {
+              featureMap.set(featureId || `${features.sourceLayer}:${index}`, {
                 getProperties: () => feature.properties ?? {},
               } as unknown as FeatureLike);
             });
@@ -852,7 +895,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     // Remember where each dependent sits in the style: the first style layer
     // above it that is not itself being rebuilt.
-    const styleIds = this._map.getStyle().layers.map((l) => l.id);
+    const styleIds = this._map.getLayersOrder();
     const dependentSubIds = new Set(
       dependentIds.flatMap((layerId) => this._layerSubIds.get(layerId) ?? []),
     );
@@ -960,6 +1003,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._sourceDataHandlers.delete(sourceId);
     }
 
+    this._vectorSourceLayers.delete(sourceId);
     this._model.clearTileFeatures(sourceId);
   }
 
@@ -971,28 +1015,18 @@ export class MapLibreAdapter implements IMapAdapter {
     url: string,
     parameters: IGeoTiffSource,
   ): Promise<string> {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      const proxied = await maybeProxied(
-        url,
-        this._model,
-        parameters.httpHeaders,
-      );
-      return new URL(proxied, window.location.href).href;
+    const resolved = await resolveGeoTiffSource(
+      url,
+      this._model,
+      parameters.httpHeaders,
+    );
+    if ('url' in resolved) {
+      return resolved.url;
     }
 
-    let blob: Blob;
-    if (url.startsWith('data:')) {
-      blob = await (await fetch(url)).blob();
-    } else {
-      const geotiff = await loadFile({
-        filepath: url,
-        type: 'GeoTiffSource',
-        model: this._model,
-      });
-      blob = geotiff.file;
-    }
-
-    const objectUrl = URL.createObjectURL(blob);
+    // The COG protocol needs a URL: expose the in-memory file as one, revoked
+    // when the source is removed.
+    const objectUrl = URL.createObjectURL(resolved.blob);
     this._objectUrls.set(sourceId, [
       ...(this._objectUrls.get(sourceId) ?? []),
       objectUrl,
@@ -1136,7 +1170,7 @@ export class MapLibreAdapter implements IMapAdapter {
     sourceId: string,
     layer: IJGISLayer,
   ): void {
-    const ids = this._map.getStyle().layers.map((l) => l.id);
+    const ids = this._map.getLayersOrder();
     const beforeId = ids[ids.indexOf(id) + 1];
     const visible = layer.visible ?? true;
     const parameters = layer.parameters as IGeoTiffLayer;
@@ -1455,25 +1489,13 @@ export class MapLibreAdapter implements IMapAdapter {
     await this.addLayer(layerId, layerModel, this._layerOrder.length);
   }
 
-  private _resolveVectorSourceLayer(sourceId: string): string | undefined {
-    const source = this._model.getSource(sourceId);
-
-    if (!source || source.type !== 'VectorTileSource') {
-      return undefined;
-    }
-
-    const sourceParameters = source.parameters as IVectorTileSource;
-
-    return sourceParameters.sourceLayer || undefined;
-  }
-
   private _addVectorLayerGroup(
     id: string,
     sourceId: string,
     visible: boolean,
     opacity: number,
     symbologyState?: IGrammarSymbologyState,
-    sourceLayer?: string,
+    sourceLayers?: string[],
     beforeId?: string,
   ): void {
     // Same feature values OL reads from its source; needed for graduated/categorized scales.
@@ -1488,15 +1510,17 @@ export class MapLibreAdapter implements IMapAdapter {
       ? extractEncodingFieldValues(symbologyState, rows)
       : [];
 
-    const specs = grammarToMapLibreLayers({
-      id,
-      sourceId,
-      state: symbologyState,
-      featureValues,
-      opacity,
-      visible,
-      sourceLayer,
-    });
+    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) =>
+      grammarToMapLibreLayers({
+        id: sourceLayer ? `${id}:${sourceLayer}` : id,
+        sourceId,
+        state: symbologyState,
+        featureValues,
+        opacity,
+        visible,
+        sourceLayer,
+      }),
+    );
     for (const spec of specs) {
       this._map.addLayer(spec as any, beforeId);
     }
@@ -1730,23 +1754,13 @@ export class MapLibreAdapter implements IMapAdapter {
         case 'VectorTileLayer': {
           const parameters = layer.parameters as IVectorTileLayer;
 
-          const sourceLayer = this._resolveVectorSourceLayer(sourceId);
-
-          if (!sourceLayer) {
-            this._log(
-              'warning',
-              `No source-layer found for vector source ${sourceId}`,
-            );
-            return;
-          }
-
           this._addVectorLayerGroup(
             id,
             sourceId,
             visible,
             parameters.opacity ?? 1,
             parameters.symbologyState as IGrammarSymbologyState,
-            sourceLayer,
+            this._vectorSourceLayers.get(sourceId),
           );
 
           break;
@@ -1956,7 +1970,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
         if (Array.isArray(params.symbologyState?.layers)) {
           // Same as OL's _syncGrammarSubLayers: recompile and swap, keep z-position.
-          const ids = this._map.getStyle().layers.map((l) => l.id);
+          const ids = this._map.getLayersOrder();
           const beforeId = ids[ids.indexOf(subIds[subIds.length - 1]) + 1];
           for (const subId of subIds) {
             this._map.removeLayer(subId);
@@ -1967,7 +1981,7 @@ export class MapLibreAdapter implements IMapAdapter {
             layer.visible ?? true,
             opacity,
             params.symbologyState as IGrammarSymbologyState,
-            this._resolveVectorSourceLayer(params.source),
+            this._vectorSourceLayers.get(params.source),
             beforeId,
           );
         } else {
@@ -2089,25 +2103,35 @@ export class MapLibreAdapter implements IMapAdapter {
       .flatMap((layerId) => this._layerSubIds.get(layerId) ?? [])
       .filter((subId) => this._map.getLayer(subId));
 
-    if (desired.length === 0) {
-      return;
+    if (desired.length > 0) {
+      const wanted = new Set(desired);
+      const current = this._map
+        .getStyle()
+        .layers.map((styleLayer) => styleLayer.id)
+        .filter((styleId) => wanted.has(styleId));
+      let start = 0;
+
+      while (start < desired.length && current[start] === desired[start]) {
+        start++;
+      }
+
+      if (start < desired.length) {
+        for (const subId of desired.slice(start)) {
+          this._map.moveLayer(subId);
+        }
+      }
     }
 
-    const wanted = new Set(desired);
-    const current = this._map
-      .getStyle()
-      .layers.map((styleLayer) => styleLayer.id)
-      .filter((styleId) => wanted.has(styleId));
-    let start = 0;
-    while (start < desired.length && current[start] === desired[start]) {
-      start++;
-    }
-    if (start === desired.length) {
-      return;
-    }
+    // 🍝 bug fix for the layer-order bug fix: moveLayer leaves Terra Draw under the basemap
+    this._raiseTerraDrawLayers();
+    this._placeComparisonClips();
+  }
 
-    for (const subId of desired.slice(start)) {
-      this._map.moveLayer(subId);
+  private _raiseTerraDrawLayers(): void {
+    for (const layer of this._map.getStyle().layers) {
+      if (layer.id.startsWith('td-')) {
+        this._map.moveLayer(layer.id);
+      }
     }
   }
 
@@ -2761,8 +2785,81 @@ export class MapLibreAdapter implements IMapAdapter {
     this._model.updateLayerViewState(layerId, view);
   }
 
-  setLayerComparison(): void {
-    this._notImplemented('setLayerComparison');
+  /**
+   * Clip the first compared layer to the left of a vertical divider and the
+   * second to the right.
+   *
+   * MapLibre draws every layer into one canvas, so each compared layer is
+   * wrapped in scissor layers instead.
+   */
+  setLayerComparison(comparison: IMapLayerComparison | null): void {
+    const layersChanged =
+      comparison?.layers.join() !== this._comparison?.layers.join();
+    this._comparison = comparison;
+    if (layersChanged) {
+      this._placeComparisonClips();
+    }
+    this._map.triggerRepaint();
+  }
+
+  private _placeComparisonClips(): void {
+    for (const side of ['left', 'right']) {
+      for (const part of ['start', 'end', 'reset']) {
+        if (this._map.getLayer(`jgis-${side}-clip-${part}`)) {
+          this._map.removeLayer(`jgis-${side}-clip-${part}`);
+        }
+      }
+    }
+
+    this._comparison?.layers.forEach((layerId, index) => {
+      const order = this._map.getLayersOrder();
+      const positions = (this._layerSubIds.get(layerId) ?? [])
+        .map((subId) => order.indexOf(subId))
+        .filter((position) => position >= 0);
+      if (!positions.length) {
+        return;
+      }
+
+      const side = index === 0 ? 'left' : 'right';
+      const start = scissorLayer(`jgis-${side}-clip-start`, (gl) => {
+        // Terrain draws layers into tile textures first, where the box would
+        // cut them in the wrong place.
+        if (this._map.getTerrain()) {
+          this._notImplemented('setLayerComparison with 3D terrain');
+          return null;
+        }
+        const position = this._comparison?.position ?? 0;
+        const split = Math.round(
+          Math.min(1, Math.max(0, position)) * gl.drawingBufferWidth,
+        );
+        return index === 0
+          ? [0, 0, split, gl.drawingBufferHeight]
+          : [split, 0, gl.drawingBufferWidth - split, gl.drawingBufferHeight];
+      });
+      const end = scissorLayer(`jgis-${side}-clip-end`, () => null);
+      const above = order[Math.max(...positions) + 1];
+
+      this._map.addLayer(start, order[Math.min(...positions)]);
+      this._map.addLayer(end, above);
+
+      // MapLibre keeps a source's tile masks until a layer of another source
+      // draws its own, and masks drawn inside the scissor box would hide the
+      // next layer of the same source outside of it.
+      if (!this._map.getSource('jgis-clip-reset')) {
+        this._map.addSource('jgis-clip-reset', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+      }
+      this._map.addLayer(
+        {
+          id: `jgis-${side}-clip-reset`,
+          type: 'line',
+          source: 'jgis-clip-reset',
+        },
+        above,
+      );
+    });
   }
 
   handleLocationIndicatorToggled(): void {
@@ -2819,7 +2916,14 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   handleDrawModeChanged(isDrawing: boolean): void {
-    this._notImplemented('handleDrawModeChanged', isDrawing);
+    if (isDrawing) {
+      this._drawTool.start();
+      this._map.setRenderWorldCopies(false);
+
+      return;
+    }
+
+    this._map.setRenderWorldCopies(true);
   }
 
   clearHighlightIfNotIdentifying(): void {
@@ -2875,7 +2979,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _model: IJupyterGISModel;
   private _deckOverlay?: DeckOverlayHost;
   private _mainViewId?: string;
-  private _drawTool: IDrawToolAdapter;
+  private _drawTool: MapLibreDrawToolController;
   private _mapKey?: string;
   private _loggerRegistry?: ILoggerRegistry;
   private _navigationControl?: NavigationControl;
@@ -2890,6 +2994,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _sourceUpdates = new Map<string, Promise<void>>();
   private _sourceBounds = new Map<string, number[]>();
   private _sourceErrors = new Map<string, string>();
+  private _vectorSourceLayers = new Map<string, string[]>();
   private _sourcesWithData = new Set<string>();
   private _objectUrls = new Map<string, string[]>();
   private _cogSources = new Map<string, ICogSourceInfo>();
@@ -2898,6 +3003,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _terrainLayerId: string | null = null;
   private _layerSubIds = new Map<string, string[]>();
   private _layerOrder: string[] = [];
+  private _comparison: IMapLayerComparison | null = null;
   private _pendingZoomLayerId: string | null = null;
   private _warnedOnce = new Set<string>();
   private _callbacks?: IMapAdapterOptions['callbacks'];
