@@ -13,8 +13,8 @@ import { Signal } from '@lumino/signaling';
 import React, { useEffect, useMemo, useRef } from 'react';
 
 import { paletteSymbology } from '@/src/features/layers/symbology/paletteSymbology';
-import { openGeoTiff } from '@/src/features/metadata/providers/geoTiffProvider';
 import { deepCopy, getGeoPackageTableNames } from '@/src/index';
+import { openGeoTiff } from '@/src/shared/geotiff';
 
 import { getLayerTypeForm, getSourceTypeForm } from './formselectors';
 
@@ -278,6 +278,7 @@ export function CreationForm(props: ICreationFormProps) {
         const tiff = await openGeoTiff(
           sourceData.urls[0].url,
           currentModel,
+          sourceData.httpHeaders,
         ).catch(() => undefined);
         const symbologyState = tiff && paletteSymbology(await tiff.getImage());
         if (symbologyState) {

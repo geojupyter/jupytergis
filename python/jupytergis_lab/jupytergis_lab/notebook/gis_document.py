@@ -99,24 +99,6 @@ QGIS_UNSUPPORTED_TYPES = {
     SourceType.GeoZarrSource,
 }
 
-MapAdapterName = Literal["openlayers", "maplibre"]
-
-MAP_ADAPTERS: tuple[str, ...] = ("openlayers", "maplibre")
-
-
-def _validate_map_adapter(map_adapter: str | None) -> MapAdapterName | None:
-    """Return the adapter name as a plain string, or raise on unknown values."""
-    if map_adapter is None:
-        return None
-    # Accept the generated schema enum too, if one exists.
-    value = getattr(map_adapter, "value", map_adapter)
-    if value not in MAP_ADAPTERS:
-        raise ValueError(
-            f"Unknown map adapter {map_adapter!r}. "
-            f"Expected one of: {', '.join(MAP_ADAPTERS)}.",
-        )
-    return cast("MapAdapterName", value)
-
 
 def reversed_tree(root):
     if isinstance(root, list):
@@ -298,7 +280,7 @@ class GISDocument(CommWidget):
     :param path: the path to the file that you would like to open. If not provided, a new ephemeral widget will be created.
 
     :param map_adapter: the map renderer used to display this document,
-        ``"openlayers"`` or ``"maplibre"``. When omitted, the front end's default is used
+        e.g. ``"openlayers"`` or ``"maplibre"``. When omitted, the front end's default is used
         (or the value already saved in the file).
 
     Collaborative client state from the front end is mirrored into :mod:`ypywidgets`
@@ -320,10 +302,8 @@ class GISDocument(CommWidget):
         bearing: float | None = None,
         pitch: float | None = None,
         projection: str | None = None,
-        map_adapter: MapAdapterName | None = None,
+        map_adapter: str | None = None,
     ):
-        map_adapter = _validate_map_adapter(map_adapter)
-
         if isinstance(path, Path):
             path = str(path)
 
@@ -517,15 +497,11 @@ class GISDocument(CommWidget):
 
         ``None`` means the front end's default renderer is used.
         """
-        value = self._options.get("mapAdapter")
-        if value in MAP_ADAPTERS:
-            return cast("MapAdapterName", value)
-        return None
+        return cast("str | None", self._options.get("mapAdapter"))
 
     @map_adapter.setter
-    def map_adapter(self, value: MapAdapterName | None) -> None:
+    def map_adapter(self, value: str | None) -> None:
         self._assert_is_ready()
-        value = _validate_map_adapter(value)
         if value is None:
             if "mapAdapter" in self._options:
                 del self._options["mapAdapter"]

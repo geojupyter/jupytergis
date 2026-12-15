@@ -13,13 +13,13 @@ import type {
   IPolygonSource,
 } from '@jupytergis/schema';
 
+import {
+  grammarToFeatureStyle,
+  type FeatureNumberAccessor,
+} from '@/src/features/layers/symbology/grammarToFeatureStyle';
 import { definedProps, errorMessage } from '@/src/tools';
 
 import { createGeoArrowLayers } from './createGeoArrowLayers';
-import {
-  grammarToDeckAccessors,
-  type DeckNumberAccessor,
-} from './grammarToDeckAccessors';
 import type { INativeParquetSource } from './types';
 
 export const DEFAULT_POLYGON_FIELD = 'polygon';
@@ -105,8 +105,8 @@ function propertyKeys(expression: string): string[] | null {
 }
 
 function elevationAccessor(
-  elevation: DeckNumberAccessor | null,
-): DeckNumberAccessor | undefined {
+  elevation: FeatureNumberAccessor | null,
+): FeatureNumberAccessor | undefined {
   if (elevation === null) {
     return undefined;
   }
@@ -239,7 +239,7 @@ export function createPolygonLayer(
     return undefined;
   }
 
-  const style = grammarToDeckAccessors(parameters?.symbologyState, polygons);
+  const style = grammarToFeatureStyle(parameters?.symbologyState, polygons);
   const symbologyKey = JSON.stringify(parameters?.symbologyState ?? null);
   const getElevation = elevationAccessor(style.getElevation);
 
@@ -291,7 +291,7 @@ export function createGeoJsonLayer(
     return undefined;
   }
 
-  const style = grammarToDeckAccessors(parameters?.symbologyState, data);
+  const style = grammarToFeatureStyle(parameters?.symbologyState, data);
   const getElevation = elevationAccessor(style.getElevation);
   const symbologyKey = JSON.stringify(parameters?.symbologyState ?? null);
 

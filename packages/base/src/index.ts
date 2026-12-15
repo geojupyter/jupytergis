@@ -1,4 +1,5 @@
 export * from './features/annotations';
+export * from './features/draw-tool';
 export * from './features/feature-store/availability';
 export * from './features/processing/serverProcessing';
 export * from './commands/about';
@@ -9,6 +10,12 @@ export {
   LocalStorageOpenEOTokensProvider,
   setOpenEOTokensProvider,
 } from './features/layers/openeo/tokens';
+export {
+  grammarToFeatureStyle,
+  type FeatureColor,
+  type FeatureColorAccessor,
+  type FeatureNumberAccessor,
+} from './features/layers/symbology/grammarToFeatureStyle';
 export * from './shared/icons';
 export * from './shared/proxy';
 export * from './mainview';
