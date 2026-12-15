@@ -259,7 +259,11 @@ export class MapLibreAdapter implements IMapAdapter {
         showCompass: true,
         visualizePitch: true,
       });
-      this._mountControl(this._navigationControl, 'jgis-navigation-control', this._mapControls);
+      this._mountControl(
+        this._navigationControl,
+        'jgis-navigation-control',
+        this._mapControls,
+      );
     }
 
     this._setupViewEvents();
@@ -831,8 +835,10 @@ export class MapLibreAdapter implements IMapAdapter {
   removeSource(id: string): void {
     const terrainSourceId = this._terrainSourceIdFor(id);
     if (this._map.getSource(terrainSourceId)) {
-      if (this._terrainControl?.options.source === terrainSourceId ||
-        this._map.getTerrain()?.source === terrainSourceId) {
+      if (
+        this._terrainControl?.options.source === terrainSourceId ||
+        this._map.getTerrain()?.source === terrainSourceId
+      ) {
         this._clearTerrain();
       }
       this._map.removeSource(terrainSourceId);
@@ -933,7 +939,7 @@ export class MapLibreAdapter implements IMapAdapter {
         this._callbacks?.onLayerError?.(
           layerId,
           this._sourceErrors.get(sourceId) ??
-          `Source "${source.name ?? sourceId}" could not be reloaded.`,
+            `Source "${source.name ?? sourceId}" could not be reloaded.`,
         );
       }
       return;
@@ -1116,14 +1122,14 @@ export class MapLibreAdapter implements IMapAdapter {
     setOpenEOColorFunction(
       tilesUrl,
       state &&
-      compileCogColorFunction(state, {
-        normalize: false,
-        onWarn: (message) =>
-          this._log(
-            'warning',
-            `MapLibreAdapter: OpenEO layer "${layer.name}": ${message}`,
-          ),
-      }),
+        compileCogColorFunction(state, {
+          normalize: false,
+          onWarn: (message) =>
+            this._log(
+              'warning',
+              `MapLibreAdapter: OpenEO layer "${layer.name}": ${message}`,
+            ),
+        }),
     );
   }
 
@@ -1613,7 +1619,7 @@ export class MapLibreAdapter implements IMapAdapter {
         this._callbacks?.onLayerError?.(
           id,
           this._sourceErrors.get(sourceId) ??
-          `Source "${source.name ?? sourceId}" could not be added.`,
+            `Source "${source.name ?? sourceId}" could not be added.`,
         );
         return;
       }
@@ -1671,7 +1677,7 @@ export class MapLibreAdapter implements IMapAdapter {
       this._callbacks?.onLayerError?.(
         id,
         this._sourceErrors.get(sourceId) ??
-        `Source "${source.name ?? sourceId}" could not be added.`,
+          `Source "${source.name ?? sourceId}" could not be added.`,
       );
       return;
     }
@@ -1912,7 +1918,7 @@ export class MapLibreAdapter implements IMapAdapter {
           // Opacity drags also land here; only repaint for a style change.
           const styleChanged =
             JSON.stringify(previous?.symbologyState) !==
-            JSON.stringify(next.symbologyState) ||
+              JSON.stringify(next.symbologyState) ||
             JSON.stringify(previous?.color) !== JSON.stringify(next.color);
 
           if (styleChanged) {
@@ -2066,7 +2072,11 @@ export class MapLibreAdapter implements IMapAdapter {
     this._deckOverlay?.syncLayers(this._layerOrder);
   }
 
-  private _mountControl(control: IControl, className?: string, target?: HTMLElement,): void {
+  private _mountControl(
+    control: IControl,
+    className?: string,
+    target?: HTMLElement,
+  ): void {
     if (this._controlsTarget) {
       const element = control.onAdd(this._map);
       if (className) {
@@ -2192,7 +2202,11 @@ export class MapLibreAdapter implements IMapAdapter {
         exaggeration,
       });
 
-      this._mountControl(this._terrainControl, 'jgis-terrain-control', this._mapControls);
+      this._mountControl(
+        this._terrainControl,
+        'jgis-terrain-control',
+        this._mapControls,
+      );
     } else {
       // Update the configuration used when the user enables terrain.
       this._terrainControl.options = {
@@ -2572,8 +2586,8 @@ export class MapLibreAdapter implements IMapAdapter {
       case 'MarkerSource': {
         const coords = (
           this._model.getSource(sourceId)?.parameters as
-          | IMarkerSource
-          | undefined
+            | IMarkerSource
+            | undefined
         )?.feature?.coords;
         if (!coords) {
           return undefined;
