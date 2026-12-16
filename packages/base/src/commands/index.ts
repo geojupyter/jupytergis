@@ -2556,7 +2556,7 @@ export function addCommands(
         return true;
       }
 
-      return !current.model.getFeatureStore(storeId)?.meta.compacting;
+      return !current.model.getFeatureStore(storeId)?.meta?.compacting;
     },
     execute: () => {
       const current = tracker.currentWidget;
@@ -2572,7 +2572,7 @@ export function addCommands(
         return;
       }
 
-      if (current.model.getFeatureStore(storeId)?.meta.compacting) {
+      if (current.model.getFeatureStore(storeId)?.meta?.compacting) {
         return;
       }
 
