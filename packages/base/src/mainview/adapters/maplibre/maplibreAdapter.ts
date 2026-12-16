@@ -11,6 +11,7 @@ import type {
   IHillshadeLayer,
   IIdentifiedFeature,
   IIdentifiedFeatureEntry,
+  IFeatureStoreSource,
   IImageSource,
   IJGISLayer,
   IJGISOptions,
@@ -35,8 +36,10 @@ import type {
   IWmsTileSource,
   JgisCoordinates,
 } from '@jupytergis/schema';
+import { buildFeatureStoreTileUrlTemplate } from '@jupytergis/schema';
 import { PageConfig } from '@jupyterlab/coreutils';
 import { ILoggerRegistry } from '@jupyterlab/logconsole';
+import { ServerConnection } from '@jupyterlab/services';
 import { UUID } from '@lumino/coreutils';
 import type {
   Feature as GeoJSONFeature,
@@ -72,13 +75,18 @@ import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
 import {
   grammarToMapLibreLayers,
   MapLibreSubLayerType,
+  tombstoneHighlightLayers,
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
 import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
+import {
+  featureStoreToCollection,
+  tombstoneIds,
+} from '@/src/shared/featureStoreUtils';
 import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { locationIndicatorSrc, markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
-import { debounce, loadFile, throttle } from '@/src/tools';
+import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import { setDeckOverlayHost } from '../../deckOverlayRegistry';
@@ -167,6 +175,12 @@ interface ICogSourceInfo {
   nodata?: number;
 }
 
+interface IFeatureStoreSourceEntry {
+  storeId: string;
+  sourceId: string;
+  baselineSourceId?: string;
+}
+
 export class MapLibreAdapter implements IMapAdapter {
   constructor(model: IJupyterGISModel) {
     this._model = model;
@@ -174,6 +188,7 @@ export class MapLibreAdapter implements IMapAdapter {
     this._drawTool = new MapLibreDrawToolController({
       getMap: () => this._map,
       getModel: () => this._model,
+      log: (level, message) => this._log(level, message),
       onDrawLayerIdChange: (layerId) =>
         this._callbacks?.onDrawLayerIdChange?.(layerId),
       onDrawGeometryLabelChange: (label) =>
@@ -792,6 +807,42 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'FeatureStoreSource': {
+          const parameters = source.parameters as IFeatureStoreSource;
+          const storeId = parameters.storeId;
+          if (!storeId) {
+            throw new Error('FeatureStoreSource requires storeId');
+          }
+
+          const overlayData = featureStoreToCollection(
+            this._model.getFeatureStoreFeatures(storeId),
+          );
+          this._geojsonData.set(id, overlayData);
+
+          this._map.addSource(id, {
+            type: 'geojson',
+            data: overlayData,
+          });
+
+          const baselineVersion = parameters.baselineVersion ?? 0;
+          const baselineSourceId =
+            baselineVersion > 0
+              ? this._addFeatureStoreBaseline(
+                  id,
+                  storeId,
+                  baselineVersion,
+                  parameters.tileUrlTemplate,
+                )
+              : undefined;
+
+          this._featureStoreSources.set(storeId, {
+            storeId,
+            sourceId: id,
+            baselineSourceId,
+          });
+          break;
+        }
+
         default: {
           this._log(
             'warning',
@@ -832,6 +883,22 @@ export class MapLibreAdapter implements IMapAdapter {
       this._map.removeSource(terrainSourceId);
     }
     this._clearVectorTileSource(id);
+
+    for (const entry of this._featureStoreSources.values()) {
+      if (entry.sourceId !== id) {
+        continue;
+      }
+
+      if (
+        entry.baselineSourceId &&
+        this._map.getSource(entry.baselineSourceId)
+      ) {
+        this._clearVectorTileSource(entry.baselineSourceId);
+        this._map.removeSource(entry.baselineSourceId);
+      }
+      this._featureStoreSources.delete(entry.storeId);
+      break;
+    }
 
     if (this._map.getSource(id)) {
       this._map.removeSource(id);
@@ -1483,7 +1550,128 @@ export class MapLibreAdapter implements IMapAdapter {
     await this.addLayer(layerId, layerModel, this._layerOrder.length);
   }
 
-  private _addVectorLayerGroup(
+  private _resolveVectorSourceLayer(sourceId: string): string | undefined {
+    const source = this._model.getSource(sourceId);
+
+    if (!source || source.type !== 'VectorTileSource') {
+      return undefined;
+    }
+
+    const sourceParameters = source.parameters as IVectorTileSource;
+
+    return sourceParameters.sourceLayer || undefined;
+  }
+
+  private _addFeatureStoreBaseline(
+    sourceId: string,
+    storeId: string,
+    baselineVersion: number,
+    tileUrlTemplate: string | undefined,
+  ): string {
+    const relativeTemplate =
+      tileUrlTemplate?.trim() ||
+      buildFeatureStoreTileUrlTemplate(storeId, baselineVersion);
+
+    const settings = ServerConnection.makeSettings();
+    const base = settings.baseUrl.endsWith('/')
+      ? settings.baseUrl
+      : `${settings.baseUrl}/`;
+    const tileUrl = `${base}${relativeTemplate.replace(/^\//, '')}`;
+
+    const baselineSourceId = `${sourceId}-baseline`;
+
+    this._map.addSource(baselineSourceId, {
+      type: 'vector',
+      tiles: [tileUrl],
+    });
+
+    return baselineSourceId;
+  }
+
+  /** Baseline tiles get their own sub-id prefix so both can
+   * coexist under one layer id. */
+  private _addFeatureStoreLayerGroups(
+    layerId: string,
+    layer: IJGISLayer,
+    sourceId: string,
+    beforeId?: string,
+  ): void {
+    const parameters = layer.parameters as IVectorLayer;
+    const entry = this._featureStoreEntryForSource(sourceId);
+
+    if (entry?.baselineSourceId) {
+      this._addFeatureStoreBaselineGroup(
+        layerId,
+        layer,
+        entry.baselineSourceId,
+        beforeId,
+      );
+    }
+
+    this._addStyleLayers(
+      layerId,
+      sourceId,
+      layer.visible ?? true,
+      parameters.opacity ?? 1,
+      parameters.symbologyState as IGrammarSymbologyState | undefined,
+      undefined,
+      beforeId,
+      true,
+    );
+  }
+
+  private _addFeatureStoreBaselineGroup(
+    layerId: string,
+    layer: IJGISLayer,
+    baselineSourceId: string,
+    beforeId?: string,
+  ): void {
+    const parameters = layer.parameters as IVectorLayer;
+    const sourceLayer = 'default';
+
+    const storeEntry = this._featureStoreEntryForSource(
+      baselineSourceId.replace(/-baseline$/, ''),
+    );
+    const tombstones = storeEntry
+      ? tombstoneIds(this._model.getFeatureStoreFeatures(storeEntry.storeId))
+      : [];
+
+    this._addStyleLayers(
+      `${layerId}-baseline`,
+      baselineSourceId,
+      layer.visible ?? true,
+      parameters.opacity ?? 1,
+      parameters.symbologyState as IGrammarSymbologyState | undefined,
+      [sourceLayer],
+      beforeId,
+      true,
+      tombstones,
+    );
+
+    const baselineKey = `${layerId}-baseline`;
+    const baselineSubIds = this._layerSubIds.get(baselineKey);
+    if (baselineSubIds) {
+      this._layerSubIds.set(layerId, [
+        ...(this._layerSubIds.get(layerId) ?? []),
+        ...baselineSubIds,
+      ]);
+      this._layerSubIds.delete(baselineKey);
+    }
+  }
+
+  private _featureStoreEntryForSource(
+    sourceId: string,
+  ): IFeatureStoreSourceEntry | undefined {
+    for (const entry of this._featureStoreSources.values()) {
+      if (entry.sourceId === sourceId) {
+        return entry;
+      }
+    }
+
+    return undefined;
+  }
+
+  private _addStyleLayers(
     id: string,
     sourceId: string,
     visible: boolean,
@@ -1491,8 +1679,9 @@ export class MapLibreAdapter implements IMapAdapter {
     symbologyState?: IGrammarSymbologyState,
     sourceLayers?: string[],
     beforeId?: string,
+    appendSubIds = false,
+    highlightIds?: string[],
   ): void {
-    // Same feature values OL reads from its source; needed for graduated/categorized scales.
     const data = this._geojsonData.get(sourceId);
     const rows =
       data?.type === 'FeatureCollection'
@@ -1500,27 +1689,50 @@ export class MapLibreAdapter implements IMapAdapter {
         : data?.type === 'Feature'
           ? [data.properties ?? {}]
           : [];
+
     const featureValues = symbologyState
       ? extractEncodingFieldValues(symbologyState, rows)
       : [];
 
-    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) =>
-      grammarToMapLibreLayers({
-        id: sourceLayer ? `${id}:${sourceLayer}` : id,
+    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) => {
+      const specId = sourceLayer ? `${id}:${sourceLayer}` : id;
+      const grammarSpecs = grammarToMapLibreLayers({
+        id: specId,
         sourceId,
         state: symbologyState,
         featureValues,
         opacity,
         visible,
         sourceLayer,
-      }),
-    );
+      });
+
+      if (!highlightIds?.length) {
+        return grammarSpecs;
+      }
+
+      return [
+        ...grammarSpecs,
+        ...tombstoneHighlightLayers({
+          id: specId,
+          sourceId,
+          sourceLayer,
+          ids: highlightIds,
+          color: getCssVarValue('--jp-error-color1'),
+          opacity,
+          visible,
+        }),
+      ];
+    });
     for (const spec of specs) {
       this._map.addLayer(spec as any, beforeId);
     }
+
+    const newSubIds = specs.map((s) => s.id);
     this._layerSubIds.set(
       id,
-      specs.map((s) => s.id),
+      appendSubIds
+        ? [...(this._layerSubIds.get(id) ?? []), ...newSubIds]
+        : newSubIds,
     );
   }
 
@@ -1708,6 +1920,11 @@ export class MapLibreAdapter implements IMapAdapter {
         case 'VectorLayer': {
           const parameters = layer.parameters as IVectorLayer;
 
+          if (source.type === 'FeatureStoreSource') {
+            this._addFeatureStoreLayerGroups(id, layer, sourceId);
+            break;
+          }
+
           if (source.type === 'MarkerSource') {
             const markerSource = source.parameters as IMarkerSource;
             const imageId = await this._ensureMarkerImage(
@@ -1734,7 +1951,7 @@ export class MapLibreAdapter implements IMapAdapter {
             break;
           }
 
-          this._addVectorLayerGroup(
+          this._addStyleLayers(
             id,
             sourceId,
             visible,
@@ -1748,7 +1965,17 @@ export class MapLibreAdapter implements IMapAdapter {
         case 'VectorTileLayer': {
           const parameters = layer.parameters as IVectorTileLayer;
 
-          this._addVectorLayerGroup(
+          const sourceLayer = this._resolveVectorSourceLayer(sourceId);
+
+          if (!sourceLayer) {
+            this._log(
+              'warning',
+              `No source-layer found for vector source ${sourceId}`,
+            );
+            return;
+          }
+
+          this._addStyleLayers(
             id,
             sourceId,
             visible,
@@ -1962,14 +2189,20 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        if (
+          this._model.getSource(params.source)?.type === 'FeatureStoreSource'
+        ) {
+          // Recompile both store groups in place, keeping z-position.
+          const beforeId = this._removeLayerGroup(subIds);
+          this._layerSubIds.delete(id);
+          this._addFeatureStoreLayerGroups(id, layer, params.source, beforeId);
+          break;
+        }
+
         if (Array.isArray(params.symbologyState?.layers)) {
           // Same as OL's _syncGrammarSubLayers: recompile and swap, keep z-position.
-          const ids = this._map.getLayersOrder();
-          const beforeId = ids[ids.indexOf(subIds[subIds.length - 1]) + 1];
-          for (const subId of subIds) {
-            this._map.removeLayer(subId);
-          }
-          this._addVectorLayerGroup(
+          const beforeId = this._removeLayerGroup(subIds);
+          this._addStyleLayers(
             id,
             params.source,
             layer.visible ?? true,
@@ -2020,10 +2253,9 @@ export class MapLibreAdapter implements IMapAdapter {
       }
 
       const sourceId = layer.parameters?.source;
+      const source = sourceId ? this._model.getSources()[sourceId] : undefined;
 
       if (sourceId) {
-        const source = this._model.getSources()[sourceId];
-
         if (source && !this._map.getSource(sourceId)) {
           await this.addSource(sourceId, source);
         }
@@ -2517,6 +2749,7 @@ export class MapLibreAdapter implements IMapAdapter {
     switch (sourceType) {
       case 'GeoJSONSource':
       case 'ShapefileSource':
+      case 'FeatureStoreSource':
         return this._computeGeoJsonExtent(sourceId);
 
       case 'GeoParquetSource':
@@ -2962,8 +3195,73 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   onFeatureStoresChanged = (): void => {
-    this._notImplemented('onFeatureStoresChanged');
+    for (const entry of this._featureStoreSources.values()) {
+      const collection = featureStoreToCollection(
+        this._model.getFeatureStoreFeatures(entry.storeId),
+      );
+      this._geojsonData.set(entry.sourceId, collection);
+
+      const overlaySource = this._map.getSource(entry.sourceId);
+      if (overlaySource?.type === 'geojson') {
+        void (overlaySource as GeoJSONSource).setData(collection);
+      }
+
+      this._refreshBaselineTombstones(entry);
+    }
   };
+
+  /** Rebuild the baseline group in place so tombstoned ids swap their
+   * normal style for the pending-delete highlight. */
+  private _refreshBaselineTombstones(entry: IFeatureStoreSourceEntry): void {
+    const baselineSourceId = entry.baselineSourceId;
+    if (!baselineSourceId) {
+      return;
+    }
+
+    const layerId = this._sourceToLayerMap.get(entry.sourceId);
+    const layer = layerId ? this._model.getLayer(layerId) : undefined;
+    if (!layerId || !layer) {
+      return;
+    }
+
+    const baselineSubIds = this._map
+      .getStyle()
+      .layers.filter(
+        (l) => 'source' in l && (l as any).source === baselineSourceId,
+      )
+      .map((l) => l.id);
+
+    if (baselineSubIds.length === 0) {
+      return;
+    }
+
+    const beforeId = this._removeLayerGroup(baselineSubIds);
+    this._layerSubIds.set(
+      layerId,
+      (this._layerSubIds.get(layerId) ?? []).filter(
+        (subId) => !baselineSubIds.includes(subId),
+      ),
+    );
+
+    this._addFeatureStoreBaselineGroup(
+      layerId,
+      layer,
+      baselineSourceId,
+      beforeId,
+    );
+  }
+
+  private _removeLayerGroup(subIds: string[]): string | undefined {
+    const styleLayerIds = this._map.getStyle().layers.map((l) => l.id);
+    const beforeId =
+      styleLayerIds[styleLayerIds.indexOf(subIds[subIds.length - 1]) + 1];
+
+    for (const subId of subIds) {
+      this._map.removeLayer(subId);
+    }
+
+    return beforeId;
+  }
 
   get supportedFeatures() {
     return MAPLIBRE_FEATURES;
@@ -3025,6 +3323,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _cogSources = new Map<string, ICogSourceInfo>();
   private _openEOTiles = new Map<string, string>();
   private _geojsonData = new Map<string, GeoJSONFeature | FeatureCollection>();
+  private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;
   private _layerSubIds = new Map<string, string[]>();
   private _layerOrder: string[] = [];

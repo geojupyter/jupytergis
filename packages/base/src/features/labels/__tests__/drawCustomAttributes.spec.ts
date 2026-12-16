@@ -13,6 +13,10 @@ describe('drawCustomAttributes', () => {
       '_fromDrawTool',
       'geometry',
       '_geometry',
+      'mode',
+      'selected',
+      'snappingPoint',
+      'closingPoint',
     ])('reserves %s', (key) => {
       expect(isReservedDrawCustomAttributeKey(key)).toBe(true);
     });

@@ -1,4 +1,14 @@
-import type { IJupyterGISModel, IJGISSource } from '@jupytergis/schema';
+import type {
+  IDict,
+  IFeatureStoreFeature,
+  IFeatureStoreGeometry,
+  IFeatureStoreSource,
+  IJGISSource,
+  IJupyterGISModel,
+  FeatureStoreAddBlockReason,
+} from '@jupytergis/schema';
+import { showErrorMessage } from '@jupyterlab/apputils';
+import { UUID } from '@lumino/coreutils';
 import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import {
@@ -11,21 +21,36 @@ import {
 } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 
+import { featureStoreToCollection } from '@/src/shared/featureStoreUtils';
+
 import type {
   IDrawFeatureAttributes,
   IDrawToolAdapter,
 } from '../drawToolAdapter';
 import {
   appendDrawnPolygon,
+  drawnFeatureIds,
   drawnFeatureMode,
+  drawnFeatureStamp,
+  mergeAttributeUpdates,
+  pickDrawnFeature,
   polygonsForTerraDraw,
+  prepareDrawnFeature,
   removeDrawnPolygons,
   replaceDrawnPolygon,
 } from './utils';
+import type { IDrawnFeatureMetadata } from './utils';
+
+/** TerraDraw's property value type, derived from its own API. */
+type TerraDrawProperties = Parameters<TerraDraw['updateFeatureProperties']>[1];
 
 export interface IMapLibreDrawHost {
   getMap(): MlMap | undefined;
   getModel(): IJupyterGISModel;
+  log(
+    level: 'debug' | 'info' | 'warning' | 'error' | 'critical',
+    message: string,
+  ): void;
   onDrawLayerIdChange(layerId: string | undefined): void;
   onDrawGeometryLabelChange(label: string): void;
 }
@@ -40,6 +65,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
   private _hiddenLayerId: string | undefined;
   private _hiddenSourceId: string | undefined;
   private _shouldNotDeleteFromFile = false;
+  // TerraDraw session id -> feature store feature id.
+  private _featureStoreIds = new Map<string, string>();
 
   constructor(private readonly _host: IMapLibreDrawHost) {}
 
@@ -163,7 +190,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       this._showHiddenSource();
     }
 
-    const collection = this._featureCollection();
+    const collection = this._drawCollection();
 
     if (!collection) {
       return;
@@ -193,8 +220,28 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     this._host.onDrawGeometryLabelChange('');
   }
 
-  deleteAtCoordinate(): boolean {
-    return false;
+  deleteAtCoordinate(coordinate: number[]): boolean {
+    const draw = this._draw;
+
+    if (!draw || !this._currentDrawLayerId) {
+      return false;
+    }
+
+    const ids = drawnFeatureIds(
+      draw.getFeaturesAtLngLat({ lng: coordinate[0], lat: coordinate[1] }),
+    );
+
+    if (ids.length === 0) {
+      return this._deleteBaselineFeatureAt({
+        lng: coordinate[0],
+        lat: coordinate[1],
+      });
+    }
+
+    // The change handler removes the same ids from the source data.
+    draw.removeFeatures(ids);
+
+    return true;
   }
 
   deleteSelectedFeatures(): boolean {
@@ -225,20 +272,91 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     return true;
   }
 
-  /**
-   * Attribute editing is not implemented for MapLibre yet; it will be
-   * added in a future change.
-   */
-  getFeatureAtCoordinate(): IDrawFeatureAttributes | undefined {
-    return undefined;
+  getFeatureAtCoordinate(
+    coordinate: number[],
+  ): IDrawFeatureAttributes | undefined {
+    const hit = this._getFeatureAt(coordinate);
+
+    if (!hit) {
+      return undefined;
+    }
+
+    return { featureId: String(hit.id), attributes: { ...hit.properties } };
   }
 
-  updateFeatureAttributes(): boolean {
-    return false;
+  updateFeatureAttributes(featureId: string, attributes: IDict<any>): boolean {
+    const current = this._currentSource();
+
+    if (!current) {
+      return false;
+    }
+
+    const { sourceId, source } = current;
+
+    if (source.type === 'FeatureStoreSource') {
+      return this._updateFeatureStoreAttributes(source, featureId, attributes);
+    }
+
+    const collection = featureCollectionData(source);
+
+    if (!collection) {
+      return false;
+    }
+
+    const index = collection.features.findIndex(
+      (feature) =>
+        (feature.id !== undefined && String(feature.id) === featureId) ||
+        String(feature.properties?._id) === featureId,
+    );
+
+    if (index === -1) {
+      return false;
+    }
+
+    const updatedFeature = {
+      ...collection.features[index],
+      properties: mergeAttributeUpdates(
+        collection.features[index].properties,
+        attributes,
+      ),
+    };
+    const features = collection.features.slice();
+    features[index] = updatedFeature;
+
+    this._writeSourceData(sourceId, source, {
+      type: 'FeatureCollection',
+      features,
+    });
+
+    // The delta only ever contains user keys, so it can go
+    // straight to the shallow update.
+    this._draw?.updateFeatureProperties(
+      featureId,
+      attributes as TerraDrawProperties,
+    );
+
+    return true;
   }
 
-  hasFeatureAtCoordinate(): boolean {
-    return false;
+  hasFeatureAtCoordinate(coordinate: number[]): boolean {
+    return this._getFeatureAt(coordinate) !== undefined;
+  }
+
+  private _getFeatureAt(
+    coordinate: number[],
+  ): GeoJSONStoreFeatures | undefined {
+    const draw = this._draw;
+
+    if (!draw || !this._currentDrawLayerId) {
+      return undefined;
+    }
+
+    const hits = draw.getFeaturesAtLngLat({
+      lng: coordinate[0],
+      lat: coordinate[1],
+    });
+
+    return pickDrawnFeature(hits);
   }
 
   setDrawLayerId(layerId: string): void {
@@ -265,48 +383,71 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
       return;
     }
-    //todo not sure about this
-    /**
-     * so all of these excep draw triggers the update
-     * FinishActions from terra-draw
-     * readonly Draw: "draw";
-     * readonly Edit: "edit";
-     * readonly DeleteCoordinate: "deleteCoordinate";
-     * readonly InsertMidpoint: "insertMidpoint";
-     * readonly DragCoordinate: "dragCoordinate";
-     * readonly DragFeature: "dragFeature";
-     * readonly DragCoordinateResize: "dragCoordinateResize";
-     */
+
     this._update(feature);
   };
 
   private _commit(feature: GeoJSONStoreFeatures): void {
-    const sourceId = this._currentDrawSourceId;
-    const source = sourceId
-      ? this._host.getModel().getSource(sourceId)
-      : undefined;
-    //todo going to return undef?
-    const collection = source ? featureCollectionData(source) : undefined;
+    const current = this._currentSource();
 
-    if (!sourceId || !source || !collection) {
+    if (!current) {
       return;
+    }
+
+    const { sourceId, source } = current;
+    const model = this._host.getModel();
+
+    const layerId = this._currentDrawLayerId;
+    const metadata = {
+      createdAt: new Date().toISOString(),
+      creatorClientId: model.getClientId().toString(),
+      customAttributes: layerId ? model.getDrawCustomAttributes(layerId) : [],
+    };
+
+    if (source.type === 'FeatureStoreSource') {
+      this._addFeatureStoreFeature(feature, metadata, source);
+      return;
+    }
+
+    const collection = featureCollectionData(source);
+
+    if (!collection) {
+      return;
+    }
+
+    const stamped = prepareDrawnFeature(feature, metadata);
+
+    if (feature.id !== undefined) {
+      this._draw?.updateFeatureProperties(
+        feature.id,
+        drawnFeatureStamp(feature.id, metadata) as TerraDrawProperties,
+      );
     }
 
     this._writeSourceData(
       sourceId,
       source,
-      appendDrawnPolygon(collection, feature),
+      appendDrawnPolygon(collection, stamped),
     );
   }
 
   private _update(feature: GeoJSONStoreFeatures): void {
-    const sourceId = this._currentDrawSourceId;
-    const source = sourceId
-      ? this._host.getModel().getSource(sourceId)
-      : undefined;
-    const collection = source ? featureCollectionData(source) : undefined;
+    const current = this._currentSource();
 
-    if (!sourceId || !source || !collection) {
+    if (!current) {
+      return;
+    }
+
+    const { sourceId, source } = current;
+
+    if (source.type === 'FeatureStoreSource') {
+      this._updateFeatureStoreFeature(feature, source);
+      return;
+    }
+
+    const collection = featureCollectionData(source);
+
+    if (!collection) {
       return;
     }
 
@@ -346,6 +487,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       .filter((id) => id !== undefined);
 
     if (ids.length === 0) {
+      this._deleteBaselineFeatureAt(event.lngLat);
       return;
     }
 
@@ -372,6 +514,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
   private _clearDraw(): void {
     this._shouldNotDeleteFromFile = true;
+    this._featureStoreIds.clear();
 
     try {
       this._draw?.clear();
@@ -381,13 +524,22 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
   }
 
   private _removeFromSource(ids: Array<string | number>): void {
-    const sourceId = this._currentDrawSourceId;
-    const source = sourceId
-      ? this._host.getModel().getSource(sourceId)
-      : undefined;
-    const collection = source ? featureCollectionData(source) : undefined;
+    const current = this._currentSource();
 
-    if (!sourceId || !source || !collection) {
+    if (!current) {
+      return;
+    }
+
+    const { sourceId, source } = current;
+
+    if (source.type === 'FeatureStoreSource') {
+      this._removeFeatureStoreFeatures(source, ids);
+      return;
+    }
+
+    const collection = featureCollectionData(source);
+
+    if (!collection) {
       return;
     }
 
@@ -474,17 +626,23 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     this._loadedLayerId = layerId;
   }
 
-  private _featureCollection(): FeatureCollection | undefined {
-    const sourceId = this._currentDrawSourceId;
+  private _drawCollection(): FeatureCollection | undefined {
+    const current = this._currentSource();
 
-    if (!sourceId) {
+    if (!current) {
       return undefined;
     }
 
-    const source = this._host.getModel().getSource(sourceId);
+    const { source } = current;
 
-    if (!source) {
-      return undefined;
+    if (source.type === 'FeatureStoreSource') {
+      const storeId = this._featureStoreSourceId(source);
+
+      return storeId
+        ? featureStoreToCollection(
+            this._host.getModel().getFeatureStoreFeatures(storeId),
+          )
+        : undefined;
     }
 
     return featureCollectionData(source);
@@ -562,6 +720,246 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     }
 
     this._draw.setMode(mode);
+  }
+
+  private _addFeatureStoreFeature(
+    feature: GeoJSONStoreFeatures,
+    metadata: IDrawnFeatureMetadata,
+    source: IJGISSource,
+  ): void {
+    const model = this._host.getModel();
+    const storeId = this._featureStoreSourceId(source);
+
+    if (!storeId || !feature.geometry) {
+      return;
+    }
+
+    const featureId = UUID.uuid4();
+    const props = Object.fromEntries(
+      metadata.customAttributes.map((attribute) => [
+        attribute.key,
+        attribute.value,
+      ]),
+    );
+
+    const result = model.addFeatureStoreFeature({
+      storeId,
+      id: featureId,
+      geometry: feature.geometry as IFeatureStoreGeometry,
+      props,
+    });
+
+    if (!result.ok) {
+      this._featureStoreAddError(result.reason);
+      return;
+    }
+
+    if (feature.id !== undefined) {
+      this._featureStoreIds.set(String(feature.id), featureId);
+      this._draw?.updateFeatureProperties(feature.id, {
+        ...drawnFeatureStamp(feature.id, metadata),
+        _id: featureId,
+      } as TerraDrawProperties);
+    }
+
+    if (result.nearSoftLimit) {
+      this._host.log(
+        'warning',
+        'Feature store overlay is near its soft limit; fold soon.',
+      );
+    }
+  }
+
+  private _updateFeatureStoreFeature(
+    feature: GeoJSONStoreFeatures,
+    source: IJGISSource,
+  ): void {
+    const model = this._host.getModel();
+    const storeId = this._featureStoreSourceId(source);
+    const existing = this._liveStoreFeature(
+      storeId,
+      this._featureStoreFeatureId(feature.id),
+    );
+
+    if (!storeId || !existing || !feature.geometry) {
+      return;
+    }
+
+    const result = model.setFeatureStoreFeature(storeId, {
+      ...existing,
+      geometry: feature.geometry as IFeatureStoreGeometry,
+      updatedAt: new Date().toISOString(),
+      updatedBy: model.getClientId().toString(),
+    });
+
+    if (!result.ok) {
+      this._featureStoreAddError(result.reason);
+    }
+  }
+
+  private _updateFeatureStoreAttributes(
+    source: IJGISSource,
+    featureId: string,
+    attributes: IDict<any>,
+  ): boolean {
+    const model = this._host.getModel();
+    const storeId = this._featureStoreSourceId(source);
+    const existing = this._liveStoreFeature(
+      storeId,
+      this._featureStoreFeatureId(featureId),
+    );
+
+    if (!storeId || !existing) {
+      return false;
+    }
+
+    const result = model.setFeatureStoreFeature(storeId, {
+      ...existing,
+      props: mergeAttributeUpdates(
+        existing.props,
+        attributes,
+      ) as IFeatureStoreFeature['props'],
+      updatedAt: new Date().toISOString(),
+      updatedBy: model.getClientId().toString(),
+    });
+
+    if (!result.ok) {
+      return false;
+    }
+
+    this._draw?.updateFeatureProperties(
+      featureId,
+      attributes as TerraDrawProperties,
+    );
+
+    return true;
+  }
+
+  private _removeFeatureStoreFeatures(
+    source: IJGISSource,
+    ids: Array<string | number>,
+  ): void {
+    const model = this._host.getModel();
+    const storeId = this._featureStoreSourceId(source);
+
+    if (!storeId) {
+      return;
+    }
+
+    for (const id of ids) {
+      const featureId = this._featureStoreFeatureId(id);
+
+      if (featureId) {
+        model.removeFeatureStoreFeature(storeId, featureId, {
+          tombstone: true,
+        });
+      }
+    }
+  }
+
+  private _deleteBaselineFeatureAt(lngLat: {
+    lng: number;
+    lat: number;
+  }): boolean {
+    const map = this._host.getMap();
+    const current = this._currentSource();
+
+    if (!map || !current || current.source.type !== 'FeatureStoreSource') {
+      return false;
+    }
+
+    const baselineSourceId = `${current.sourceId}-baseline`;
+
+    if (!map.getSource(baselineSourceId)) {
+      return false;
+    }
+
+    const layerIds = (map.getStyle()?.layers ?? [])
+      .filter((layer) => 'source' in layer && layer.source === baselineSourceId)
+      .map((layer) => layer.id)
+      .filter((id) => map.getLayer(id));
+
+    if (layerIds.length === 0) {
+      return false;
+    }
+
+    const point = map.project(lngLat);
+    const hits = map.queryRenderedFeatures(point, { layers: layerIds });
+
+    const ids = [
+      ...new Set(
+        hits.flatMap((hit) => {
+          const id = hit.id ?? hit.properties?.id;
+
+          return id !== undefined && id !== null ? [String(id)] : [];
+        }),
+      ),
+    ];
+
+    if (ids.length === 0) {
+      return false;
+    }
+
+    this._removeFeatureStoreFeatures(current.source, ids);
+
+    return true;
+  }
+
+  /** The bound draw source and its id, or undefined if nothing is bound. */
+  private _currentSource():
+    | { sourceId: string; source: IJGISSource }
+    | undefined {
+    const sourceId = this._currentDrawSourceId;
+    const source = sourceId
+      ? this._host.getModel().getSource(sourceId)
+      : undefined;
+
+    return sourceId && source ? { sourceId, source } : undefined;
+  }
+
+  private _featureStoreSourceId(source: IJGISSource): string | undefined {
+    return (source.parameters as IFeatureStoreSource | undefined)?.storeId;
+  }
+
+  /** non-tombstoned store feature with that id. */
+  private _liveStoreFeature(
+    storeId: string | undefined,
+    featureId: string | undefined,
+  ): IFeatureStoreFeature | undefined {
+    if (!storeId || !featureId) {
+      return undefined;
+    }
+
+    const existing = this._host.getModel().getFeatureStoreFeatures(storeId)[
+      featureId
+    ];
+
+    return existing && !existing.deleted ? existing : undefined;
+  }
+
+  private _featureStoreFeatureId(
+    id: string | number | undefined,
+  ): string | undefined {
+    if (id === undefined) {
+      return undefined;
+    }
+
+    // Features loaded from the overlay use their store id as TerraDraw id.
+    return this._featureStoreIds.get(String(id)) ?? String(id);
+  }
+
+  private _featureStoreAddError(reason: FeatureStoreAddBlockReason): void {
+    const messages: Record<string, string> = {
+      compacting: 'Cannot add features while folding into baseline.',
+      missingStore: 'Feature store overlay is missing for this layer.',
+      hardLimit:
+        'Overlay hard limit reached. Fold edits into the baseline before adding more.',
+    };
+
+    void showErrorMessage(
+      'Feature store',
+      messages[reason] ?? messages.hardLimit,
+    );
   }
 }
 
