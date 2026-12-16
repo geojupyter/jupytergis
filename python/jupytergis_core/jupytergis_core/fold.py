@@ -225,7 +225,6 @@ class FeatureStoreFold:
             return
 
         meta = _plain_meta(store)
-        print(f"[fold] {store_id}: meta={meta}")
         if not meta.get("foldRequested"):
             return
 

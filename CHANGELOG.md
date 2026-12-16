@@ -2,6 +2,42 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 0.19.0
+
+([Full Changelog](https://github.com/geojupyter/jupytergis/compare/@jupytergis/base@0.18.9...5c36dd0432f5686caa1c59485ea01911414e9bbb))
+
+### Enhancements made
+
+- Add JupyterGIS skill on the repo [#2086](https://github.com/geojupyter/jupytergis/pull/2086) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Export what outside map renderers need from `@jupytergis/base` [#2085](https://github.com/geojupyter/jupytergis/pull/2085) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Support geolocation in MapLibre [#2084](https://github.com/geojupyter/jupytergis/pull/2084) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Enable layer comparison in Maplibre [#2080](https://github.com/geojupyter/jupytergis/pull/2080) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Allow any map renderer name [#2078](https://github.com/geojupyter/jupytergis/pull/2078) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Set up draw tool for MapLibre [#2074](https://github.com/geojupyter/jupytergis/pull/2074) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+- Add elevation layers to the gallery [#2066](https://github.com/geojupyter/jupytergis/pull/2066) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Add a place search bar to the map [#2065](https://github.com/geojupyter/jupytergis/pull/2065) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Add Geoparquet support to MapLibre [#2048](https://github.com/geojupyter/jupytergis/pull/2048) ([@gjmooney](https://github.com/gjmooney), [@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Let map renderers register through a registry [#2045](https://github.com/geojupyter/jupytergis/pull/2045) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+
+### Bugs fixed
+
+- Optimize local COG file support [#2079](https://github.com/geojupyter/jupytergis/pull/2079) ([@martinRenou](https://github.com/martinRenou), [@arjxn-py](https://github.com/arjxn-py))
+- Draw all vector tile layers in MapLibre when no source layer is set [#2064](https://github.com/geojupyter/jupytergis/pull/2064) ([@arjxn-py](https://github.com/arjxn-py), [@MMesch](https://github.com/MMesch), [@martinRenou](https://github.com/martinRenou))
+- Fix MapLibre freeze on vector tiles without maxZoom [#2063](https://github.com/geojupyter/jupytergis/pull/2063) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Save story stops as a camera center instead of an extent [#2061](https://github.com/geojupyter/jupytergis/pull/2061) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Mark jupyter-tiler layers as ephemeral [#2046](https://github.com/geojupyter/jupytergis/pull/2046) ([@arjxn-py](https://github.com/arjxn-py), [@gjmooney](https://github.com/gjmooney))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/geojupyter/jupytergis/graphs/contributors?from=2026-12-08&to=2026-12-16&type=c))
+
+@arjxn-py ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Aarjxn-py+updated%3A2026-12-08..2026-12-16&type=Issues)) | @gjmooney ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Agjmooney+updated%3A2026-12-08..2026-12-16&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AmartinRenou+updated%3A2026-12-08..2026-12-16&type=Issues)) | @MMesch ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AMMesch+updated%3A2026-12-08..2026-12-16&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 0.18.9
 
 ([Full Changelog](https://github.com/geojupyter/jupytergis/compare/@jupytergis/base@0.18.8...4097d775d13043ebb87cfbcef191ed3602453760))
@@ -18,8 +54,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/geojupyter/jupytergis/graphs/contributors?from=2026-12-07&to=2026-12-08&type=c))
 
 @martinRenou ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AmartinRenou+updated%3A2026-12-07..2026-12-08&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 0.18.8
 

@@ -40,7 +40,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     MarkerSource: true,
     WmsTileSource: true,
     OpenEOTileSource: true,
-    FeatureStoreSource: false,
+    FeatureStoreSource: true,
     PolygonSource: true,
   },
   layers: {

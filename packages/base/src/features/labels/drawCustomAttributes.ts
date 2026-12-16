@@ -10,6 +10,11 @@ const RESERVED_DRAW_CUSTOM_ATTRIBUTE_KEYS = new Set([
   '_fromDrawTool',
   'geometry',
   '_geometry',
+  // TerraDraw bookkeeping properties kept on its features.
+  'mode',
+  'selected',
+  'snappingPoint',
+  'closingPoint',
 ]);
 
 export function normalizeDrawCustomAttributeKey(key: string): string {

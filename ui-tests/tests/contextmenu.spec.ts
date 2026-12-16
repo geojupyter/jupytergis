@@ -252,7 +252,7 @@ test.describe('context menu', () => {
       .getByText('Regions France');
 
     await layer.click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Declutter' }).click();
+    await page.getByRole('menu').getByText('Declutter').click();
 
     await layer.click({ button: 'right' });
     await expect(

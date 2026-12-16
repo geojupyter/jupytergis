@@ -1,3 +1,4 @@
+import type { IDrawCustomAttribute } from '@jupytergis/schema';
 import type { Feature, FeatureCollection } from 'geojson';
 
 export type DrawnMode = 'point' | 'linestring' | 'polygon';
@@ -18,6 +19,98 @@ export function drawnFeatureMode(
   }
 
   return undefined;
+}
+
+const DRAWN_MODES = new Set(['point', 'linestring', 'polygon']);
+
+interface IDrawnHit {
+  id?: string | number;
+  properties?: { mode?: string } | null;
+}
+
+function isDrawnFeature(hit: IDrawnHit): boolean {
+  return DRAWN_MODES.has(String(hit.properties?.mode));
+}
+
+export function pickDrawnFeature<F extends IDrawnHit>(
+  hits: readonly F[],
+): F | undefined {
+  for (let index = hits.length - 1; index >= 0; index -= 1) {
+    const hit = hits[index];
+
+    if (isDrawnFeature(hit)) {
+      return hit;
+    }
+  }
+
+  return undefined;
+}
+
+export function drawnFeatureStamp(
+  id: string | number | undefined,
+  metadata: IDrawnFeatureMetadata,
+): Record<string, unknown> {
+  const stamp: Record<string, unknown> = {
+    _createdAt: metadata.createdAt,
+    _creatorClientId: metadata.creatorClientId,
+    _fromDrawTool: true,
+  };
+
+  if (id !== undefined) {
+    stamp._id = String(id);
+  }
+
+  for (const attribute of metadata.customAttributes) {
+    stamp[attribute.key] = attribute.value;
+  }
+
+  return stamp;
+}
+
+export function prepareDrawnFeature(
+  feature: Feature,
+  metadata: IDrawnFeatureMetadata,
+): Feature {
+  return {
+    ...feature,
+    properties: {
+      ...feature.properties,
+      ...drawnFeatureStamp(feature.id, metadata),
+    },
+  };
+}
+
+export function mergeAttributeUpdates(
+  properties: Record<string, unknown> | null | undefined,
+  updates: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged = { ...properties };
+
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined) {
+      delete merged[key];
+      continue;
+    }
+
+    merged[key] = value;
+  }
+
+  return merged;
+}
+
+export function drawnFeatureIds(
+  hits: readonly Feature[],
+): Array<string | number> {
+  return hits
+    .filter(isDrawnFeature)
+    .map((hit) => hit.id)
+    .filter((id): id is string | number => id !== undefined);
+}
+
+export interface IDrawnFeatureMetadata {
+  createdAt: string;
+  creatorClientId: string;
+  customAttributes: readonly IDrawCustomAttribute[];
 }
 
 export function appendDrawnPolygon(

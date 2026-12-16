@@ -90,6 +90,7 @@ import TemporalSlider from './TemporalSlider';
 
 /** Duration of the initial ease-in when you start following someone. */
 const FOLLOW_JUMP_DURATION = 500;
+const MAP_SELECTORS = ['.ol-viewport', '.maplibregl-canvas-container'];
 
 interface IMainViewProps {
   viewModel: MainViewModel;
@@ -376,6 +377,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this,
     );
     this._model.sharedSourcesChanged.disconnect(this._onSourcesChange, this);
+    this._model.featureStoresChanged.disconnect(
+      this._onFeatureStoresChanged,
+      this,
+    );
     this._model.sharedModel.changed.disconnect(this._onSharedModelStateChange);
     this._model.sharedAnnotationsChanged.disconnect(
       this._onAnnotationsChanged,
@@ -749,24 +754,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       },
     });
 
-    this._contextMenu.addItem({
-      command: CommandIDs.deleteSelectedFeatures,
-      selector: '.ol-viewport',
-      rank: 0,
-    });
-
-    this._contextMenu.addItem({
-      command: CommandIDs.editSelectedFeature,
-      selector: '.ol-viewport',
-      rank: 1,
-    });
-
-    this._contextMenu.addItem({
-      command: CommandIDs.addAnnotation,
-      selector: '.ol-viewport',
-      rank: 2,
-    });
-
     const copyCoordinatesMenu = new Menu({ commands: this._commands });
 
     copyCoordinatesMenu.title.label = 'Copy Coordinates';
@@ -779,11 +766,31 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       command: 'Copy-Coordinates-LonLat',
     });
 
-    this._contextMenu.addItem({
-      type: 'submenu',
-      submenu: copyCoordinatesMenu,
-      selector: '.ol-viewport',
-      rank: 3,
+    MAP_SELECTORS.forEach((selector) => {
+      this._contextMenu.addItem({
+        command: CommandIDs.deleteSelectedFeatures,
+        selector,
+        rank: 0,
+      });
+
+      this._contextMenu.addItem({
+        command: CommandIDs.editSelectedFeature,
+        selector,
+        rank: 1,
+      });
+
+      this._contextMenu.addItem({
+        command: CommandIDs.addAnnotation,
+        selector,
+        rank: 2,
+      });
+
+      this._contextMenu.addItem({
+        type: 'submenu',
+        submenu: copyCoordinatesMenu,
+        selector,
+        rank: 3,
+      });
     });
   };
 

@@ -2556,7 +2556,7 @@ export function addCommands(
         return true;
       }
 
-      return !current.model.getFeatureStore(storeId)?.meta.compacting;
+      return !current.model.getFeatureStore(storeId)?.meta?.compacting;
     },
     execute: () => {
       const current = tracker.currentWidget;
@@ -2569,11 +2569,10 @@ export function addCommands(
         console.warn(
           'Fold to Feature Store: select a feature store layer first.',
         );
-
         return;
       }
 
-      if (current.model.getFeatureStore(storeId)?.meta.compacting) {
+      if (current.model.getFeatureStore(storeId)?.meta?.compacting) {
         return;
       }
 
