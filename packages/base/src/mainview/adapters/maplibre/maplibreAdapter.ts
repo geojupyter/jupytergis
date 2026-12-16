@@ -431,12 +431,18 @@ export class MapLibreAdapter implements IMapAdapter {
     });
 
     this._map.on('contextmenu', (event) => {
+      const domEvent = event.originalEvent;
       event.preventDefault();
+      domEvent.preventDefault();
+      domEvent.stopPropagation();
 
-      this._callbacks?.onContextMenu?.(
-        event.originalEvent,
-        this._lastPointerCoord,
-      );
+      // Set currentTarget to the map canvas container so MainView's
+      // context menu handler can find the right target element.
+      Object.defineProperty(domEvent, 'currentTarget', {
+        value: this._map.getCanvasContainer(),
+      });
+
+      this._callbacks?.onContextMenu?.(domEvent, this._lastPointerCoord);
     });
 
     this._map.on('error', (event: { error?: unknown; sourceId?: string }) => {
