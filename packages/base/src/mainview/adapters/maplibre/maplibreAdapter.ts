@@ -75,6 +75,7 @@ import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
 import {
   grammarToMapLibreLayers,
   MapLibreSubLayerType,
+  tombstoneHighlightLayers,
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
 import { extractEncodingFieldValues } from '@/src/mainview/adapters/openlayers/grammarToOLStyle';
 import { detectVectorTileLayers } from '@/src/shared/detectVectorTileLayers';
@@ -85,7 +86,7 @@ import {
 import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { locationIndicatorSrc, markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
-import { debounce, loadFile, throttle } from '@/src/tools';
+import { debounce, getCssVarValue, loadFile, throttle } from '@/src/tools';
 
 import { ClientPointer } from '../../CollaboratorPointers';
 import { setDeckOverlayHost } from '../../deckOverlayRegistry';
@@ -1683,7 +1684,7 @@ export class MapLibreAdapter implements IMapAdapter {
     sourceLayers?: string[],
     beforeId?: string,
     appendSubIds = false,
-    _excludeIds?: string[],
+    highlightIds?: string[],
   ): void {
     const data = this._geojsonData.get(sourceId);
     const rows =
@@ -1697,17 +1698,35 @@ export class MapLibreAdapter implements IMapAdapter {
       ? extractEncodingFieldValues(symbologyState, rows)
       : [];
 
-    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) =>
-      grammarToMapLibreLayers({
-        id: sourceLayer ? `${id}:${sourceLayer}` : id,
+    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) => {
+      const specId = sourceLayer ? `${id}:${sourceLayer}` : id;
+      const grammarSpecs = grammarToMapLibreLayers({
+        id: specId,
         sourceId,
         state: symbologyState,
         featureValues,
         opacity,
         visible,
         sourceLayer,
-      }),
-    );
+      });
+
+      if (!highlightIds?.length) {
+        return grammarSpecs;
+      }
+
+      return [
+        ...grammarSpecs,
+        ...tombstoneHighlightLayers({
+          id: specId,
+          sourceId,
+          sourceLayer,
+          ids: highlightIds,
+          color: getCssVarValue('--jp-error-color1'),
+          opacity,
+          visible,
+        }),
+      ];
+    });
     for (const spec of specs) {
       this._map.addLayer(spec as any, beforeId);
     }
@@ -3195,8 +3214,8 @@ export class MapLibreAdapter implements IMapAdapter {
     }
   };
 
-  /** Tombstoned ids must stay hidden from the baseline until the fold
-   * removes them from PostGIS. Rebuild the baseline group in place. */
+  /** Rebuild the baseline group in place so tombstoned ids swap their
+   * normal style for the pending-delete highlight. */
   private _refreshBaselineTombstones(entry: IFeatureStoreSourceEntry): void {
     const baselineSourceId = entry.baselineSourceId;
     if (!baselineSourceId) {

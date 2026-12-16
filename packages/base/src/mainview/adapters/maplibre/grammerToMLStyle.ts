@@ -42,6 +42,76 @@ export interface IMapLibreLayerSpec {
   paint: Record<string, any>;
 }
 
+export interface ITombstoneHighlightOptions {
+  id: string;
+  sourceId: string;
+  sourceLayer?: string;
+  ids: readonly string[];
+  color?: string;
+  opacity: number;
+  visible: boolean;
+}
+
+/** Pending-delete highlight mirroring OL's highlightTombstones style. */
+export function tombstoneHighlightLayers(
+  o: ITombstoneHighlightOptions,
+): IMapLibreLayerSpec[] {
+  if (o.ids.length === 0) {
+    return [];
+  }
+
+  const color = o.color?.trim() ? o.color : '#e67e22';
+  const marked = [
+    'any',
+    ['in', ['get', 'id'], ['literal', [...o.ids]]],
+    ['in', ['get', '_id'], ['literal', [...o.ids]]],
+  ];
+  const base = {
+    source: o.sourceId,
+    ...(o.sourceLayer ? { 'source-layer': o.sourceLayer } : {}),
+    layout: { visibility: o.visible ? 'visible' : 'none' } as const,
+  };
+
+  return [
+    {
+      ...base,
+      id: `${o.id}:tombstone:fill`,
+      type: 'fill',
+      filter: ['all', isGeom('Polygon'), marked],
+      paint: {
+        'fill-color': withAlpha(color, 0.28),
+        'fill-opacity': o.opacity,
+      },
+    },
+    {
+      ...base,
+      id: `${o.id}:tombstone:line`,
+      type: 'line',
+      filter: ['all', isGeom('Polygon', 'LineString'), marked],
+      paint: {
+        'line-color': color,
+        'line-width': 3,
+        'line-dasharray': [8 / 3, 2],
+        'line-opacity': o.opacity,
+      },
+    },
+    {
+      ...base,
+      id: `${o.id}:tombstone:circle`,
+      type: 'circle',
+      filter: ['all', isGeom('Point'), marked],
+      paint: {
+        'circle-color': 'rgba(0, 0, 0, 0)',
+        'circle-radius': 9,
+        'circle-stroke-color': color,
+        'circle-stroke-width': 3,
+        'circle-opacity': o.opacity,
+        'circle-stroke-opacity': o.opacity,
+      },
+    },
+  ];
+}
+
 export interface IGrammarToMapLibreOptions {
   id: string;
   sourceId: string;
@@ -118,12 +188,11 @@ export function toMapLibreExpr(value: any): any {
   return ['literal', value];
 }
 
-/** The same color with alpha 0, so a heatmap fades in from nothing. */
-function transparentVariant(color: string): string {
+function withAlpha(color: string, alpha: number): string {
   const s = color.trim().toLowerCase();
   const fn = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/);
   if (fn) {
-    return `rgba(${fn[1]}, ${fn[2]}, ${fn[3]}, 0)`;
+    return `rgba(${fn[1]}, ${fn[2]}, ${fn[3]}, ${alpha})`;
   }
   const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
   if (hex) {
@@ -134,9 +203,14 @@ function transparentVariant(color: string): string {
             .map((c) => c + c)
             .join('')
         : hex[1];
-    return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, 0)`;
+    return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${alpha})`;
   }
-  return 'rgba(0, 0, 0, 0)';
+  return `rgba(0, 0, 0, ${alpha})`;
+}
+
+/** The same color with alpha 0, so a heatmap fades in from nothing. */
+function transparentVariant(color: string): string {
+  return withAlpha(color, 0);
 }
 
 /**
