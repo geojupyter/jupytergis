@@ -232,7 +232,10 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     );
 
     if (ids.length === 0) {
-      return false;
+      return this._deleteBaselineFeatureAt({
+        lng: coordinate[0],
+        lat: coordinate[1],
+      });
     }
 
     // The change handler removes the same ids from the source data.
@@ -485,6 +488,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       .filter((id) => id !== undefined);
 
     if (ids.length === 0) {
+      this._deleteBaselineFeatureAt(event.lngLat);
       return;
     }
 
@@ -856,6 +860,54 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         });
       }
     }
+  }
+
+  private _deleteBaselineFeatureAt(lngLat: {
+    lng: number;
+    lat: number;
+  }): boolean {
+    const map = this._host.getMap();
+    const current = this._currentSource();
+
+    if (!map || !current || current.source.type !== 'FeatureStoreSource') {
+      return false;
+    }
+
+    const baselineSourceId = `${current.sourceId}-baseline`;
+
+    if (!map.getSource(baselineSourceId)) {
+      return false;
+    }
+
+    const layerIds = (map.getStyle()?.layers ?? [])
+      .filter((layer) => 'source' in layer && layer.source === baselineSourceId)
+      .map((layer) => layer.id)
+      .filter((id) => map.getLayer(id));
+
+    if (layerIds.length === 0) {
+      return false;
+    }
+
+    const point = map.project(lngLat);
+    const hits = map.queryRenderedFeatures(point, { layers: layerIds });
+
+    const ids = [
+      ...new Set(
+        hits.flatMap((hit) => {
+          const id = hit.id ?? hit.properties?.id;
+
+          return id !== undefined && id !== null ? [String(id)] : [];
+        }),
+      ),
+    ];
+
+    if (ids.length === 0) {
+      return false;
+    }
+
+    this._removeFeatureStoreFeatures(current.source, ids);
+
+    return true;
   }
 
   /** The bound draw source and its id, or undefined if nothing is bound. */
