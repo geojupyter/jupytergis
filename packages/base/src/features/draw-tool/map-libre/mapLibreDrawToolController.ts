@@ -328,8 +328,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       features,
     });
 
-    // The dialog delta only ever contains user keys (its collectUpdates
-    // filters reserved names), so it can go straight to the shallow update.
+    // The delta only ever contains user keys, so it can go
+    // straight to the shallow update.
     this._draw?.updateFeatureProperties(
       featureId,
       attributes as TerraDrawProperties,
@@ -417,7 +417,6 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
     const stamped = prepareDrawnFeature(feature, metadata);
 
-    // Shallow delta: only our keys, so TerraDraw's reserved names can't hit it.
     if (feature.id !== undefined) {
       this._draw?.updateFeatureProperties(
         feature.id,
@@ -627,7 +626,6 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     this._loadedLayerId = layerId;
   }
 
-  /** What TerraDraw shows: inline GeoJSON or the live feature-store overlay. */
   private _drawCollection(): FeatureCollection | undefined {
     const current = this._currentSource();
 
@@ -756,7 +754,6 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
-    // TerraDraw ids are session-local; remember the store feature id.
     if (feature.id !== undefined) {
       this._featureStoreIds.set(String(feature.id), featureId);
       this._draw?.updateFeatureProperties(feature.id, {
@@ -830,8 +827,6 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return false;
     }
 
-    // The dialog delta only ever contains user keys, so a shallow
-    // TerraDraw update is safe here.
     this._draw?.updateFeatureProperties(
       featureId,
       attributes as TerraDrawProperties,

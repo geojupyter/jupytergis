@@ -42,7 +42,7 @@ export interface IMapLibreLayerSpec {
   paint: Record<string, any>;
 }
 
-export interface ITombstoneHighlightOptions {
+export interface ITombstoneHighlight {
   id: string;
   sourceId: string;
   sourceLayer?: string;
@@ -52,52 +52,51 @@ export interface ITombstoneHighlightOptions {
   visible: boolean;
 }
 
-/** Pending-delete highlight mirroring OL's highlightTombstones style. */
 export function tombstoneHighlightLayers(
-  o: ITombstoneHighlightOptions,
+  highlight: ITombstoneHighlight,
 ): IMapLibreLayerSpec[] {
-  if (o.ids.length === 0) {
+  if (highlight.ids.length === 0) {
     return [];
   }
 
-  const color = o.color?.trim() ? o.color : '#e67e22';
+  const color = highlight.color?.trim() ? highlight.color : '#e67e22';
   const marked = [
     'any',
-    ['in', ['get', 'id'], ['literal', [...o.ids]]],
-    ['in', ['get', '_id'], ['literal', [...o.ids]]],
+    ['in', ['get', 'id'], ['literal', [...highlight.ids]]],
+    ['in', ['get', '_id'], ['literal', [...highlight.ids]]],
   ];
   const base = {
-    source: o.sourceId,
-    ...(o.sourceLayer ? { 'source-layer': o.sourceLayer } : {}),
-    layout: { visibility: o.visible ? 'visible' : 'none' } as const,
+    source: highlight.sourceId,
+    ...(highlight.sourceLayer ? { 'source-layer': highlight.sourceLayer } : {}),
+    layout: { visibility: highlight.visible ? 'visible' : 'none' } as const,
   };
 
   return [
     {
       ...base,
-      id: `${o.id}:tombstone:fill`,
+      id: `${highlight.id}:tombstone:fill`,
       type: 'fill',
       filter: ['all', isGeom('Polygon'), marked],
       paint: {
         'fill-color': withAlpha(color, 0.28),
-        'fill-opacity': o.opacity,
+        'fill-opacity': highlight.opacity,
       },
     },
     {
       ...base,
-      id: `${o.id}:tombstone:line`,
+      id: `${highlight.id}:tombstone:line`,
       type: 'line',
       filter: ['all', isGeom('Polygon', 'LineString'), marked],
       paint: {
         'line-color': color,
         'line-width': 3,
         'line-dasharray': [8 / 3, 2],
-        'line-opacity': o.opacity,
+        'line-opacity': highlight.opacity,
       },
     },
     {
       ...base,
-      id: `${o.id}:tombstone:circle`,
+      id: `${highlight.id}:tombstone:circle`,
       type: 'circle',
       filter: ['all', isGeom('Point'), marked],
       paint: {
@@ -105,8 +104,8 @@ export function tombstoneHighlightLayers(
         'circle-radius': 9,
         'circle-stroke-color': color,
         'circle-stroke-width': 3,
-        'circle-opacity': o.opacity,
-        'circle-stroke-opacity': o.opacity,
+        'circle-opacity': highlight.opacity,
+        'circle-stroke-opacity': highlight.opacity,
       },
     },
   ];

@@ -824,8 +824,6 @@ export class MapLibreAdapter implements IMapAdapter {
             data: overlayData,
           });
 
-          // The PostGIS table does not exist until the first fold, which
-          // bumps baselineVersion from 0. Skip tipg until then.
           const baselineVersion = parameters.baselineVersion ?? 0;
           const baselineSourceId =
             baselineVersion > 0
@@ -1552,7 +1550,6 @@ export class MapLibreAdapter implements IMapAdapter {
     await this.addLayer(layerId, layerModel, this._layerOrder.length);
   }
 
-  // private _addVectorLayerGroup(
   private _resolveVectorSourceLayer(sourceId: string): string | undefined {
     const source = this._model.getSource(sourceId);
 
@@ -1630,7 +1627,6 @@ export class MapLibreAdapter implements IMapAdapter {
     beforeId?: string,
   ): void {
     const parameters = layer.parameters as IVectorLayer;
-    // tipg hardcodes the MVT layer name to "default" for every collection.
     const sourceLayer = 'default';
 
     const storeEntry = this._featureStoreEntryForSource(

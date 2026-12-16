@@ -1,12 +1,6 @@
 import type { IFeatureStoreFeature } from '@jupytergis/schema';
 import type { Feature, FeatureCollection } from 'geojson';
 
-/**
- * Ydoc store features → a GeoJSON collection for the overlay source.
- * Geometry is EPSG:4326, which is MapLibre's native form, so no
- * reprojection happens here. Deleted features and null geometries are
- * skipped (OL parity). Pure.
- */
 export function featureStoreToCollection(
   features: Record<string, IFeatureStoreFeature> | undefined,
 ): FeatureCollection {
