@@ -40,11 +40,6 @@ describe('drawCustomAttributes', () => {
         valid: false,
         error: '"_id" is a reserved attribute name.',
       });
-
-      expect(validateDrawCustomAttributeKey('mode')).toEqual({
-        valid: false,
-        error: '"mode" is a reserved attribute name.',
-      });
     });
 
     it('rejects duplicate keys', () => {

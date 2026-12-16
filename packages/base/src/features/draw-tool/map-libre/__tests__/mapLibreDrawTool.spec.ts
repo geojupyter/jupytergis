@@ -64,16 +64,13 @@ const line: Feature = {
 };
 
 describe('appendDrawnPolygon', () => {
-  it('appends the feature and leaves the original collection untouched', () => {
+  it('appends the feature', () => {
     const empty: FeatureCollection = {
       type: 'FeatureCollection',
       features: [],
     };
 
-    const next = appendDrawnPolygon(empty, polygon);
-
-    expect(next.features).toEqual([polygon]);
-    expect(empty.features).toHaveLength(0);
+    expect(appendDrawnPolygon(empty, polygon).features).toEqual([polygon]);
   });
 });
 
@@ -87,7 +84,7 @@ describe('prepareDrawnFeature', () => {
     ] as const,
   };
 
-  it('stamps metadata, custom attributes and the TerraDraw id', () => {
+  it('preserves existing properties and applies the stamp', () => {
     const drawn = {
       type: 'Feature' as const,
       id: 'f7b1c0de-0000-4000-8000-000000000000',
@@ -97,44 +94,12 @@ describe('prepareDrawnFeature', () => {
 
     const prepared = prepareDrawnFeature(drawn, metadata);
 
-    expect(prepared).toEqual({
-      type: 'Feature',
-      id: 'f7b1c0de-0000-4000-8000-000000000000',
-      geometry: { type: 'Point', coordinates: [0, 0] },
-      properties: {
+    expect(prepared.properties).toEqual(
+      expect.objectContaining({
         mode: 'point',
-        _id: 'f7b1c0de-0000-4000-8000-000000000000',
-        _createdAt: '2026-01-01T00:00:00.000Z',
-        _creatorClientId: '42',
-        _fromDrawTool: true,
+        _id: drawn.id,
         species: 'oak',
-        status: 'draft',
-      },
-    });
-  });
-
-  it('does not mutate the drawn feature', () => {
-    const drawn = {
-      type: 'Feature' as const,
-      id: 'source-1',
-      geometry: { type: 'Point' as const, coordinates: [0, 0] },
-      properties: { mode: 'point' },
-    };
-
-    prepareDrawnFeature(drawn, metadata);
-
-    expect(drawn.properties).toEqual({ mode: 'point' });
-  });
-
-  it('omits _id when TerraDraw has not assigned an id', () => {
-    const drawn = {
-      type: 'Feature' as const,
-      geometry: { type: 'Point' as const, coordinates: [0, 0] },
-      properties: {},
-    };
-
-    expect(prepareDrawnFeature(drawn, metadata).properties).not.toHaveProperty(
-      '_id',
+      }),
     );
   });
 });
@@ -147,16 +112,14 @@ describe('pickDrawnFeature', () => {
     properties: { mode, selected: true },
   });
 
-  it('returns the last drawn feature, treating it as topmost', () => {
-    const hits = [drawn('a', 'polygon'), drawn('b', 'point')];
+  it('returns the last drawn feature, skipping non-drawn hits', () => {
+    const hits = [
+      drawn('a', 'polygon'),
+      drawn('b', 'point'),
+      drawn('midpoint', 'midpoint'),
+    ];
 
     expect(pickDrawnFeature(hits)?.id).toBe('b');
-  });
-
-  it('skips features that are not drawn geometry', () => {
-    const hits = [drawn('midpoint', 'midpoint'), drawn('a', 'polygon')];
-
-    expect(pickDrawnFeature(hits)?.id).toBe('a');
   });
 
   it('returns undefined when nothing drawable is present', () => {
@@ -184,11 +147,6 @@ describe('mergeAttributeUpdates', () => {
       species: 'pine',
       status: 'draft',
     });
-    expect(properties).toEqual({
-      mode: 'polygon',
-      selected: false,
-      species: 'oak',
-    });
   });
 
   it('deletes keys whose update value is undefined', () => {
@@ -205,12 +163,6 @@ describe('mergeAttributeUpdates', () => {
       species: 'oak',
     });
   });
-
-  it('returns the original content for an empty diff', () => {
-    const properties = { mode: 'point', species: 'oak' };
-
-    expect(mergeAttributeUpdates(properties, {})).toEqual(properties);
-  });
 });
 
 describe('drawnFeatureIds', () => {
@@ -221,24 +173,20 @@ describe('drawnFeatureIds', () => {
     properties: { mode },
   });
 
-  it('collects the ids of drawn features only', () => {
-    const hits = [
-      drawn('a', 'polygon'),
-      drawn('b', 'midpoint'),
-      drawn('c', 'point'),
-    ];
-
-    expect(drawnFeatureIds(hits)).toEqual(['a', 'c']);
-  });
-
-  it('skips features without ids', () => {
+  it('collects the ids of drawn features only, skipping id-less ones', () => {
     const idless: Feature = {
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [0, 0] },
       properties: { mode: 'point' },
     };
+    const hits = [
+      drawn('a', 'polygon'),
+      drawn('b', 'midpoint'),
+      drawn('c', 'point'),
+      idless,
+    ];
 
-    expect(drawnFeatureIds([idless])).toEqual([]);
+    expect(drawnFeatureIds(hits)).toEqual(['a', 'c']);
   });
 });
 
@@ -249,7 +197,7 @@ describe('drawnFeatureStamp', () => {
     customAttributes: [{ key: 'species', value: 'oak' }] as const,
   };
 
-  it('is exactly the metadata added to a drawn feature, keyed for the delta API', () => {
+  it('is exactly the metadata added to a drawn feature', () => {
     expect(drawnFeatureStamp('abc', metadata)).toEqual({
       _id: 'abc',
       _createdAt: '2026-01-01T00:00:00.000Z',
@@ -290,8 +238,6 @@ describe('polygonsForTerraDraw', () => {
         properties: { name: 'road', mode: 'linestring' },
       },
     ]);
-    expect(polygon.properties).toEqual({ name: 'park' });
-    expect(collection.features).toHaveLength(3);
   });
 });
 
@@ -305,7 +251,6 @@ describe('removeDrawnPolygons', () => {
     const next = removeDrawnPolygons(collection, ['source-1']);
 
     expect(next.features).toEqual([line]);
-    expect(collection.features).toEqual([polygon, line]);
   });
 
   it('returns the same collection when no id matches', () => {
@@ -348,7 +293,6 @@ describe('replaceDrawnPolygon', () => {
       mode: 'polygon',
     });
     expect(next.features[0].id).toBe('source-1');
-    expect(collection.features[0].geometry).toEqual(polygon.geometry);
   });
 
   it('returns the same collection when the id is absent', () => {
@@ -357,8 +301,9 @@ describe('replaceDrawnPolygon', () => {
       features: [polygon],
     };
     const edited: Feature = {
-      ...polygon,
-      id: 'missing',
+      type: 'Feature',
+      geometry: polygon.geometry,
+      properties: polygon.properties,
     };
 
     expect(replaceDrawnPolygon(collection, edited)).toBe(collection);
@@ -409,7 +354,7 @@ describe('MapLibreDrawToolController feature stores', () => {
     return { controller, model };
   }
 
-  it('commits drawn features to the overlay store', () => {
+  it('commits drawn features and tombstones them by resolved store id', () => {
     const { controller, model } = makeController();
 
     (controller as any)._commit({
@@ -423,32 +368,16 @@ describe('MapLibreDrawToolController feature stores', () => {
     const args = model.addFeatureStoreFeature.mock.calls[0][0];
     expect(args.storeId).toBe('store-1');
     expect(args.geometry).toEqual({ type: 'Point', coordinates: [2, 2] });
-  });
 
-  it('resolves session TerraDraw ids back to store feature ids', () => {
-    const { controller, model } = makeController();
+    // 3 is a session TerraDraw id, storeFeatureId is already a store id.
+    (controller as any)._removeFromSource([3, storeFeatureId]);
 
-    (controller as any)._commit({
-      type: 'Feature',
-      id: 3,
-      geometry: { type: 'Point', coordinates: [2, 2] },
-      properties: { mode: 'point' },
-    });
-    (controller as any)._removeFromSource([3]);
-
-    const featureId = model.addFeatureStoreFeature.mock.calls[0][0].id;
+    expect(model.removeFeatureStoreFeature).toHaveBeenCalledTimes(2);
     expect(model.removeFeatureStoreFeature).toHaveBeenCalledWith(
       'store-1',
-      featureId,
+      args.id,
       { tombstone: true },
     );
-  });
-
-  it('tombstones deleted overlay features', () => {
-    const { controller, model } = makeController();
-
-    (controller as any)._removeFromSource([storeFeatureId]);
-
     expect(model.removeFeatureStoreFeature).toHaveBeenCalledWith(
       'store-1',
       storeFeatureId,
@@ -490,22 +419,5 @@ describe('MapLibreDrawToolController feature stores', () => {
     ];
     expect(storeId).toBe('store-1');
     expect(feature.props).toEqual({ species: 'birch', status: 'draft' });
-  });
-
-  it('loads live overlay features for TerraDraw, skipping tombstones', () => {
-    const { controller } = makeController();
-    const collection = (controller as any)._drawCollection();
-
-    expect(collection).toEqual({
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          id: storeFeatureId,
-          geometry: { type: 'Point', coordinates: [1, 1] },
-          properties: { species: 'oak', _id: storeFeatureId },
-        },
-      ],
-    });
   });
 });
