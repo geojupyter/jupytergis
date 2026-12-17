@@ -13,6 +13,7 @@ import type {
   IIdentifiedFeatureEntry,
   IFeatureStoreSource,
   IImageSource,
+  IJGISFilter,
   IJGISLayer,
   IJGISOptions,
   IJGISSource,
@@ -1620,6 +1621,7 @@ export class MapLibreAdapter implements IMapAdapter {
       layer.visible ?? true,
       parameters.opacity ?? 1,
       parameters.symbologyState as IGrammarSymbologyState | undefined,
+      layer.filters,
       undefined,
       beforeId,
       true,
@@ -1648,6 +1650,7 @@ export class MapLibreAdapter implements IMapAdapter {
       layer.visible ?? true,
       parameters.opacity ?? 1,
       parameters.symbologyState as IGrammarSymbologyState | undefined,
+      layer.filters,
       [sourceLayer],
       beforeId,
       true,
@@ -1683,6 +1686,7 @@ export class MapLibreAdapter implements IMapAdapter {
     visible: boolean,
     opacity: number,
     symbologyState?: IGrammarSymbologyState,
+    filters?: IJGISFilter,
     sourceLayers?: string[],
     beforeId?: string,
     appendSubIds = false,
@@ -1710,6 +1714,7 @@ export class MapLibreAdapter implements IMapAdapter {
         opacity,
         visible,
         sourceLayer,
+        filters,
       });
 
       if (!highlightIds?.length) {
@@ -1963,6 +1968,7 @@ export class MapLibreAdapter implements IMapAdapter {
             visible,
             parameters.opacity ?? 1,
             parameters.symbologyState as IGrammarSymbologyState,
+            layer.filters,
           );
 
           break;
@@ -1987,6 +1993,7 @@ export class MapLibreAdapter implements IMapAdapter {
             visible,
             parameters.opacity ?? 1,
             parameters.symbologyState as IGrammarSymbologyState,
+            layer.filters,
             this._vectorSourceLayers.get(sourceId),
           );
 
@@ -2205,8 +2212,9 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
-        if (Array.isArray(params.symbologyState?.layers)) {
+        if (Array.isArray(params.symbologyState?.layers) || layer.filters) {
           // Same as OL's _syncGrammarSubLayers: recompile and swap, keep z-position.
+          // Filters are baked into the sub-layer specs, so they recompile too.
           const beforeId = this._removeLayerGroup(subIds);
           this._addStyleLayers(
             id,
@@ -2214,6 +2222,7 @@ export class MapLibreAdapter implements IMapAdapter {
             layer.visible ?? true,
             opacity,
             params.symbologyState as IGrammarSymbologyState,
+            layer.filters,
             this._vectorSourceLayers.get(params.source),
             beforeId,
           );

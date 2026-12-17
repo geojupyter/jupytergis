@@ -154,3 +154,74 @@ describe('grammarToOLLayer — multi-layer render order (mixed vector + KDE)', (
     expect(sublayers[1]).toBeInstanceOf(MockVectorLayer);
   });
 });
+
+describe('grammarToOLLayer — layer filters (issue #2025)', () => {
+  const window = {
+    logicalOp: 'all',
+    appliedFilters: [
+      {
+        feature: 'timems',
+        operator: 'between',
+        value: 10,
+        betweenMin: 10,
+        betweenMax: 20,
+      },
+    ],
+  };
+  const windowExpr = [
+    'all',
+    ['>=', ['get', 'timems'], 10],
+    ['<=', ['get', 'timems'], 20],
+  ];
+
+  function filteredLayer(state: IGrammarSymbologyState, filters?: unknown) {
+    return { ...layerFor(state), filters } as IJGISLayer;
+  }
+
+  it('applies layer.filters to every compiled sub-layer, guards untouched', () => {
+    const state: IGrammarSymbologyState = {
+      layers: [
+        {
+          id: 'any-guard',
+          when: [
+            { type: 'fieldEquals', field: 'kind', value: 'a' },
+            { type: 'fieldEquals', field: 'kind', value: 'b' },
+          ],
+          whenOp: 'any',
+          rules: [],
+        },
+        {
+          id: 'heat',
+          rules: [],
+          preprocess: [{ type: 'kde', weightField: undefined }],
+        },
+      ],
+    } as any;
+
+    const result = grammarToOLLayer({
+      layer: filteredLayer(state, window),
+      layerId: 'layer-1',
+      source: {} as any,
+    }) as any;
+    const [heatmap, vector] = result.opts.layers;
+
+    expect(vector.opts.style).toEqual([
+      {
+        style: expect.objectContaining({ __marker: 'any-guard' }),
+        filter: windowExpr,
+      },
+    ]);
+    expect(heatmap).toBeInstanceOf(MockHeatmapLayer);
+    expect(heatmap.opts.filter).toEqual(windowExpr);
+  });
+
+  it('filters a layer with no grammar layers yet', () => {
+    const result = grammarToOLLayer({
+      layer: filteredLayer({ layers: [] } as any, window),
+      layerId: 'layer-1',
+      source: {} as any,
+    }) as any;
+
+    expect(result.opts.style).toEqual([{ style: {}, filter: windowExpr }]);
+  });
+});
