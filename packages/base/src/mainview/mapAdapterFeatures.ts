@@ -64,7 +64,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
   layerComparison: true,
   heatmapSymbology: true,
   clusterSymbology: false,
-  zoomRangeSymbology: false,
+  zoomRangeSymbology: true,
   customProjections: false,
 };
 
@@ -108,7 +108,7 @@ export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   storyMaps: true,
   layerComparison: true,
   heatmapSymbology: true,
-  clusterSymbology: true,
+  clusterSymbology: false,
   zoomRangeSymbology: true,
   customProjections: true,
 };

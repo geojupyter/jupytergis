@@ -30,7 +30,10 @@ import {
 } from '../../../features/layers/symbology/heatmapGradient';
 import { DEFAULT_FLAT_STYLE } from '../../../features/layers/symbology/styleBuilder';
 import { compileLayerFilters } from '../../utils/layerFilters';
-import { grammarToOLStyle } from '../openlayers/grammarToOLStyle';
+import {
+  grammarToOLStyle,
+  webMercatorResolutionForZoom,
+} from '../openlayers/grammarToOLStyle';
 
 export type MapLibreSubLayerType = 'fill' | 'line' | 'circle' | 'heatmap';
 
@@ -135,8 +138,9 @@ const isNumberArray = (v: unknown[]): v is number[] =>
 /**
  * Translate an OL expression to a MapLibre one.
  *  - ['color', r, g, b, a]   ->   ['rgba', r, g, b, a]
+ *  - ['resolution']          ->   resolution
  */
-export function toMapLibreExpr(value: any): any {
+export function toMapLibreExpr(value: any, resolution?: number): any {
   if (!Array.isArray(value)) {
     return value;
   }
@@ -145,10 +149,8 @@ export function toMapLibreExpr(value: any): any {
     if (op === 'band') {
       return undefined;
     }
-    // MapLibre reads the zoom only in a top-level step or interpolate, so a zoom
-    // condition cannot be expressed here. Let it pass so the layer still draws.
-    if (Array.isArray(args[0]) && args[0][0] === 'resolution') {
-      return true;
+    if (op === 'resolution') {
+      return resolution;
     }
     if (
       op === 'case' &&
@@ -159,8 +161,8 @@ export function toMapLibreExpr(value: any): any {
       Array.isArray(args[1]) &&
       args[1][0] === 'interpolate'
     ) {
-      const ramp = toMapLibreExpr(args[1]);
-      const fallback = toMapLibreExpr(args[2]);
+      const ramp = toMapLibreExpr(args[1], resolution);
+      const fallback = toMapLibreExpr(args[2], resolution);
 
       if (ramp === undefined || fallback === undefined) {
         return undefined;
@@ -176,7 +178,7 @@ export function toMapLibreExpr(value: any): any {
 
       return ['case', ['has', args[0][1]], numericRamp, fallback];
     }
-    const translated = args.map(toMapLibreExpr);
+    const translated = args.map((arg) => toMapLibreExpr(arg, resolution));
     if (translated.some((a) => a === undefined)) {
       return undefined;
     }
@@ -278,12 +280,40 @@ function compileGrammarLayer(
   const flat: Record<string, any> =
     Object.keys(compiled).length === 0 ? DEFAULT_FLAT_STYLE : compiled;
 
+  const zoomStops = [
+    ...new Set(
+      [grammarLayer?.when, ...(grammarLayer?.rules ?? []).map((r) => r.when)]
+        .flatMap((when) => when ?? [])
+        .flatMap((p) => (p.type === 'zoomRange' ? [p.minZoom, p.maxZoom] : []))
+        .filter((zoom): zoom is number => zoom !== undefined),
+    ),
+  ].sort((a, b) => a - b);
+
   const t = (key: string, fallback?: any) => {
     if (!(key in flat)) {
       return fallback;
     }
-    const out = toMapLibreExpr(flat[key]);
-    return out === undefined ? fallback : out;
+    const at = (zoom?: number) => {
+      const out = toMapLibreExpr(
+        flat[key],
+        zoom === undefined ? undefined : webMercatorResolutionForZoom(zoom),
+      );
+      return out === undefined ? fallback : out;
+    };
+    if (zoomStops.length === 0) {
+      return at();
+    }
+    // MapLibre reads the zoom only as the input of a top-level step, so each
+    // zoom band gets its own copy of the value with the zoom checks resolved.
+    return [
+      'step',
+      ['zoom'],
+      at(zoomStops[0] - 1),
+      ...zoomStops.flatMap((stop, i) => [
+        stop,
+        at((stop + (zoomStops[i + 1] ?? stop + 2)) / 2),
+      ]),
+    ];
   };
 
   const base = {
