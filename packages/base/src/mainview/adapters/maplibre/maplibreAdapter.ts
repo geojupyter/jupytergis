@@ -13,6 +13,7 @@ import type {
   IIdentifiedFeatureEntry,
   IFeatureStoreSource,
   IGeoPackageRasterSource,
+  IGeoPackageVectorSource,
   IImageSource,
   IJGISFilter,
   IJGISLayer,
@@ -757,6 +758,20 @@ export class MapLibreAdapter implements IMapAdapter {
             tiles: [tilesUrl],
             tileSize: 256,
           });
+          break;
+        }
+
+        case 'GeoPackageVectorSource': {
+          const sourceParameters = source.parameters as IGeoPackageVectorSource;
+          const tableMap = await loadFile({
+            filepath: sourceParameters.path,
+            type: 'GeoPackageVectorSource',
+            model: this._model,
+          });
+          const data: FeatureCollection = tableMap[sourceParameters.tables!];
+
+          this._geojsonData.set(id, data);
+          this._map.addSource(id, { type: 'geojson', data });
           break;
         }
 
@@ -2793,6 +2808,7 @@ export class MapLibreAdapter implements IMapAdapter {
       case 'GeoJSONSource':
       case 'ShapefileSource':
       case 'FeatureStoreSource':
+      case 'GeoPackageVectorSource':
         return this._computeGeoJsonExtent(sourceId);
 
       case 'GeoParquetSource':

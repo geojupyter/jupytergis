@@ -35,8 +35,8 @@
   "scripts": {
     "build": "pnpm run build:lib && pnpm run build:labextension:dev",
     "build:prod": "pnpm run clean && pnpm run build:lib:prod && pnpm run build:labextension",
-    "build:labextension": "jupyter-builder build . && pnpm run cp:sqlwasm && pnpm run cp:maplibreworker",
-    "build:labextension:dev": "jupyter-builder build --development True . && pnpm run cp:sqlwasm && pnpm run cp:maplibreworker",
+    "build:labextension": "jupyter-builder build . && pnpm run cp:maplibreworker",
+    "build:labextension:dev": "jupyter-builder build --development True . && pnpm run cp:maplibreworker",
     "build:lib": "tsc --sourceMap",
     "build:lib:prod": "tsc",
     "build:dev": "pnpm run build",
@@ -50,7 +50,6 @@
     "install:extension": "pnpm run build",
     "lint": "pnpm run stylelint && pnpm run oxfmt && pnpm run oxlint",
     "lint:check": "pnpm run stylelint:check && pnpm run oxfmt:check && pnpm run oxlint:check",
-    "cp:sqlwasm": "cp ../../node_modules/sql.js/dist/sql-wasm-browser.wasm jupytergis_core/labextension/static/sql-wasm-browser.wasm",
     "cp:maplibreworker": "cp ../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs ../../node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs jupytergis_core/labextension/static/",
     "oxfmt": "oxfmt",
     "oxfmt:check": "oxfmt --check",

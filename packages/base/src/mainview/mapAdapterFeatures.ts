@@ -34,7 +34,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     ShapefileSource: true,
     GeoTiffSource: true,
     GeoZarrSource: false,
-    GeoPackageVectorSource: false,
+    GeoPackageVectorSource: true,
     GeoPackageRasterSource: true,
     GeoParquetSource: true,
     MarkerSource: true,
