@@ -12,6 +12,7 @@ import type {
   IIdentifiedFeature,
   IIdentifiedFeatureEntry,
   IFeatureStoreSource,
+  IGeoPackageRasterSource,
   IImageSource,
   IJGISFilter,
   IJGISLayer,
@@ -114,6 +115,11 @@ import {
   compileCogColorFunction,
 } from '../maplibre/cogColorFunction';
 import {
+  geoPackageProtocol,
+  geoPackageTilesUrl,
+  removeGeoPackageTiles,
+} from '../maplibre/geoPackageProtocol';
+import {
   openEOProtocol,
   openEOTilesUrl,
   setOpenEOColorFunction,
@@ -131,6 +137,7 @@ const registerProtocol = (): void => {
   }
   addProtocol('cog', cogProtocol);
   addProtocol('openeo', openEOProtocol);
+  addProtocol('gpkg', geoPackageProtocol);
   cogProtocolRegistred = true;
 };
 
@@ -753,6 +760,26 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'GeoPackageRasterSource': {
+          const sourceParameters = source.parameters as IGeoPackageRasterSource;
+          const tableMap = await loadFile({
+            filepath: sourceParameters.path,
+            type: 'GeoPackageRasterSource',
+            model: this._model,
+          });
+          const { gpr, tileDao } = tableMap[sourceParameters.tables!];
+
+          this._map.addSource(id, {
+            type: 'raster',
+            tiles: [geoPackageTilesUrl(id, gpr)],
+            tileSize: 256,
+            minzoom: sourceParameters.minZoom ?? tileDao.minWebMapZoom,
+            maxzoom: sourceParameters.maxZoom ?? tileDao.maxWebMapZoom,
+            attribution: sourceParameters.attribution,
+          });
+          break;
+        }
+
         case 'RasterDemSource': {
           const sourceParameters = source.parameters as IRasterDemSource;
           this._map.addSource(id, {
@@ -916,6 +943,7 @@ export class MapLibreAdapter implements IMapAdapter {
     this._sourcesWithData.delete(id);
     this._revokeObjectUrls(id);
     this._forgetCogSource(id);
+    removeGeoPackageTiles(id);
 
     const openEOTiles = this._openEOTiles.get(id);
     if (openEOTiles) {

@@ -215,7 +215,7 @@
     "0a9375df-4f63-4bd6-8e6f-9f4832a0a9cb/tiles": {
       "name": "GeoPackage Layer tiles Source",
       "parameters": {
-        "attribution": null,
+        "attribution": "",
         "interpolate": false,
         "maxZoom": null,
         "minZoom": null,
