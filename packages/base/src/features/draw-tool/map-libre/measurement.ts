@@ -74,10 +74,7 @@ export class MeasurementLabel {
 
     if (!this._marker) {
       const element = document.createElement('div');
-      element.style.cssText =
-        'background:#fff;color:#222;padding:2px 6px;border-radius:4px;' +
-        'font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.3);' +
-        'pointer-events:none;white-space:nowrap;';
+      element.className = 'jgis-measurement-label';
       this._marker = new Marker({
         element,
         anchor: 'bottom',
