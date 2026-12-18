@@ -494,7 +494,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
     const mode = this._draw?.getMode();
 
-    if (mode === 'linestring' || mode === 'polygon') {
+    if (mode === 'point' || mode === 'linestring' || mode === 'polygon') {
       ids.forEach(this._measure);
     } else if (labelled !== undefined && ids.includes(labelled)) {
       this._measure(labelled);
@@ -506,13 +506,19 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     const feature = this._draw?.getSnapshotFeature(id);
     const mode = feature?.properties.mode;
 
-    // Skips TerraDraw's helper points (vertices, midpoints).
-    if (
-      !map ||
-      !feature ||
-      (mode !== 'linestring' && mode !== 'polygon') ||
-      feature.geometry.type === 'Point'
-    ) {
+    if (!map || !feature) {
+      return;
+    }
+
+    // Real points are in 'point' mode; helper points (vertices, midpoints).
+    // are in 'linestring' or 'polygon' mode.
+
+    const isPoint = mode === 'point' && feature.geometry.type === 'Point';
+    const isShape =
+      (mode === 'linestring' || mode === 'polygon') &&
+      feature.geometry.type !== 'Point';
+
+    if (!isPoint && !isShape) {
       return;
     }
 
