@@ -62,6 +62,9 @@ export class MeasurementLabel {
         `Perimeter: ${formatDistance(pathLength(positions))}`,
         `Lat/Lon: ${formatCoordinate(anchor)}`,
       ];
+    } else if (geometry.type === 'Point') {
+      anchor = geometry.coordinates;
+      lines = [`Lat/Lon: ${formatCoordinate(anchor)}`];
     } else {
       this.hide();
       return;
