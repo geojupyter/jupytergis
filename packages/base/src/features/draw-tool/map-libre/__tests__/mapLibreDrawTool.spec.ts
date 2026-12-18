@@ -26,6 +26,35 @@ jest.mock('terra-draw-maplibre-gl-adapter', () => ({
 jest.mock('@jupyterlab/apputils', () => ({
   showErrorMessage: jest.fn(),
 }));
+jest.mock(
+  'maplibre-gl',
+  () => ({
+    LngLat: class {
+      constructor(
+        public lng: number,
+        public lat: number,
+      ) {}
+      distanceTo(): number {
+        return 0;
+      }
+    },
+    Marker: class {
+      getElement() {
+        return document.createElement('div');
+      }
+      setLngLat() {
+        return this;
+      }
+      addTo() {
+        return this;
+      }
+      remove() {
+        return this;
+      }
+    },
+  }),
+  { virtual: true },
+);
 
 const polygon: Feature = {
   type: 'Feature',
