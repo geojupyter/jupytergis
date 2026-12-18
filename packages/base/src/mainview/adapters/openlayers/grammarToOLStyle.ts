@@ -72,7 +72,7 @@ function stringFieldExpr(field: string): ExpressionValue {
  * Metres per pixel at a web-map zoom level in Web Mercator (EPSG:3857, 256px
  * tiles), for callers that have no map view to ask.
  */
-function webMercatorResolutionForZoom(zoom: number): number {
+export function webMercatorResolutionForZoom(zoom: number): number {
   return 156543.03392804097 / Math.pow(2, zoom);
 }
 
