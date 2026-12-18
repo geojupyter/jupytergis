@@ -27,6 +27,7 @@ import type {
   IDrawFeatureAttributes,
   IDrawToolAdapter,
 } from '../drawToolAdapter';
+import { MeasurementLabel } from './measurement';
 import {
   appendDrawnPolygon,
   drawnFeatureIds,
@@ -67,6 +68,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
   private _shouldNotDeleteFromFile = false;
   // TerraDraw session id -> feature store feature id.
   private _featureStoreIds = new Map<string, string>();
+
+  private _measurement = new MeasurementLabel();
 
   constructor(private readonly _host: IMapLibreDrawHost) {}
 
@@ -132,6 +135,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     draw.start();
     draw.on('finish', this._onFinish);
     draw.on('change', this._onChange);
+    draw.on('select', this._measure);
+    draw.on('deselect', this._hideMeasurement);
     map.on('idle', this._onMapIdle);
 
     this._draw = draw;
@@ -147,6 +152,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     this._setDeleting(false);
     this._geometryLabel = '';
     this._host.getMap()?.off('idle', this._onMapIdle);
+    this._measurement.hide();
     this._draw?.stop();
     this._draw = undefined;
   }
@@ -461,11 +467,60 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
   }
 
   private _onChange = (ids: Array<string | number>, type: string): void => {
+    this._updateMeasurement(ids, type);
+
     if (type !== 'delete' || this._shouldNotDeleteFromFile) {
       return;
     }
 
     this._removeFromSource(ids);
+  };
+
+  /** Measures live while drawing, and while editing a selected shape. */
+  private _updateMeasurement(ids: Array<string | number>, type: string): void {
+    const labelled = this._measurement.featureId;
+
+    if (type === 'delete') {
+      if (labelled !== undefined && ids.includes(labelled)) {
+        this._measurement.hide();
+      }
+
+      return;
+    }
+
+    if (type !== 'create' && type !== 'update') {
+      return;
+    }
+
+    const mode = this._draw?.getMode();
+
+    if (mode === 'linestring' || mode === 'polygon') {
+      ids.forEach(this._measure);
+    } else if (labelled !== undefined && ids.includes(labelled)) {
+      this._measure(labelled);
+    }
+  }
+
+  private _measure = (id: string | number): void => {
+    const map = this._host.getMap();
+    const feature = this._draw?.getSnapshotFeature(id);
+    const mode = feature?.properties.mode;
+
+    // Skips TerraDraw's helper points (vertices, midpoints).
+    if (
+      !map ||
+      !feature ||
+      (mode !== 'linestring' && mode !== 'polygon') ||
+      feature.geometry.type === 'Point'
+    ) {
+      return;
+    }
+
+    this._measurement.show(map, id, feature.geometry);
+  };
+
+  private _hideMeasurement = (): void => {
+    this._measurement.hide();
   };
 
   private _onDeleteClick = (event: MapMouseEvent): void => {
@@ -513,6 +568,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
   }
 
   private _clearDraw(): void {
+    this._measurement.hide();
     this._shouldNotDeleteFromFile = true;
     this._featureStoreIds.clear();
 
@@ -624,6 +680,8 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       polygonsForTerraDraw(collection) as GeoJSONStoreFeatures[],
     );
     this._loadedLayerId = layerId;
+    // Loading saved features fires 'change' too; don't label those.
+    this._measurement.hide();
   }
 
   private _drawCollection(): FeatureCollection | undefined {
