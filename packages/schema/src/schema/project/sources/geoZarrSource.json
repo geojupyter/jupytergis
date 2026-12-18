@@ -12,11 +12,22 @@
     },
     "bands": {
       "type": "array",
-      "description": "Named band identifiers to load from the Zarr store (e.g. [\"b04\", \"b03\", \"b02\"]). When omitted, all bands are loaded in their stored order.",
+      "description": "Named band identifiers to load from the Zarr store (e.g. [\"b04\", \"b03\", \"b02\"]). When omitted, all bands are loaded in their stored order. Ignored when variable is set.",
       "items": {
         "type": "string"
       },
       "default": ["b04", "b03", "b02"]
+    },
+    "variable": {
+      "type": "string",
+      "description": "Name of a single n-dimensional array to render (e.g. temperature_2m), for stores that pack a variable across time, member, and spatial dimensions. Takes precedence over bands."
+    },
+    "dimensions": {
+      "type": "object",
+      "description": "Index (number) or coordinate label (string) for each non-spatial dimension of variable, e.g. {\"init_time\": 0, \"lead_time\": 0, \"ensemble_member\": 0}. Unlisted dimensions default to index 0.",
+      "additionalProperties": {
+        "type": ["number", "string"]
+      }
     },
     "wrapX": {
       "type": "boolean",
