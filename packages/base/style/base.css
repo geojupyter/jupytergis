@@ -656,3 +656,18 @@ svg[data-size='lg'] {
 .jgis-swipe-divider:focus-visible .jgis-swipe-divider-handle {
   border-color: var(--jp-brand-color1);
 }
+
+/* Floating label shown by the MapLibre draw tool (see measurement.ts). */
+.jgis-measurement-label {
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--jp-border-color1);
+  background-color: var(--jp-layout-color0);
+  color: var(--jp-ui-font-color1);
+  font-size: var(--jp-ui-font-size0);
+  line-height: 1.4;
+  white-space: pre;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  /* Never block clicks on the shape underneath. */
+  pointer-events: none;
+}
