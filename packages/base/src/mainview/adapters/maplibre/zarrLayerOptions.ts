@@ -63,6 +63,7 @@ export interface IGeoZarrLayerOptionsInput {
   url: string;
   variable: string;
   clim: [number, number];
+  colormap?: ColormapArray;
   opacity?: number;
   selector: Selector;
 }
@@ -75,7 +76,7 @@ export function buildGeoZarrLayerOptions(
     source: input.url,
     variable: input.variable,
     clim: input.clim,
-    colormap: GRAYSCALE_COLORMAP,
+    colormap: input.colormap ?? GRAYSCALE_COLORMAP,
     opacity: input.opacity ?? 1,
     selector: input.selector,
   };

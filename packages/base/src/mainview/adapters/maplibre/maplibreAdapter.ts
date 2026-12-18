@@ -137,6 +137,8 @@ import {
 } from '../maplibre/zarrLayerOptions';
 import { MapLibreHighlight } from './maplibreHighlight';
 import { loadZarrClim } from './zarrClim';
+import { colormapForRampName } from './zarrColormap';
+import { zarrSymbologyOptions } from './zarrSymbology';
 
 const WORLD_EXTENT = [-180, -85.051129, 180, 85.051129];
 const LOCATION_ACCURACY_ID = 'jgis-location-accuracy';
@@ -1875,14 +1877,27 @@ export class MapLibreAdapter implements IMapAdapter {
     const discoveredBands = sourceParameters.variable
       ? []
       : await getBandInfoFromZarr(sourceParameters.url).catch(() => []);
-    const variable = geoZarrVariable(sourceParameters, discoveredBands);
+    const bandNames = sourceParameters.bands?.length
+      ? sourceParameters.bands
+      : discoveredBands.map((band) => band.name);
+    const symbology = zarrSymbologyOptions(
+      layerParameters.symbologyState,
+      bandNames,
+    );
+    const variable =
+      symbology.variable ?? geoZarrVariable(sourceParameters, discoveredBands);
 
     const zarrLayer = new ZarrLayer(
       buildGeoZarrLayerOptions({
         layerId: id,
         url: sourceParameters.url,
         variable,
-        clim: geoZarrClim(variable, discoveredBands),
+        clim: symbology.clim ?? geoZarrClim(variable, discoveredBands),
+        colormap:
+          symbology.colormap ??
+          (symbology.rampName
+            ? colormapForRampName(symbology.rampName)
+            : undefined),
         opacity: layerParameters.opacity,
         selector: geoZarrSelector(sourceParameters.dimensions),
       }),
@@ -1904,26 +1919,29 @@ export class MapLibreAdapter implements IMapAdapter {
       this._callbacks?.onLayerError?.(id, message);
     });
 
-    void zarrLayer.ready
-      .then(() =>
-        loadZarrClim(
-          sourceParameters.url,
-          variable,
-          sourceParameters.dimensions,
-        ),
-      )
-      .then((clim) => {
-        if (clim && this._zarrLayers.get(id) === zarrLayer) {
-          zarrLayer.setClim(clim);
-        }
-      })
-      .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : String(error);
-        this._log(
-          'warning',
-          `MapLibreAdapter: could not compute color limits for "${id}": ${message}`,
-        );
-      });
+    if (!symbology.clim) {
+      void zarrLayer.ready
+        .then(() =>
+          loadZarrClim(
+            sourceParameters.url,
+            variable,
+            sourceParameters.dimensions,
+          ),
+        )
+        .then((clim) => {
+          if (clim && this._zarrLayers.get(id) === zarrLayer) {
+            zarrLayer.setClim(clim);
+          }
+        })
+        .catch((error: unknown) => {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          this._log(
+            'warning',
+            `MapLibreAdapter: could not compute color limits for "${id}": ${message}`,
+          );
+        });
+    }
 
     this._zarrLayers.set(id, zarrLayer);
     this._layerSubIds.set(id, [id]);
@@ -2382,7 +2400,30 @@ export class MapLibreAdapter implements IMapAdapter {
 
       case 'GeoZarrLayer': {
         const layerParameters = layer.parameters as IGeoZarrLayer;
-        this._zarrLayers.get(id)?.setOpacity(layerParameters.opacity ?? 1);
+        const zarrLayer = this._zarrLayers.get(id);
+        if (zarrLayer) {
+          zarrLayer.setOpacity(layerParameters.opacity ?? 1);
+          const sourceParameters = layerParameters.source
+            ? (this._model.getSource(layerParameters.source)?.parameters as
+                | IGeoZarrSource
+                | undefined)
+            : undefined;
+          const symbology = zarrSymbologyOptions(
+            layerParameters.symbologyState,
+            sourceParameters?.bands ?? [],
+          );
+          if (symbology.clim) {
+            zarrLayer.setClim(symbology.clim);
+          }
+          const colormap =
+            symbology.colormap ??
+            (symbology.rampName
+              ? colormapForRampName(symbology.rampName)
+              : undefined);
+          if (colormap) {
+            zarrLayer.setColormap(colormap);
+          }
+        }
         this._map.setLayoutProperty(id, 'visibility', visibility);
         break;
       }
