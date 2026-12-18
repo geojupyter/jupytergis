@@ -59,8 +59,10 @@ export type ICursorDisplay =
   | { mode: 'projection'; x: number; y: number; unit: string };
 
 export interface IMapLayerComparison {
-  /** The compared layers: the first shows on the left, the second on the right. */
-  layers: [string, string];
+  /** The layers shown on the left of the divider. */
+  left: string[];
+  /** The layers shown on the right of the divider. */
+  right: string[];
   /** Divider position, expressed as proportion of map width between 0 and 1. */
   position: number;
 }
@@ -139,7 +141,7 @@ export interface IMapAdapter {
   /** Enables or disables pan/zoom navigation (used while following a user). */
   setNavigationEnabled(enabled: boolean): void;
 
-  /** Clips each compared layer to its side of a divider; `null` clears it. */
+  /** Clips the compared layers to their side of a divider; `null` clears it. */
   setLayerComparison(comparison: IMapLayerComparison | null): void;
 
   /** Removes the FullScreen control. */

@@ -46,7 +46,7 @@ import {
   isVerticalScrollPresentation,
 } from '@/src/features/story/presentation/getStoryPresentationMode';
 import { useIsMobile } from '@/src/shared/hooks/useIsMobile';
-import { isLightTheme } from '@/src/tools';
+import { isLightTheme, throttle } from '@/src/tools';
 import StatusBar from '@/src/workspace/statusbar/StatusBar';
 
 import { getFeatureIdentifier } from '../features/identify/utils/getFeatureIdentifier';
@@ -1276,7 +1276,13 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     this._syncComparison();
   };
 
-  /** Hands the map the document's comparison, keeping the divider where it is. */
+  /**
+   * Hands the map the document's comparison.
+   *
+   * Like the map center, the divider position stored in the document is only
+   * read when the comparison starts: the collaborator who last moved the
+   * divider saves its position, without moving anyone else's.
+   */
   private _syncComparison(): void {
     if (!this._mapAdapter) {
       return;
@@ -1284,17 +1290,25 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     const stored = this._model.getComparison();
     const current = this.state.comparison;
-    // A compared layer may have been deleted since the comparison was stored.
-    const isStoredComparisonUsable =
-      stored && stored.layers.every((id) => this._model.getLayer(id));
 
-    const comparison: IMapLayerComparison | null = isStoredComparisonUsable
-      ? { layers: stored.layers, position: current?.position ?? 0.5 }
-      : null;
+    // Compared layers may have been deleted since the comparison was stored.
+    const exists = (id: string) => !!this._model.getLayer(id);
+    const left = stored?.left.filter(exists) ?? [];
+    const right = stored?.right.filter(exists) ?? [];
+
+    const comparison: IMapLayerComparison | null =
+      left.length && right.length
+        ? {
+            left,
+            right,
+            // Keep the local divider where it is while comparing.
+            position: current ? current.position : (stored?.position ?? 0.5),
+          }
+        : null;
 
     if (
-      comparison?.layers[0] === current?.layers[0] &&
-      comparison?.layers[1] === current?.layers[1]
+      sameLayerIds(comparison?.left, current?.left) &&
+      sameLayerIds(comparison?.right, current?.right)
     ) {
       return;
     }
@@ -1316,7 +1330,18 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     const comparison = { ...current, position };
     this.setState({ comparison });
     this._mapAdapter.setLayerComparison(comparison);
+    this._saveComparisonPosition(position);
   };
+
+  /** Saves the divider position in the document, for the next ones to open it. */
+  private _saveComparisonPosition = throttle((position: number): void => {
+    const stored = this._model.getComparison();
+    if (!stored || !this._model.sharedModel.editable) {
+      return;
+    }
+
+    this._model.setComparison({ ...stored, position });
+  }, 200);
 
   /**
    * Rebuild every OpenEO tile source in this document whose `serverUrl`
@@ -2105,6 +2130,14 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
   private _pendingStoryScrollRafId: number | null = null;
   private _initialLayersCount: number;
   private _spectaTouchStartX = 0;
+}
+
+/** Whether two lists hold the same layer ids, in the same order. */
+function sameLayerIds(a?: string[], b?: string[]): boolean {
+  return (
+    a === b ||
+    (!!a && !!b && a.length === b.length && a.every((id, i) => id === b[i]))
+  );
 }
 
 // ! TODO make mainview a modern react component instead of a class
