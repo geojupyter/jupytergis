@@ -57,6 +57,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     StacLayer: false,
     PolygonLayer: true,
     GeoJsonLayer: true,
+    ModelLayer: true,
   },
   drawTool: true,
   storyMaps: true,
@@ -102,6 +103,7 @@ export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
     StacLayer: true,
     PolygonLayer: false,
     GeoJsonLayer: false,
+    ModelLayer: false,
   },
   drawTool: true,
   geolocation: true,
@@ -180,6 +182,7 @@ const LAYER_ENTRIES: ILayerEntry[] = [
     layer: 'GeoJsonLayer',
     source: 'GeoJSONSource',
   },
+  { label: '3D Model (glTF)', layer: 'ModelLayer', source: 'GeoJSONSource' },
 ];
 
 type ToolKey =
