@@ -2749,12 +2749,15 @@ export class OpenLayersAdapter implements IMapAdapter {
             model: this._model,
           });
 
-          const table = tableMap[sourceParameters.tables];
-          const vectorSource = table.source;
-          vectorSource['projection'] = getProjection(
-            sourceParameters.projection,
-          );
-          newSource = vectorSource;
+          newSource = new VectorSource({
+            features: new GeoJSON().readFeatures(
+              tableMap[sourceParameters.tables],
+              {
+                dataProjection: 'EPSG:4326',
+                featureProjection: this._map.getView().getProjection(),
+              },
+            ),
+          });
           break;
         }
 

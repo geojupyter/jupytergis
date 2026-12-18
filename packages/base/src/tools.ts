@@ -12,8 +12,7 @@ import { PathExt, URLExt } from '@jupyterlab/coreutils';
 import { Contents, ServerConnection } from '@jupyterlab/services';
 import { VectorTile } from '@mapbox/vector-tile';
 import { GeoPackageAPI, GeoPackageTileRetriever } from '@ngageoint/geopackage';
-import loadGpkg from 'ol-load-geopackage';
-import { Source } from 'ol/source';
+import type { FeatureCollection } from 'geojson';
 import Protobuf from 'pbf';
 import shp from 'shpjs';
 
@@ -536,30 +535,22 @@ export const loadGeoTiff = async (
   };
 };
 
-interface IVectorEntry {
-  source: Source;
-  sld: string | undefined;
-}
-
 interface ITileEntry {
   gpr: GeoPackageTileRetriever;
   tileDao: object;
 }
 
-type GpkgTable = Record<string, IVectorEntry | ITileEntry>;
+type GpkgTable = Record<string, FeatureCollection | ITileEntry>;
 
 const geoPackageCache = new Map<string, Promise<GpkgTable>>();
 
 /**
- * Convert curved geometries to linear geometries for a given GeoPackage vector file, and reproject the data
+ * Convert curved geometries to linear geometries for a given GeoPackage vector file, and reproject the data to EPSG:4326
  *
  * @param fileBlob GeoPackage file as a blob
- * @returns Blob URL created from converted file
+ * @returns Bytes of the converted file
  */
-async function linearizeReprojectGpkg(
-  fileBlob: Blob,
-  projection: string,
-): Promise<string> {
+async function linearizeReprojectGpkg(fileBlob: Blob): Promise<Uint8Array> {
   const gdal = await getGdal();
   const file = new File([fileBlob], 'input.gpkg', {
     type: 'application/geopackage+sqlite3',
@@ -567,20 +558,14 @@ async function linearizeReprojectGpkg(
   const ds = await gdal.open(file);
   await gdal.ogr2ogr(
     ds.datasets[0],
-    ['-f', 'GPKG', '-nlt', 'CONVERT_TO_LINEAR', '-t_srs', projection],
+    ['-f', 'GPKG', '-nlt', 'CONVERT_TO_LINEAR', '-t_srs', 'EPSG:4326'],
     'output',
   );
-  const bytes = await gdal.getFileBytes('/output/output.gpkg');
-  const blob = new Blob([new Uint8Array(bytes)], {
-    type: 'application/geopackage+sqlite3',
-  });
-  const url = URL.createObjectURL(blob);
-  return url;
+  return new Uint8Array(await gdal.getFileBytes('/output/output.gpkg'));
 }
 
 function loadGeoPackageVectorFile(
   fileBlob: Blob,
-  projection: string,
   cacheFilename: string,
 ): Promise<GpkgTable> {
   if (geoPackageCache.has(cacheFilename)) {
@@ -589,13 +574,14 @@ function loadGeoPackageVectorFile(
 
   const loader = (async (): Promise<GpkgTable> => {
     try {
-      const url = await linearizeReprojectGpkg(fileBlob, projection);
-      const [tables, slds] = await loadGpkg(url, projection);
+      const geoPackage = await GeoPackageAPI.open(
+        await linearizeReprojectGpkg(fileBlob),
+      );
       const tableMap: GpkgTable = {};
-      for (const name of Object.keys(tables)) {
+      for (const name of geoPackage.getFeatureTables()) {
         tableMap[name] = {
-          source: tables[name],
-          sld: slds[name],
+          type: 'FeatureCollection',
+          features: Array.from(geoPackage.iterateGeoJSONFeatures(name)),
         };
       }
       return tableMap;
@@ -624,7 +610,7 @@ async function loadGeoPackageRasterFile(
       if (filepath.startsWith('http://') || filepath.startsWith('https://')) {
         bytes = await loadGkpgFromUrl(filepath, model!);
       } else {
-        const arrayBuffer = await stringToArrayBuffer(file_content as string);
+        const arrayBuffer = await base64ToArrayBuffer(file_content as string);
         bytes = new Uint8Array(arrayBuffer);
       }
 
@@ -784,11 +770,6 @@ export const loadFile = async (fileInfo: {
       }
 
       case 'GeoPackageVectorSource': {
-        const projection = model.sharedModel.options.projection;
-        if (!projection) {
-          throw new Error(`Projection is not specified for ${filepath}`);
-        }
-
         const fileBlob = await fetchWithProxies(
           filepath,
           model,
@@ -800,11 +781,7 @@ export const loadFile = async (fileInfo: {
           throw new Error(`Failed to fetch ${filepath}`);
         }
 
-        return loadGeoPackageVectorFile(
-          fileBlob,
-          projection,
-          filepath + 'Vector',
-        );
+        return loadGeoPackageVectorFile(fileBlob, filepath + 'Vector');
       }
 
       case 'GeoPackageRasterSource': {
@@ -918,12 +895,8 @@ export const loadFile = async (fileInfo: {
       }
 
       case 'GeoPackageVectorSource': {
-        const projection = model.sharedModel.options.projection;
-        if (!projection) {
-          throw new Error(`Projection is not specified for ${filepath}`);
-        }
         const blob = await base64ToBlob(file.content, getMimeType(filepath));
-        return loadGeoPackageVectorFile(blob, projection, filepath + 'Vector');
+        return loadGeoPackageVectorFile(blob, filepath + 'Vector');
       }
 
       case 'GeoPackageRasterSource': {
