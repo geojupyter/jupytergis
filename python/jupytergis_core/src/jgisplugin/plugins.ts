@@ -396,6 +396,11 @@ const activate = async (
     });
 
     palette.addItem({
+      command: CommandIDs.openNewModelDialog,
+      category: 'JupyterGIS',
+    });
+
+    palette.addItem({
       command: CommandIDs.openNewHillshadeDialog,
       category: 'JupyterGIS',
     });
