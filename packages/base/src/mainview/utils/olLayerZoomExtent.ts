@@ -1,3 +1,4 @@
+import type { IStorySegmentLayer } from '@jupytergis/schema';
 import { extend } from 'ol/extent';
 import type { Layer } from 'ol/layer';
 import type BaseLayer from 'ol/layer/Base';
@@ -9,7 +10,17 @@ import type { Source } from 'ol/source';
 export function isValidExtent(
   extent: number[] | undefined,
 ): extent is number[] {
-  return !!extent && extent.every((value) => Number.isFinite(value));
+  return extent?.length === 4 && extent.every(Number.isFinite);
+}
+
+export function hasValidStoryCamera(
+  params: Partial<IStorySegmentLayer> | undefined,
+): boolean {
+  return (
+    Number.isFinite(params?.longitude) &&
+    Number.isFinite(params?.latitude) &&
+    Number.isFinite(params?.zoom)
+  );
 }
 
 export function transformExtentToViewProjection(
