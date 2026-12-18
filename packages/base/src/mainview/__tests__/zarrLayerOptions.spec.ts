@@ -5,6 +5,7 @@ import {
   geoZarrClim,
   geoZarrSelector,
   geoZarrVariable,
+  percentileClim,
 } from '../adapters/maplibre/zarrLayerOptions';
 
 const SOURCE_URL = 'https://example.com/store.zarr';
@@ -82,6 +83,26 @@ describe('geoZarrSelector', () => {
     expect(geoZarrSelector({ init_time: '2024-01-01' })).toEqual({
       init_time: '2024-01-01',
     });
+  });
+});
+
+describe('percentileClim', () => {
+  it('returns the 2nd and 98th percentiles', () => {
+    const values = Array.from({ length: 100 }, (_, index) => index);
+
+    expect(percentileClim(values)).toEqual([2, 98]);
+  });
+
+  it('ignores non-finite values', () => {
+    expect(percentileClim([NaN, 0, 1, Infinity, 2, 3])).toEqual([0, 3]);
+  });
+
+  it('returns undefined when there are no finite values', () => {
+    expect(percentileClim([NaN, Infinity])).toBeUndefined();
+  });
+
+  it('returns undefined when all values are equal', () => {
+    expect(percentileClim([5, 5, 5])).toBeUndefined();
   });
 });
 
