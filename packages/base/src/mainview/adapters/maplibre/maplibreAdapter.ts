@@ -1,4 +1,4 @@
-import { ZarrLayer } from '@carbonplan/zarr-layer';
+import { ZarrLayer, type ZarrLayerOptions } from '@carbonplan/zarr-layer';
 import {
   cogProtocol,
   getCogMetadata,
@@ -199,6 +199,13 @@ interface IFeatureStoreSourceEntry {
   storeId: string;
   sourceId: string;
   baselineSourceId?: string;
+}
+
+/** The options a GeoZarr layer was built with, plus the band currently applied. */
+interface IZarrLayerState {
+  bandNames: string[];
+  options: ZarrLayerOptions;
+  currentBandName: string;
 }
 
 export class MapLibreAdapter implements IMapAdapter {
@@ -1885,20 +1892,19 @@ export class MapLibreAdapter implements IMapAdapter {
     const bandName =
       symbology.bandName ?? geoZarrBandName(sourceParameters, discoveredBands);
 
-    const zarrLayer = new ZarrLayer(
-      buildGeoZarrLayerOptions({
-        layerId: id,
-        url: sourceParameters.url,
-        variable: bandName,
-        clim: symbology.clim ?? geoZarrClim(bandName, discoveredBands),
-        colormap:
-          symbology.colormap ??
-          (symbology.rampName
-            ? colormapForRampName(symbology.rampName)
-            : undefined),
-        opacity: layerParameters.opacity,
-      }),
-    );
+    const layerOptions = buildGeoZarrLayerOptions({
+      layerId: id,
+      url: sourceParameters.url,
+      variable: bandName,
+      clim: symbology.clim ?? geoZarrClim(bandName, discoveredBands),
+      colormap:
+        symbology.colormap ??
+        (symbology.rampName
+          ? colormapForRampName(symbology.rampName)
+          : undefined),
+      opacity: layerParameters.opacity,
+    });
+    const zarrLayer = new ZarrLayer(layerOptions);
 
     this._map.addLayer(zarrLayer);
     this._map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
@@ -1919,8 +1925,13 @@ export class MapLibreAdapter implements IMapAdapter {
       void zarrLayer.ready
         .then(() => loadZarrClim(sourceParameters.url, bandName))
         .then((clim) => {
-          if (clim && this._zarrLayers.get(id) === zarrLayer) {
-            zarrLayer.setClim(clim);
+          if (!clim || this._zarrLayers.get(id) !== zarrLayer) {
+            return;
+          }
+          zarrLayer.setClim(clim);
+          const state = this._zarrLayerStates.get(id);
+          if (state) {
+            state.options.clim = clim;
           }
         })
         .catch((error: unknown) => {
@@ -1934,6 +1945,11 @@ export class MapLibreAdapter implements IMapAdapter {
     }
 
     this._zarrLayers.set(id, zarrLayer);
+    this._zarrLayerStates.set(id, {
+      bandNames,
+      options: layerOptions,
+      currentBandName: layerOptions.variable,
+    });
     this._layerSubIds.set(id, [id]);
     this._layerVisibility.set(id, visible);
   }
@@ -2223,6 +2239,7 @@ export class MapLibreAdapter implements IMapAdapter {
     }
     this._layerSubIds.delete(id);
     this._zarrLayers.delete(id);
+    this._zarrLayerStates.delete(id);
   }
 
   removeLayer(id: string): void {
@@ -2391,29 +2408,42 @@ export class MapLibreAdapter implements IMapAdapter {
       case 'GeoZarrLayer': {
         const layerParameters = layer.parameters as IGeoZarrLayer;
         const zarrLayer = this._zarrLayers.get(id);
-        if (zarrLayer) {
+        const zarrState = this._zarrLayerStates.get(id);
+
+        if (zarrLayer && zarrState) {
           zarrLayer.setOpacity(layerParameters.opacity ?? 1);
-          const sourceParameters = layerParameters.source
-            ? (this._model.getSource(layerParameters.source)?.parameters as
-                | IGeoZarrSource
-                | undefined)
-            : undefined;
           const symbology = zarrSymbologyOptions(
             layerParameters.symbologyState,
-            sourceParameters?.bands ?? [],
+            zarrState.bandNames,
           );
-          if (symbology.clim) {
-            zarrLayer.setClim(symbology.clim);
+
+          const bandName = symbology.bandName ?? zarrState.options.variable;
+          if (bandName !== zarrState.currentBandName) {
+            const previousBandName = zarrState.currentBandName;
+            zarrState.currentBandName = bandName;
+            void zarrLayer.setVariable(bandName).catch((error: unknown) => {
+              if (zarrState.currentBandName === bandName) {
+                zarrState.currentBandName = previousBandName;
+              }
+              const message =
+                error instanceof Error ? error.message : String(error);
+              this._log(
+                'warning',
+                `MapLibreAdapter: could not switch GeoZarr band for "${id}": ${message}`,
+              );
+            });
           }
-          const colormap =
+
+          zarrLayer.setClim(symbology.clim ?? zarrState.options.clim);
+          zarrLayer.setColormap(
             symbology.colormap ??
-            (symbology.rampName
-              ? colormapForRampName(symbology.rampName)
-              : undefined);
-          if (colormap) {
-            zarrLayer.setColormap(colormap);
-          }
+              (symbology.rampName
+                ? colormapForRampName(symbology.rampName)
+                : undefined) ??
+              zarrState.options.colormap,
+          );
         }
+
         this._map.setLayoutProperty(id, 'visibility', visibility);
         break;
       }
@@ -3510,6 +3540,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _cogSources = new Map<string, ICogSourceInfo>();
   private _openEOTiles = new Map<string, string>();
   private _zarrLayers = new Map<string, ZarrLayer>();
+  private _zarrLayerStates = new Map<string, IZarrLayerState>();
   private _geojsonData = new Map<string, GeoJSONFeature | FeatureCollection>();
   private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;
