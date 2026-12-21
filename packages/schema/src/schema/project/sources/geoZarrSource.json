@@ -18,7 +18,6 @@
       },
       "default": ["b04", "b03", "b02"]
     },
-
     "wrapX": {
       "type": "boolean",
       "description": "Wrap the map horizontally?",

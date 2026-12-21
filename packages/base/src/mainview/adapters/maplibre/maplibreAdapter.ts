@@ -918,7 +918,7 @@ export class MapLibreAdapter implements IMapAdapter {
         default: {
           this._log(
             'warning',
-            `MapLibreAdapter: source type "${source.type}" is not yet supported. Skipping source ${id}.`,
+            `MapLibreAdapter: source type "${String(source.type)}" is not yet supported. Skipping source ${id}.`,
           );
           return;
         }

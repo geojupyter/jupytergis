@@ -152,6 +152,7 @@ export async function discoverZarrBands(
       : '';
 
     const basePath = resolution ? `${url}/${resolution}` : url;
+
     const possibleBands = [
       'b01',
       'b02',
@@ -175,6 +176,7 @@ export async function discoverZarrBands(
         const array = await openStore(
           new FetchStore(`${basePath}/${bandName}`),
         );
+
         if (array.kind !== 'array') {
           continue;
         }
@@ -231,6 +233,7 @@ export async function getBandInfoFromZarr(
   resolutionLevel?: string,
 ): Promise<IZarrBandInfo[]> {
   const key = `${zarrUrl}#${resolutionLevel || 'default'}`;
+
   const cached = bandCache.get(key);
   if (cached) {
     return cached;
