@@ -15,9 +15,16 @@
  *   kde radius + blur                -> heatmap-radius
  *   kde weightField                  -> heatmap-weight
  *   pixel-color colorMap             -> heatmap-color
+ *
+ * A cluster grammar layer keeps its normal specs, but pointed at a derived
+ * source the adapter registers with MapLibre clustering on (cluster +
+ * clusterRadius, the transform's radius). Clusters then carry 'point_count'
+ * alongside the original properties, so encodings can map it like any other
+ * field; lone points render through the same rules with that field absent.
  */
 
 import {
+  IClusterTransform,
   IGrammarLayer,
   IGrammarSymbologyState,
   IJGISFilter,
@@ -125,6 +132,22 @@ export interface IGrammarToMapLibreOptions {
   visible: boolean;
   sourceLayer?: string;
   filters?: IJGISFilter;
+  /**
+   * Resolve a cluster transform to the derived clustered source id the
+   * adapter registered for it. Undefined (or returning undefined) leaves
+   * clustered grammar layers on the base source, unclustered.
+   */
+  resolveClusterSourceId?: (
+    clusterTransform: IClusterTransform,
+  ) => string | undefined;
+}
+
+/** Derived source id for one base source clustered at one radius. */
+export function clusterSourceIdFor(
+  baseSourceId: string,
+  clusterRadius: number,
+): string {
+  return `${baseSourceId}#cluster:${clusterRadius}`;
 }
 
 const isGeom = (...types: string[]) =>
@@ -273,6 +296,13 @@ function compileGrammarLayer(
     return [compileKdeLayer(o, grammarLayer, kde, index)];
   }
 
+  const cluster = grammarLayer?.preprocess?.find(
+    (t): t is IClusterTransform => t.type === 'cluster',
+  );
+  const clusteredSourceId = cluster
+    ? o.resolveClusterSourceId?.(cluster)
+    : undefined;
+
   // Same fallback OL uses when a grammar layer produces no style at all.
   const compiled = grammarLayer
     ? grammarToOLStyle({ layers: [grammarLayer] }, o.featureValues)
@@ -317,7 +347,7 @@ function compileGrammarLayer(
   };
 
   const base = {
-    source: o.sourceId,
+    source: clusteredSourceId ?? o.sourceId,
     ...(o.sourceLayer ? { 'source-layer': o.sourceLayer } : {}),
     layout: { visibility: o.visible ? 'visible' : 'none' } as const,
   };
