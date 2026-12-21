@@ -2429,7 +2429,11 @@ export class MapLibreAdapter implements IMapAdapter {
             if (!type) {
               continue;
             }
-            this._map.setPaintProperty(subId, `${type}-opacity`, opacity);
+            this._map.setPaintProperty(
+              subId,
+              type === 'symbol' ? 'text-opacity' : `${type}-opacity`,
+              opacity,
+            );
             if (type === 'circle') {
               this._map.setPaintProperty(
                 subId,

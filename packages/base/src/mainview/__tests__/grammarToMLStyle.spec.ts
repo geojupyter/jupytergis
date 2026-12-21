@@ -134,6 +134,52 @@ describe('grammarToMapLibreLayers — cluster', () => {
   });
 });
 
+describe('grammarToMapLibreLayers — text (symbol)', () => {
+  const labelState: IGrammarSymbologyState = {
+    layers: [
+      {
+        id: 'points',
+        preprocess: [{ type: 'cluster', radius: 40 }],
+        rules: [
+          {
+            id: 'label',
+            fields: ['point_count_abbreviated'],
+            mappings: [
+              {
+                scale: { scheme: 'identity' },
+                encodings: ['text-value'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as IGrammarSymbologyState;
+
+  it('emits a symbol spec on the derived source, drawn last', () => {
+    const derivedSourceId = clusterSourceIdFor('source-1', 40);
+    const specs = grammarToMapLibreLayers(
+      makeOptions(labelState, {
+        resolveClusterSourceId: () => derivedSourceId,
+      }),
+    );
+    const symbolSpec = specs[specs.length - 1];
+
+    expect(symbolSpec.type).toBe('symbol');
+    expect(symbolSpec.source).toBe(derivedSourceId);
+    expect(symbolSpec.layout['text-field']).toEqual([
+      'to-string',
+      ['coalesce', ['get', 'point_count_abbreviated'], ''],
+    ]);
+  });
+
+  it('emits no symbol spec without a text-value mapping', () => {
+    const specs = grammarToMapLibreLayers(makeOptions(clusterState));
+
+    expect(specs.some((spec) => spec.type === 'symbol')).toBe(false);
+  });
+});
+
 describe('clusterSourceIdFor', () => {
   it('derives one source id per base source and radius', () => {
     expect(clusterSourceIdFor('source-1', 40)).toBe('source-1#cluster:40');

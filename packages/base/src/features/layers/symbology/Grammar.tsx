@@ -24,9 +24,19 @@ import {
   RGBA,
 } from '@jupytergis/schema';
 import { UUID } from '@lumino/coreutils';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useFollowedState } from '@/src/features/follow/useFollowedState';
+import {
+  encodingFieldOptions,
+  featureValuesForEncoding,
+} from '@/src/features/layers/symbology/clusterFields';
 import {
   IGrammarRow,
   WhenRow,
@@ -359,10 +369,16 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
   const shadowedEncodings = shadowedRowEncodings(layer.rows);
 
   // KDE layers expose '$density'; raster layers expose band_N fields.
-  // Both cases suppress the raw feature attribute list.
-  const encodingFields: IFieldOption[] = hasKDE
-    ? [{ value: '$density', label: '$density' }]
-    : availableFields;
+  // Both cases suppress the raw feature attribute list. Cluster layers
+  // additionally expose the render-time count fields (see clusterFields).
+  const encodingFields: IFieldOption[] = encodingFieldOptions(
+    availableFields,
+    layer.transforms,
+  );
+  const encodingFeatureValues = useMemo(
+    () => featureValuesForEncoding(featureValues, layer.transforms),
+    [featureValues, layer.transforms],
+  );
 
   return (
     <div className="jp-gis-grammar-layer-section">
@@ -450,7 +466,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
           <WhenRow
             key={i}
             predicate={pred}
-            availableFields={availableFields}
+            availableFields={encodingFields}
             zoomRangeSupported={zoomRangeSupported}
             onChange={(updated) => updateLayerPredicate(i, updated)}
             onDelete={() => removeLayerPredicate(i)}
@@ -579,7 +595,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
             <RuleGroup
               rows={rows}
               availableFields={encodingFields}
-              featureValues={featureValues}
+              featureValues={encodingFeatureValues}
               isRaster={isRaster}
               disabledSchemes={disabledSchemes}
               bandStats={bandStats}

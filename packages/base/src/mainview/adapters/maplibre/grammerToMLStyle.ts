@@ -16,6 +16,10 @@
  *   kde weightField                  -> heatmap-weight
  *   pixel-color colorMap             -> heatmap-color
  *
+ * A text-value mapping becomes a 'symbol' layer (labels; MapLibre drops
+ * features whose text field is empty, so a cluster count label on
+ * 'point_count_abbreviated' shows only on clusters).
+ *
  * A cluster grammar layer keeps its normal specs, but pointed at a derived
  * source the adapter registers with MapLibre clustering on (cluster +
  * clusterRadius, the transform's radius). Clusters then carry 'point_count'
@@ -42,7 +46,12 @@ import {
   webMercatorResolutionForZoom,
 } from '../openlayers/grammarToOLStyle';
 
-export type MapLibreSubLayerType = 'fill' | 'line' | 'circle' | 'heatmap';
+export type MapLibreSubLayerType =
+  | 'fill'
+  | 'line'
+  | 'circle'
+  | 'heatmap'
+  | 'symbol';
 
 export interface IMapLibreLayerSpec {
   id: string;
@@ -50,7 +59,11 @@ export interface IMapLibreLayerSpec {
   source: string;
   'source-layer'?: string;
   filter?: any[];
-  layout: { visibility: 'visible' | 'none' };
+  layout: {
+    visibility: 'visible' | 'none';
+    'text-field'?: any;
+    'text-size'?: number;
+  };
   paint: Record<string, any>;
 }
 
@@ -394,6 +407,29 @@ function compileGrammarLayer(
         'circle-stroke-width': t('circle-stroke-width', 0),
         'circle-opacity': o.opacity,
         'circle-stroke-opacity': o.opacity,
+      },
+    });
+  }
+
+  // After the circle so labels draw on top of their points.
+  if ('text-value' in flat) {
+    // Flat style carries text-font as an OL CSS shorthand, which MapLibre
+    // cannot use; only the label field and colours translate.
+    specs.push({
+      ...base,
+      id: `${o.id}:${index}:symbol`,
+      type: 'symbol',
+      filter: isGeom('Point'),
+      layout: {
+        visibility: o.visible ? 'visible' : 'none',
+        'text-field': t('text-value', ''),
+        'text-size': 12,
+      },
+      paint: {
+        'text-color': t('text-fill-color', '#000000'),
+        'text-halo-color': t('text-stroke-color', '#ffffff'),
+        'text-halo-width': t('text-stroke-width', 1),
+        'text-opacity': o.opacity,
       },
     });
   }
