@@ -185,7 +185,7 @@ export async function discoverZarrBands(
           colorInterpretation: inferColorInterpretation(bandName),
           stats: {
             minimum: 0,
-            maximum: 1,
+            maximum: 255,
           },
         });
       } catch {

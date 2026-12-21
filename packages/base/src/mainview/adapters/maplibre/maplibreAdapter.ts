@@ -1905,7 +1905,6 @@ export class MapLibreAdapter implements IMapAdapter {
 
     zarrLayer.ready.catch((error: unknown) => {
       if (this._zarrLayers.get(id) !== zarrLayer) {
-        console.warn('fuuuuck');
         return;
       }
       const message = error instanceof Error ? error.message : String(error);
