@@ -1,8 +1,4 @@
-import {
-  ZarrLayer,
-  type ColormapArray,
-  type ZarrLayerOptions,
-} from '@carbonplan/zarr-layer';
+import { ZarrLayer } from '@carbonplan/zarr-layer';
 import {
   cogProtocol,
   getCogMetadata,
@@ -81,7 +77,6 @@ import proj4 from 'proj4';
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
 import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/mapLibreDrawToolController';
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
-import { getColorMap } from '@/src/features/layers/symbology/colorRampUtils';
 import { getBandInfoFromZarr } from '@/src/features/layers/symbology/zarrBandDiscovery';
 import {
   grammarToMapLibreLayers,
@@ -139,7 +134,11 @@ import {
   geoZarrClim,
 } from '../maplibre/zarrLayerOptions';
 import { MapLibreHighlight } from './maplibreHighlight';
-import { loadZarrClim } from './zarrClim';
+import {
+  colormapForRampName,
+  loadZarrClim,
+  type IZarrLayerState,
+} from './zarrHelpers';
 import { zarrSymbologyOptions } from './zarrSymbology';
 
 const WORLD_EXTENT = [-180, -85.051129, 180, 85.051129];
@@ -158,37 +157,6 @@ const registerProtocol = (): void => {
 };
 
 const IDENTIFY_HIT_TOLERANCE = 5;
-
-const RAMP_SAMPLE_COUNT = 9;
-type RgbColor = [number, number, number];
-
-function parseRgbaString(color: string): RgbColor | undefined {
-  const match = /rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/.exec(color);
-  if (!match) {
-    return undefined;
-  }
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-/** Samples a named color ramp into a zarr-layer colormap, or undefined for unknown names. */
-function colormapForRampName(name: string): ColormapArray | undefined {
-  const ramp = getColorMap(name as never);
-  if (!ramp || ramp.colors.length === 0) {
-    return undefined;
-  }
-
-  const sampled: RgbColor[] = [];
-  for (let sampleIndex = 0; sampleIndex < RAMP_SAMPLE_COUNT; sampleIndex++) {
-    const colorIndex = Math.round(
-      (sampleIndex * (ramp.colors.length - 1)) / (RAMP_SAMPLE_COUNT - 1),
-    );
-    const rgb = parseRgbaString(ramp.colors[colorIndex]);
-    if (rgb) {
-      sampled.push(rgb);
-    }
-  }
-  return sampled.length > 0 ? sampled : undefined;
-}
 
 /**
  * A custom layer that draws nothing: it limits what the layers above it draw
@@ -234,13 +202,6 @@ interface IFeatureStoreSourceEntry {
   storeId: string;
   sourceId: string;
   baselineSourceId?: string;
-}
-
-/** The options a GeoZarr layer was built with, plus the band currently applied. */
-interface IZarrLayerState {
-  bandNames: string[];
-  options: ZarrLayerOptions;
-  currentBandName: string;
 }
 
 export class MapLibreAdapter implements IMapAdapter {

@@ -42,6 +42,7 @@ function climFromStops(
   }
   const minimum = Math.min(...stopValues);
   const maximum = Math.max(...stopValues);
+
   return maximum > minimum ? [minimum, maximum] : undefined;
 }
 
