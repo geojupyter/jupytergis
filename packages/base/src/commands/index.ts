@@ -350,7 +350,6 @@ const ADAPTER_REQUIREMENTS: Record<string, IAdapterRequirement> = {
   [CommandIDs.addStorySegment]: { flag: 'storyMaps' },
   [CommandIDs.openStoryEditor]: { flag: 'storyMaps' },
   [CommandIDs.compareLayers]: { flag: 'layerComparison' },
-  [CommandIDs.getGeolocation]: { flag: 'geolocation' },
   [CommandIDs.toggleLocationIndicator]: { flag: 'geolocation' },
 };
 
@@ -2164,57 +2163,9 @@ export function addCommands(
     },
   });
 
-  commands.addCommand(CommandIDs.getGeolocation, {
-    label: trans.__('Center on Geolocation'),
-    caption: "Center the map on the user's current geolocation.",
-    describedBy: {
-      args: {
-        type: 'object',
-        properties: {
-          filePath: { type: 'string' },
-        },
-      },
-    },
-
-    execute: async (args?: { filePath?: string }) => {
-      const { filePath } = args ?? {};
-
-      // Resolve widget once
-      const current = filePath
-        ? tracker.find((w) => w.model.filePath === filePath)
-        : tracker.currentWidget;
-
-      if (!current) {
-        console.warn('No document found');
-        return;
-      }
-
-      const viewModel = current.model;
-
-      const options: PositionOptions = {
-        enableHighAccuracy: true,
-        timeout: 5000,
-        maximumAge: 0,
-      };
-
-      const success = (pos: GeolocationPosition) => {
-        viewModel.geolocationChanged.emit({
-          x: pos.coords.longitude,
-          y: pos.coords.latitude,
-        });
-      };
-
-      const error = (err: GeolocationPositionError) => {
-        console.warn(`Geolocation error (${err.code}): ${err.message}`);
-      };
-
-      window.navigator.geolocation.getCurrentPosition(success, error, options);
-    },
-  });
-
   commands.addCommand(CommandIDs.toggleLocationIndicator, {
-    label: trans.__('Toggle Location Indicator'),
-    caption: 'Display a live location indicator based on your GPS position.',
+    label: trans.__('Show My Location'),
+    caption: 'Center the map on your location and keep showing it.',
     isToggled: () =>
       Boolean(
         tracker.currentWidget?.model.getUIState().locationIndicatorActive,
@@ -2226,12 +2177,24 @@ export function addCommands(
         return;
       }
 
-      viewModel.setUIState({
-        locationIndicatorActive:
-          !viewModel.getUIState().locationIndicatorActive,
-      });
+      const active = !viewModel.getUIState().locationIndicatorActive;
+      viewModel.setUIState({ locationIndicatorActive: active });
       commands.notifyCommandChanged(CommandIDs.toggleLocationIndicator);
+
+      if (active) {
+        window.navigator.geolocation.getCurrentPosition(
+          (pos) =>
+            viewModel.geolocationChanged.emit({
+              x: pos.coords.longitude,
+              y: pos.coords.latitude,
+            }),
+          (err) =>
+            console.warn(`Geolocation error (${err.code}): ${err.message}`),
+          { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 },
+        );
+      }
     },
+    ...icons.get(CommandIDs.toggleLocationIndicator),
   });
 
   // Panel visibility commands

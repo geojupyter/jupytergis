@@ -21,6 +21,7 @@ import {
   markerIcon,
   pencilSolidIcon,
   scrollIcon,
+  targetWithCenterIcon,
   ungroupIcon,
 } from './shared/icons';
 
@@ -99,6 +100,7 @@ const iconObject = {
   [CommandIDs.removeSelected]: { iconClass: 'fa fa-trash' },
   [CommandIDs.togglePanel]: { icon: columns2Icon },
   [CommandIDs.togglePlaceSearch]: { icon: searchIcon },
+  [CommandIDs.toggleLocationIndicator]: { icon: targetWithCenterIcon },
   [CommandIDs.toggleDeclutter]: { icon: ungroupIcon },
 };
 

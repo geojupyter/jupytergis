@@ -806,6 +806,9 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     uiState: IJGISUIState,
   ): void => {
     this._mapAdapter?.handleLocationIndicatorToggled(uiState);
+    this._mainViewModel.commands.notifyCommandChanged(
+      CommandIDs.toggleLocationIndicator,
+    );
   };
 
   private _highlightFeatureListner = (
