@@ -17,7 +17,6 @@ function strideFor(length: number): number {
 export async function loadZarrClim(
   url: string,
   variable: string,
-  dimensions: Record<string, number | string> | undefined,
 ): Promise<[number, number] | undefined> {
   const { resolutionLevels } = await analyzeZarrStore(url);
   const coarsestLevel = resolutionLevels[resolutionLevels.length - 1];
@@ -27,14 +26,9 @@ export async function loadZarrClim(
 
   const array = await open(new FetchStore(arrayPath), { kind: 'array' });
   const spatialAxisStart = array.shape.length - 2;
-  const selection = array.shape.map((length, axis) => {
-    if (axis >= spatialAxisStart) {
-      return slice(0, length, strideFor(length));
-    }
-    const name = array.dimensionNames?.[axis];
-    const selected = name ? dimensions?.[name] : undefined;
-    return typeof selected === 'number' ? selected : 0;
-  });
+  const selection = array.shape.map((length, axis) =>
+    axis >= spatialAxisStart ? slice(0, length, strideFor(length)) : 0,
+  );
 
   const chunk = await get(array, selection);
   const attrs = array.attrs as { scale_factor?: unknown; add_offset?: unknown };

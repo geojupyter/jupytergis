@@ -1,8 +1,4 @@
-import type {
-  ColormapArray,
-  Selector,
-  ZarrLayerOptions,
-} from '@carbonplan/zarr-layer';
+import type { ColormapArray, ZarrLayerOptions } from '@carbonplan/zarr-layer';
 import type { IGeoZarrSource } from '@jupytergis/schema';
 
 import type { IZarrBandInfo } from '@/src/features/layers/symbology/zarrBandDiscovery';
@@ -31,10 +27,7 @@ export function geoZarrVariable(
   discoveredBands: IZarrBandInfo[],
 ): string {
   return (
-    sourceParameters.variable ??
-    sourceParameters.bands?.[0] ??
-    discoveredBands[0]?.name ??
-    FALLBACK_VARIABLE
+    sourceParameters.bands?.[0] ?? discoveredBands[0]?.name ?? FALLBACK_VARIABLE
   );
 }
 
@@ -46,18 +39,6 @@ export function geoZarrClim(
   return band ? [band.stats.minimum, band.stats.maximum] : FALLBACK_CLIM;
 }
 
-/** Numeric dimension values are array indices; string values are coordinate labels. */
-export function geoZarrSelector(
-  dimensions: IGeoZarrSource['dimensions'],
-): Selector {
-  const selector: Selector = {};
-  for (const [name, value] of Object.entries(dimensions ?? {})) {
-    selector[name] =
-      typeof value === 'number' ? { selected: value, type: 'index' } : value;
-  }
-  return selector;
-}
-
 export interface IGeoZarrLayerOptionsInput {
   layerId: string;
   url: string;
@@ -65,7 +46,6 @@ export interface IGeoZarrLayerOptionsInput {
   clim: [number, number];
   colormap?: ColormapArray;
   opacity?: number;
-  selector: Selector;
 }
 
 export function buildGeoZarrLayerOptions(
@@ -78,6 +58,5 @@ export function buildGeoZarrLayerOptions(
     clim: input.clim,
     colormap: input.colormap ?? GRAYSCALE_COLORMAP,
     opacity: input.opacity ?? 1,
-    selector: input.selector,
   };
 }

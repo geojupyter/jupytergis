@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 import { ZarrLayer } from '@carbonplan/zarr-layer';
 import {
   cogProtocol,
@@ -132,7 +131,6 @@ import {
 import {
   buildGeoZarrLayerOptions,
   geoZarrClim,
-  geoZarrSelector,
   geoZarrVariable,
 } from '../maplibre/zarrLayerOptions';
 import { MapLibreHighlight } from './maplibreHighlight';
@@ -1874,9 +1872,9 @@ export class MapLibreAdapter implements IMapAdapter {
     const sourceParameters = source.parameters as IGeoZarrSource;
     const layerParameters = layer.parameters as IGeoZarrLayer;
     const visible = layer.visible ?? true;
-    const discoveredBands = sourceParameters.variable
-      ? []
-      : await getBandInfoFromZarr(sourceParameters.url).catch(() => []);
+    const discoveredBands = await getBandInfoFromZarr(
+      sourceParameters.url,
+    ).catch(() => []);
     const bandNames = sourceParameters.bands?.length
       ? sourceParameters.bands
       : discoveredBands.map((band) => band.name);
@@ -1899,7 +1897,6 @@ export class MapLibreAdapter implements IMapAdapter {
             ? colormapForRampName(symbology.rampName)
             : undefined),
         opacity: layerParameters.opacity,
-        selector: geoZarrSelector(sourceParameters.dimensions),
       }),
     );
 
@@ -1921,13 +1918,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     if (!symbology.clim) {
       void zarrLayer.ready
-        .then(() =>
-          loadZarrClim(
-            sourceParameters.url,
-            variable,
-            sourceParameters.dimensions,
-          ),
-        )
+        .then(() => loadZarrClim(sourceParameters.url, variable))
         .then((clim) => {
           if (clim && this._zarrLayers.get(id) === zarrLayer) {
             zarrLayer.setClim(clim);

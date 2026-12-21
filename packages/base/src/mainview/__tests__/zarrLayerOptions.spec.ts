@@ -3,7 +3,6 @@ import type { IGeoZarrSource } from '@jupytergis/schema';
 import {
   buildGeoZarrLayerOptions,
   geoZarrClim,
-  geoZarrSelector,
   geoZarrVariable,
   percentileClim,
 } from '../adapters/maplibre/zarrLayerOptions';
@@ -30,16 +29,7 @@ function geoZarrSource(
 }
 
 describe('geoZarrVariable', () => {
-  it('prefers the explicit variable over bands and discovery', () => {
-    const source = geoZarrSource({
-      variable: 'temperature_2m',
-      bands: ['b02'],
-    });
-
-    expect(geoZarrVariable(source, DISCOVERED_BANDS)).toBe('temperature_2m');
-  });
-
-  it('uses the first configured band when no variable is set', () => {
+  it('uses the first configured band', () => {
     const source = geoZarrSource({ bands: ['b02', 'b03'] });
 
     expect(geoZarrVariable(source, DISCOVERED_BANDS)).toBe('b02');
@@ -65,24 +55,6 @@ describe('geoZarrClim', () => {
 
   it('falls back to 0-1 when the variable is not discovered', () => {
     expect(geoZarrClim('temperature_2m', DISCOVERED_BANDS)).toEqual([0, 1]);
-  });
-});
-
-describe('geoZarrSelector', () => {
-  it('returns an empty selector when there are no dimensions', () => {
-    expect(geoZarrSelector(undefined)).toEqual({});
-  });
-
-  it('treats numeric dimension values as indices', () => {
-    expect(geoZarrSelector({ lead_time: 2 })).toEqual({
-      lead_time: { selected: 2, type: 'index' },
-    });
-  });
-
-  it('passes string dimension values through as coordinate labels', () => {
-    expect(geoZarrSelector({ init_time: '2024-01-01' })).toEqual({
-      init_time: '2024-01-01',
-    });
   });
 });
 
@@ -114,7 +86,6 @@ describe('buildGeoZarrLayerOptions', () => {
       variable: 'b04',
       clim: [0, 255],
       opacity: 0.5,
-      selector: {},
     });
 
     expect(options).toEqual({
@@ -124,7 +95,6 @@ describe('buildGeoZarrLayerOptions', () => {
       clim: [0, 255],
       colormap: ['#000000', '#ffffff'],
       opacity: 0.5,
-      selector: {},
     });
   });
 
@@ -134,7 +104,6 @@ describe('buildGeoZarrLayerOptions', () => {
       url: SOURCE_URL,
       variable: 'b04',
       clim: [0, 255],
-      selector: {},
     });
 
     expect(options.opacity).toBe(1);
