@@ -22,7 +22,7 @@ export function percentileClim(values: number[]): [number, number] | undefined {
   return upper > lower ? [lower, upper] : undefined;
 }
 
-export function geoZarrVariable(
+export function geoZarrBandName(
   sourceParameters: IGeoZarrSource,
   discoveredBands: IZarrBandInfo[],
 ): string {
@@ -32,10 +32,10 @@ export function geoZarrVariable(
 }
 
 export function geoZarrClim(
-  variable: string,
+  bandName: string,
   discoveredBands: IZarrBandInfo[],
 ): [number, number] {
-  const band = discoveredBands.find((candidate) => candidate.name === variable);
+  const band = discoveredBands.find((candidate) => candidate.name === bandName);
   return band ? [band.stats.minimum, band.stats.maximum] : FALLBACK_CLIM;
 }
 

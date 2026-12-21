@@ -131,7 +131,7 @@ import {
 import {
   buildGeoZarrLayerOptions,
   geoZarrClim,
-  geoZarrVariable,
+  geoZarrBandName,
 } from '../maplibre/zarrLayerOptions';
 import { MapLibreHighlight } from './maplibreHighlight';
 import { loadZarrClim } from './zarrClim';
@@ -1882,15 +1882,15 @@ export class MapLibreAdapter implements IMapAdapter {
       layerParameters.symbologyState,
       bandNames,
     );
-    const variable =
-      symbology.variable ?? geoZarrVariable(sourceParameters, discoveredBands);
+    const bandName =
+      symbology.bandName ?? geoZarrBandName(sourceParameters, discoveredBands);
 
     const zarrLayer = new ZarrLayer(
       buildGeoZarrLayerOptions({
         layerId: id,
         url: sourceParameters.url,
-        variable,
-        clim: symbology.clim ?? geoZarrClim(variable, discoveredBands),
+        variable: bandName,
+        clim: symbology.clim ?? geoZarrClim(bandName, discoveredBands),
         colormap:
           symbology.colormap ??
           (symbology.rampName
@@ -1918,7 +1918,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     if (!symbology.clim) {
       void zarrLayer.ready
-        .then(() => loadZarrClim(sourceParameters.url, variable))
+        .then(() => loadZarrClim(sourceParameters.url, bandName))
         .then((clim) => {
           if (clim && this._zarrLayers.get(id) === zarrLayer) {
             zarrLayer.setClim(clim);

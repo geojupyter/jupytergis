@@ -46,7 +46,7 @@ describe('zarrSymbologyOptions', () => {
       BAND_NAMES,
     );
 
-    expect(options.variable).toBe('b04');
+    expect(options.bandName).toBe('b04');
     expect(options.clim).toEqual([0, 0.3]);
     expect(options.colormap).toEqual([
       [0, 0, 0],
@@ -85,7 +85,7 @@ describe('zarrSymbologyOptions', () => {
       BAND_NAMES,
     );
 
-    expect(options.variable).toBe('b03');
+    expect(options.bandName).toBe('b03');
     expect(options.clim).toEqual([-1, 9]);
   });
 
@@ -121,7 +121,7 @@ describe('zarrSymbologyOptions', () => {
       BAND_NAMES,
     );
 
-    expect(options.variable).toBe('b03');
+    expect(options.bandName).toBe('b03');
     expect(options.rampName).toBe('viridis');
   });
 });

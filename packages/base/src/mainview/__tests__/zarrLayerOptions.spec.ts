@@ -3,7 +3,7 @@ import type { IGeoZarrSource } from '@jupytergis/schema';
 import {
   buildGeoZarrLayerOptions,
   geoZarrClim,
-  geoZarrVariable,
+  geoZarrBandName,
   percentileClim,
 } from '../adapters/maplibre/zarrLayerOptions';
 
@@ -28,19 +28,19 @@ function geoZarrSource(
   return { url: SOURCE_URL, ...overrides };
 }
 
-describe('geoZarrVariable', () => {
+describe('geoZarrBandName', () => {
   it('uses the first configured band', () => {
     const source = geoZarrSource({ bands: ['b02', 'b03'] });
 
-    expect(geoZarrVariable(source, DISCOVERED_BANDS)).toBe('b02');
+    expect(geoZarrBandName(source, DISCOVERED_BANDS)).toBe('b02');
   });
 
   it('uses the first discovered band when nothing is configured', () => {
-    expect(geoZarrVariable(geoZarrSource(), DISCOVERED_BANDS)).toBe('b04');
+    expect(geoZarrBandName(geoZarrSource(), DISCOVERED_BANDS)).toBe('b04');
   });
 
   it('falls back to b04 when nothing is known', () => {
-    expect(geoZarrVariable(geoZarrSource(), [])).toBe('b04');
+    expect(geoZarrBandName(geoZarrSource(), [])).toBe('b04');
   });
 });
 

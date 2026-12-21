@@ -12,7 +12,7 @@ const COLOR_ENCODINGS = new Set([
 ]);
 
 export interface IZarrSymbologyOptions {
-  variable?: string;
+  bandName?: string;
   clim?: [number, number];
   colormap?: ColormapArray;
   /** Named ramp to resolve into a colormap when no explicit stops exist. */
@@ -67,11 +67,11 @@ export function zarrSymbologyOptions(
         const bandField = (mapping.fields ?? []).find((field) =>
           /^band_\d+$/.test(field),
         );
-        if (bandField && !result.variable) {
+        if (bandField && !result.bandName) {
           const bandNumber = Number(bandField.slice('band_'.length));
           const bandName = bandNames[bandNumber - 1];
           if (bandName) {
-            result.variable = bandName;
+            result.bandName = bandName;
           }
         }
 
@@ -114,8 +114,8 @@ export function zarrSymbologyOptions(
     }
   }
 
-  if (!result.variable && symbologyState?.redBand !== undefined) {
-    result.variable = bandNames[symbologyState.redBand - 1];
+  if (!result.bandName && symbologyState?.redBand !== undefined) {
+    result.bandName = bandNames[symbologyState.redBand - 1];
   }
   if (!result.colormap && !result.rampName && symbologyState?.colorRamp) {
     result.rampName = symbologyState.colorRamp;

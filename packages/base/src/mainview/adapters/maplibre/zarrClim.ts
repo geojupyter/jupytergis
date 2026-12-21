@@ -11,18 +11,18 @@ function strideFor(length: number): number {
 }
 
 /**
- * Reads a strided sample of the variable at the coarsest pyramid level, applies the
+ * Reads a strided sample of the band at the coarsest pyramid level, applies the
  * array's scale_factor/add_offset, and returns its percentile color limits.
  */
 export async function loadZarrClim(
   url: string,
-  variable: string,
+  bandName: string,
 ): Promise<[number, number] | undefined> {
   const { resolutionLevels } = await analyzeZarrStore(url);
   const coarsestLevel = resolutionLevels[resolutionLevels.length - 1];
   const arrayPath = coarsestLevel
-    ? `${url}/${coarsestLevel}/${variable}`
-    : `${url}/${variable}`;
+    ? `${url}/${coarsestLevel}/${bandName}`
+    : `${url}/${bandName}`;
 
   const array = await open(new FetchStore(arrayPath), { kind: 'array' });
   const spatialAxisStart = array.shape.length - 2;
