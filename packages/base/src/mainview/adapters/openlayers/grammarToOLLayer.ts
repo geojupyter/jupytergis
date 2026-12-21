@@ -14,6 +14,7 @@
 import {
   IGrammarLayer,
   IGrammarSymbologyState,
+  IJGISFilter,
   IJGISLayer,
   IKDETransform,
 } from '@jupytergis/schema';
@@ -26,7 +27,7 @@ import {
 import LayerGroup from 'ol/layer/Group';
 import { Vector as VectorSource } from 'ol/source';
 import DataTileSource from 'ol/source/DataTile';
-import { Rule } from 'ol/style/flat';
+import { Rule, StyleVariables } from 'ol/style/flat';
 
 import {
   DEFAULT_HEATMAP_GRADIENT,
@@ -135,7 +136,7 @@ export function grammarToOLLayer({
       className,
       declutter,
       resolutionForZoom,
-      filter,
+      layer.filters,
     ),
   );
 
@@ -147,6 +148,41 @@ export function grammarToOLLayer({
   // top-to-bottom with "top of the list" meaning "on top of the map"
   // (matching the regular layer panel), so reverse before grouping.
   return new LayerGroup({ opacity, visible, layers: [...subLayers].reverse() });
+}
+
+/**
+ * Apply new layer filters to a layer built by grammarToOLLayer, in place.
+ * A heatmap only recompiles when the shape of the filter changes; moving the
+ * same filter only updates its style variables.
+ */
+export function updateGrammarLayerFilters(
+  olLayer: Layer | LayerGroup,
+  filters: IJGISFilter | undefined,
+  previousFilters: IJGISFilter | undefined,
+): void {
+  const filter = compileLayerFilters(filters);
+  const variables: StyleVariables = {};
+  const heatmapFilter = compileLayerFilters(filters, variables);
+  const heatmapFilterChanged =
+    JSON.stringify(heatmapFilter) !==
+    JSON.stringify(compileLayerFilters(previousFilters, {}));
+  const subLayers =
+    olLayer instanceof LayerGroup ? olLayer.getLayers().getArray() : [olLayer];
+
+  for (const subLayer of subLayers) {
+    if (subLayer instanceof HeatmapLayer) {
+      subLayer.updateStyleVariables(variables);
+      if (heatmapFilterChanged) {
+        subLayer.setFilter(heatmapFilter ?? true);
+      }
+    } else if (subLayer instanceof VectorImageLayer) {
+      const rules = subLayer.getStyle();
+      const style = Array.isArray(rules)
+        ? (rules[0] as Rule).style
+        : DEFAULT_FLAT_STYLE;
+      subLayer.setStyle([filter ? { style, filter } : { style }]);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -162,7 +198,7 @@ function compileGrammarLayer(
   className: string | undefined,
   declutter: string | false,
   resolutionForZoom?: (zoom: number) => number,
-  filter?: LayerFilterExpression,
+  filters?: IJGISFilter,
 ): VectorImageLayer | HeatmapLayer {
   const kdeTransform = grammarLayer.preprocess?.find(
     (t): t is IKDETransform => t.type === 'kde',
@@ -176,7 +212,7 @@ function compileGrammarLayer(
       opacity,
       visible,
       className,
-      filter,
+      filters,
     );
   }
 
@@ -189,7 +225,7 @@ function compileGrammarLayer(
     className,
     declutter,
     resolutionForZoom,
-    filter,
+    compileLayerFilters(filters),
   );
 }
 
@@ -260,11 +296,13 @@ function compileKDELayer(
   opacity: number,
   visible: boolean,
   className?: string,
-  filter?: LayerFilterExpression,
+  filters?: IJGISFilter,
 ): HeatmapLayer {
   const gradient =
     extractHeatmapGradient(grammarLayer.rules) ?? DEFAULT_HEATMAP_GRADIENT;
   const { weightField } = kdeTransform;
+  const variables: StyleVariables = {};
+  const filter = compileLayerFilters(filters, variables);
 
   return new HeatmapLayer({
     opacity,
@@ -276,7 +314,7 @@ function compileKDELayer(
     gradient,
     // OL compiles this filter to GLSL float32, so epoch-ms values
     // (~1.7e12) lose about two minutes of precision at the window edges.
-    ...(filter ? { filter } : {}),
+    ...(filter ? { filter, variables } : {}),
     ...(weightField
       ? {
           weight: (feature: any) => {

@@ -212,7 +212,12 @@ describe('grammarToOLLayer — layer filters (issue #2025)', () => {
       },
     ]);
     expect(heatmap).toBeInstanceOf(MockHeatmapLayer);
-    expect(heatmap.opts.filter).toEqual(windowExpr);
+    expect(heatmap.opts.filter).toEqual([
+      'all',
+      ['>=', ['get', 'timems'], ['var', 'filter0Min']],
+      ['<=', ['get', 'timems'], ['var', 'filter0Max']],
+    ]);
+    expect(heatmap.opts.variables).toEqual({ filter0Min: 10, filter0Max: 20 });
   });
 
   it('filters a layer with no grammar layers yet', () => {

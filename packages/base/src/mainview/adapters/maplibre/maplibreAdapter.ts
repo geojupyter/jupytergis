@@ -52,6 +52,7 @@ import type {
 import {
   addProtocol,
   CustomLayerInterface,
+  FilterSpecification,
   FullscreenControl,
   GeoJSONSource,
   IControl,
@@ -77,6 +78,7 @@ import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/m
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
 import {
   grammarToMapLibreLayers,
+  IMapLibreLayerSpec,
   MapLibreSubLayerType,
   tombstoneHighlightLayers,
 } from '@/src/mainview/adapters/maplibre/grammerToMLStyle';
@@ -104,6 +106,7 @@ import {
   MAPLIBRE_FEATURES,
   getUnsupportedReason,
 } from '../../mapAdapterFeatures';
+import { sameExceptFilters } from '../../utils/layerFilters';
 import { isValidExtent } from '../../utils/olLayerZoomExtent';
 import {
   computePolygonRecordsExtent,
@@ -1735,6 +1738,39 @@ export class MapLibreAdapter implements IMapAdapter {
     appendSubIds = false,
     highlightIds?: string[],
   ): void {
+    const specs = this._styleLayerSpecs(
+      id,
+      sourceId,
+      visible,
+      opacity,
+      symbologyState,
+      filters,
+      sourceLayers,
+      highlightIds,
+    );
+    for (const spec of specs) {
+      this._map.addLayer(spec as any, beforeId);
+    }
+
+    const newSubIds = specs.map((s) => s.id);
+    this._layerSubIds.set(
+      id,
+      appendSubIds
+        ? [...(this._layerSubIds.get(id) ?? []), ...newSubIds]
+        : newSubIds,
+    );
+  }
+
+  private _styleLayerSpecs(
+    id: string,
+    sourceId: string,
+    visible: boolean,
+    opacity: number,
+    symbologyState?: IGrammarSymbologyState,
+    filters?: IJGISFilter,
+    sourceLayers?: string[],
+    highlightIds?: string[],
+  ): IMapLibreLayerSpec[] {
     const data = this._geojsonData.get(sourceId);
     const rows =
       data?.type === 'FeatureCollection'
@@ -1747,7 +1783,7 @@ export class MapLibreAdapter implements IMapAdapter {
       ? extractEncodingFieldValues(symbologyState, rows)
       : [];
 
-    const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) => {
+    return (sourceLayers ?? [undefined]).flatMap((sourceLayer) => {
       const specId = sourceLayer ? `${id}:${sourceLayer}` : id;
       const grammarSpecs = grammarToMapLibreLayers({
         id: specId,
@@ -1777,17 +1813,6 @@ export class MapLibreAdapter implements IMapAdapter {
         }),
       ];
     });
-    for (const spec of specs) {
-      this._map.addLayer(spec as any, beforeId);
-    }
-
-    const newSubIds = specs.map((s) => s.id);
-    this._layerSubIds.set(
-      id,
-      appendSubIds
-        ? [...(this._layerSubIds.get(id) ?? []), ...newSubIds]
-        : newSubIds,
-    );
   }
 
   async addLayer(id: string, layer: IJGISLayer, index?: number): Promise<void> {
@@ -1819,6 +1844,7 @@ export class MapLibreAdapter implements IMapAdapter {
       }
 
       await this._buildMapLayer(id, layer);
+      this._renderedLayers.set(id, layer);
 
       if (sourceId) {
         this._sourceToLayerMap.set(sourceId, id);
@@ -2129,6 +2155,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
   removeLayer(id: string): void {
     this._removeStyleLayers(id);
+    this._renderedLayers.delete(id);
     this._layerVisibility.delete(id);
     const orderIndex = this._layerOrder.indexOf(id);
     if (orderIndex !== -1) {
@@ -2164,6 +2191,8 @@ export class MapLibreAdapter implements IMapAdapter {
       );
       return;
     }
+    const renderedLayer = this._renderedLayers.get(id);
+    this._renderedLayers.set(id, layer);
 
     const visible = layer.visible ?? true;
     const visibility = visible ? 'visible' : 'none';
@@ -2256,6 +2285,21 @@ export class MapLibreAdapter implements IMapAdapter {
         }
 
         if (Array.isArray(params.symbologyState?.layers) || layer.filters) {
+          if (renderedLayer && sameExceptFilters(renderedLayer, layer)) {
+            const specs = this._styleLayerSpecs(
+              id,
+              params.source,
+              visible,
+              opacity,
+              params.symbologyState as IGrammarSymbologyState,
+              layer.filters,
+              this._vectorSourceLayers.get(params.source),
+            );
+            for (const spec of specs) {
+              this._map.setFilter(spec.id, spec.filter as FilterSpecification);
+            }
+            break;
+          }
           // Same as OL's _syncGrammarSubLayers: recompile and swap, keep z-position.
           // Filters are baked into the sub-layer specs, so they recompile too.
           const beforeId = this._removeLayerGroup(subIds);
@@ -3385,6 +3429,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;
   private _layerSubIds = new Map<string, string[]>();
+  private _renderedLayers = new Map<string, IJGISLayer>();
   private _layerOrder: string[] = [];
   private _comparison: IMapLayerComparison | null = null;
   private _pendingZoomLayerId: string | null = null;
