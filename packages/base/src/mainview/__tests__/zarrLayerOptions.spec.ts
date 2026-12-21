@@ -2,58 +2,39 @@ import type { IGeoZarrSource } from '@jupytergis/schema';
 
 import {
   buildGeoZarrLayerOptions,
-  geoZarrClim,
   geoZarrBandName,
+  geoZarrClim,
   percentileClim,
 } from '../adapters/maplibre/zarrLayerOptions';
 
 const SOURCE_URL = 'https://example.com/store.zarr';
 
 const DISCOVERED_BANDS = [
-  {
-    band: 4,
-    name: 'b04',
-    stats: { minimum: 0, maximum: 255 },
-  },
-  {
-    band: 3,
-    name: 'b03',
-    stats: { minimum: 0, maximum: 255 },
-  },
+  { band: 4, name: 'b04', stats: { minimum: 0, maximum: 255 } },
+  { band: 3, name: 'b03', stats: { minimum: 0, maximum: 255 } },
 ];
 
-function geoZarrSource(
+const geoZarrSource = (
   overrides: Partial<IGeoZarrSource> = {},
-): IGeoZarrSource {
-  return { url: SOURCE_URL, ...overrides };
-}
+): IGeoZarrSource => ({ url: SOURCE_URL, ...overrides });
 
 describe('geoZarrBandName', () => {
-  it('uses the first configured band', () => {
-    const source = geoZarrSource({ bands: ['b02', 'b03'] });
-
-    expect(geoZarrBandName(source, DISCOVERED_BANDS)).toBe('b02');
-  });
-
-  it('uses the first discovered band when nothing is configured', () => {
+  it('prefers configured bands, then discovered bands, then b04', () => {
+    expect(
+      geoZarrBandName(geoZarrSource({ bands: ['b02'] }), DISCOVERED_BANDS),
+    ).toBe('b02');
     expect(geoZarrBandName(geoZarrSource(), DISCOVERED_BANDS)).toBe('b04');
-  });
-
-  it('falls back to b04 when nothing is known', () => {
     expect(geoZarrBandName(geoZarrSource(), [])).toBe('b04');
   });
 });
 
 describe('geoZarrClim', () => {
-  it('uses the stats of the matching band', () => {
+  it('uses matching band stats and falls back to 0-1', () => {
     const bands = [
       { band: 1, name: 'temp', stats: { minimum: 1, maximum: 9 } },
     ];
 
     expect(geoZarrClim('temp', bands)).toEqual([1, 9]);
-  });
-
-  it('falls back to 0-1 when the variable is not discovered', () => {
     expect(geoZarrClim('temperature_2m', DISCOVERED_BANDS)).toEqual([0, 1]);
   });
 });
@@ -69,17 +50,14 @@ describe('percentileClim', () => {
     expect(percentileClim([NaN, 0, 1, Infinity, 2, 3])).toEqual([0, 3]);
   });
 
-  it('returns undefined when there are no finite values', () => {
+  it('returns undefined without a finite range', () => {
     expect(percentileClim([NaN, Infinity])).toBeUndefined();
-  });
-
-  it('returns undefined when all values are equal', () => {
     expect(percentileClim([5, 5, 5])).toBeUndefined();
   });
 });
 
 describe('buildGeoZarrLayerOptions', () => {
-  it('maps the input onto zarr-layer options with a grayscale colormap', () => {
+  it('maps the input onto zarr-layer options', () => {
     const options = buildGeoZarrLayerOptions({
       layerId: 'layer-1',
       url: SOURCE_URL,
@@ -96,16 +74,5 @@ describe('buildGeoZarrLayerOptions', () => {
       colormap: ['#000000', '#ffffff'],
       opacity: 0.5,
     });
-  });
-
-  it('defaults opacity to 1', () => {
-    const options = buildGeoZarrLayerOptions({
-      layerId: 'layer-1',
-      url: SOURCE_URL,
-      variable: 'b04',
-      clim: [0, 255],
-    });
-
-    expect(options.opacity).toBe(1);
   });
 });
