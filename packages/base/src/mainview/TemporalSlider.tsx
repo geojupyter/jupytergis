@@ -1,6 +1,10 @@
-import { faPause, faPlay } from '@fortawesome/free-solid-svg-icons';
+import {
+  faBackwardStep,
+  faForwardStep,
+  faPause,
+  faPlay,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Button, Slider } from '@jupyter/react-components';
 import {
   IDict,
   IJGISFilterItem,
@@ -21,6 +25,16 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 
 import { useGetProperties } from '@/src/features/layers/symbology/hooks/useGetProperties';
+import { Button } from '@/src/shared/components/Button';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/src/shared/components/NativeSelect';
+import { Slider } from '@/src/shared/components/Slider';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@/src/shared/components/ToggleGroup';
 
 interface ITemporalSliderProps {
   model: IJupyterGISModel;
@@ -53,13 +67,16 @@ const stepMap = {
   year: millisecondsInDay * daysInYear,
 };
 
+const MAX_FRAMES = 10000;
+const FPS_OPTIONS = [1, 2, 5, 10, 30];
+const MAX_TICKS = 50;
+
 const TemporalSlider: React.FC<ITemporalSliderProps> = ({
   model,
   filterStates,
 }) => {
   const [layerId, setLayerId] = useState('');
   const [selectedFeature, setSelectedFeature] = useState('');
-  const [range, setRange] = useState({ start: 0, end: 1 }); // min/max of current range being displayed
   const [minMax, setMinMax] = useState({ min: 0, max: 1 }); // min/max of data values
   const [validFeatures, setValidFeatures] = useState<string[]>([]);
   const [dateFormat, setDateFormat] = useState('yyyy-MM-dd');
@@ -67,9 +84,9 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
   const [currentValue, setCurrentValue] = useState(0);
   const [fps, setFps] = useState(1);
   const [validSteps, setValidSteps] = useState<IDict>({});
+  const [isPlaying, setIsPlaying] = useState(false);
 
   const layerIdRef = useRef('');
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const { featureProperties } = useGetProperties({ layerId, model });
 
@@ -128,9 +145,6 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
       model.selectedChanged.disconnect(handleSelectedChanged);
       model.sharedLayersChanged.disconnect(handleSharedLayersChanged);
       removeFilter();
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
     };
   }, []);
 
@@ -206,21 +220,17 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
 
     // Get valid step options
     const filteredSteps = Object.fromEntries(
-      Object.entries(stepMap).filter(([, val]) => val < max - min),
+      Object.entries(stepMap).filter(
+        ([, val]) => val < max - min && (max - min) / val <= MAX_FRAMES,
+      ),
     );
 
-    //using filter item as a state object to restore prev values
-    const currentState = filterStates[layerId];
     const step =
       Object.values(filteredSteps).slice(-1)[0] ?? stepMap.millisecond;
 
     setValidSteps(filteredSteps);
     setStep(step);
     setMinMax({ min, max });
-    setRange({
-      start: currentState?.betweenMin ?? min,
-      end: currentState?.betweenMax ?? min + step,
-    });
 
     model.addFeatureAsMs(layerId, selectedFeature);
   }, [selectedFeature]);
@@ -254,10 +264,43 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
     return format(date, dateFormat); // Format back to the original string format
   };
 
-  const handleChange = (e: any) => {
-    setCurrentValue(+e.target.value);
-    setRange({ start: +e.target.value, end: +e.target.value + step });
-    applyFilter(+e.target.value);
+  const span = minMax.max - minMax.min;
+  const frames = Math.max(1, Math.ceil(span / step));
+  const lastValue = minMax.min + (frames - 1) * step;
+  const windowFormat = step < stepMap.day ? `${dateFormat} HH:mm` : dateFormat;
+  const ticks: number[] = [];
+  if (frames <= MAX_TICKS) {
+    for (let frame = 0; frame < frames; frame++) {
+      ticks.push(((frame * step) / span) * 100);
+    }
+    ticks.push(100);
+  }
+
+  useEffect(() => {
+    applyFilter(currentValue);
+  }, [currentValue, step, selectedFeature]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      return;
+    }
+    const interval = setInterval(() => {
+      setCurrentValue((prev) => Math.min(prev + step, lastValue));
+    }, 1000 / fps);
+    return () => clearInterval(interval);
+  }, [isPlaying, step, fps, minMax]);
+
+  useEffect(() => {
+    if (currentValue >= lastValue) {
+      setIsPlaying(false);
+    }
+  }, [currentValue]);
+
+  const togglePlay = () => {
+    if (!isPlaying && currentValue >= lastValue) {
+      setCurrentValue(minMax.min);
+    }
+    setIsPlaying(!isPlaying);
   };
 
   const applyFilter = (value: number) => {
@@ -323,142 +366,137 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
     model.triggerLayerUpdate(layerIdRef.current, layer);
   };
 
-  const playAnimation = () => {
-    // Clear any existing interval first
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-
-    const incrementValue = () => {
-      setCurrentValue((prev) => {
-        // Calculate next value with safety bounds
-        const nextValue = prev + step;
-
-        // Clear interval if we've reached the max
-        // step is subtracted to keep range values correct
-        if (nextValue >= minMax.max - step && intervalRef.current) {
-          clearInterval(intervalRef.current);
-          return minMax.max - step;
-        }
-
-        return nextValue;
-      });
-    };
-
-    // Start animation
-    intervalRef.current = setInterval(incrementValue, 1000 / fps);
-  };
-
-  const pauseAnimation = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-  };
-
   return (
     <div className="jp-gis-temporal-slider-container">
-      <div className="jp-gis-temporal-slider-row">
-        {/* Feature select */}
-        <div>
-          <label htmlFor="time-feature-select">Feature: </label>
-          <select
-            id="time-feature-select"
-            onChange={(e) => {
-              setSelectedFeature(e.target.value);
-            }}
-          >
-            {validFeatures.map((feature) => {
-              return (
-                <option
-                  value={feature}
-                  selected={selectedFeature === feature}
-                >
-                  {feature}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-        {/* Current frame */}
-        <div>
-          <span>Current Frame:</span>{' '}
-          {millisecondsToDateString(range.start, dateFormat)} ≤ <span>t</span> ≤{' '}
-          {millisecondsToDateString(range.end, dateFormat)}
-        </div>
+      <div className="jp-gis-temporal-slider-playback">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Previous step"
+          title="Previous step"
+          disabled={currentValue <= minMax.min}
+          onClick={() =>
+            setCurrentValue(Math.max(currentValue - step, minMax.min))
+          }
+        >
+          <FontAwesomeIcon icon={faBackwardStep} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+          title={isPlaying ? 'Pause' : 'Play'}
+          onClick={togglePlay}
+        >
+          <FontAwesomeIcon icon={isPlaying ? faPause : faPlay} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Next step"
+          title="Next step"
+          disabled={currentValue >= lastValue}
+          onClick={() =>
+            setCurrentValue(Math.min(currentValue + step, lastValue))
+          }
+        >
+          <FontAwesomeIcon icon={faForwardStep} />
+        </Button>
       </div>
-      <div className="jp-gis-temporal-slider-row">
-        {/* controls */}
-        <div className="jp-gis-temporal-slider-controls">
-          <div className="jp-gis-temporal-slider-sub-controls">
-            <Button
-              appearance="neutral"
-              scale="medium"
-              onClick={pauseAnimation}
-            >
-              <FontAwesomeIcon icon={faPause} />
-            </Button>
-            <Button
-              appearance="neutral"
-              scale="medium"
-              onClick={playAnimation}
-            >
-              <FontAwesomeIcon icon={faPlay} />
-            </Button>
-          </div>
-          <div
-            className="jp-gis-temporal-slider-sub-controls"
-            style={{ minWidth: 0 }}
-          >
-            <label htmlFor="fps-number-input">FPS:</label>
-            <input
-              name="fps-number-input"
-              type="number"
-              value={fps}
-              onChange={(e) => setFps(+e.target.value)}
+      <span className="jp-gis-temporal-slider-window">
+        {millisecondsToDateString(currentValue, windowFormat)} →{' '}
+        {millisecondsToDateString(currentValue + step, windowFormat)}
+      </span>
+      <div className="jp-gis-temporal-slider-track">
+        <Slider
+          min={minMax.min}
+          max={minMax.max}
+          step={step}
+          value={[currentValue]}
+          aria-label="Time"
+          onValueChange={(value) =>
+            setCurrentValue(
+              Math.min(Array.isArray(value) ? value[0] : value, lastValue),
+            )
+          }
+        />
+        <div
+          className="jp-gis-temporal-slider-ticks"
+          aria-hidden="true"
+        >
+          {ticks.map((left) => (
+            <span
+              key={left}
+              style={{ left: `${left}%` }}
             />
-          </div>
+          ))}
         </div>
-        {/* slider */}
-        <div>
-          <Slider
-            min={minMax.min}
-            max={minMax.max - step}
-            value={currentValue}
-            valueAsNumber={currentValue}
-            step={step}
-            onChange={handleChange}
-            className="jp-gis-temporal-slider"
-          />
+        <div className="jp-gis-temporal-slider-bounds">
+          <span>{millisecondsToDateString(minMax.min, dateFormat)}</span>
+          <span>{millisecondsToDateString(minMax.max, dateFormat)}</span>
         </div>
       </div>
-      <div className="jp-gis-temporal-slider-row">
-        {/* range */}
-        <div>
-          <span>Range: </span>
-          {millisecondsToDateString(minMax.min, dateFormat)} <span>to </span>
-          {millisecondsToDateString(minMax.max, dateFormat)}
-        </div>
-        {/* step */}
-        <div>
-          <label htmlFor="time-step-select">Step: </label>
-          <select
-            id="time-step-select"
-            onChange={(e) => {
-              setStep(+e.target.value);
-            }}
+      <ToggleGroup
+        variant="outline"
+        size="sm"
+        spacing={0}
+        aria-label="Step"
+        value={[String(step)]}
+        onValueChange={(value) => {
+          if (!value[0]) {
+            return;
+          }
+          const newStep = +value[0];
+          setStep(newStep);
+          setCurrentValue(
+            minMax.min +
+              Math.floor((currentValue - minMax.min) / newStep) * newStep,
+          );
+        }}
+      >
+        {Object.entries(validSteps).map(([key, val]) => (
+          <ToggleGroupItem
+            key={key}
+            value={String(val)}
+            title={`Step: one ${key}`}
+            className="capitalize"
           >
-            {Object.entries(validSteps).map(([key, val]) => (
-              <option
-                key={key}
-                selected={val === step}
-                value={val}
-              >
-                {key}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+            {key}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <NativeSelect
+        size="sm"
+        aria-label="Speed"
+        title="Speed"
+        value={fps}
+        onChange={(e) => setFps(+e.target.value)}
+      >
+        {FPS_OPTIONS.map((option) => (
+          <NativeSelectOption
+            key={option}
+            value={option}
+          >
+            {option} fps
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <NativeSelect
+        size="sm"
+        aria-label="Time field"
+        title="Time field"
+        value={selectedFeature}
+        onChange={(e) => setSelectedFeature(e.target.value)}
+      >
+        {validFeatures.map((feature) => (
+          <NativeSelectOption
+            key={feature}
+            value={feature}
+          >
+            {feature}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
     </div>
   );
 };
