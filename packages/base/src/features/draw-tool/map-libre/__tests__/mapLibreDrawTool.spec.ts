@@ -1,10 +1,12 @@
 import type { Feature, FeatureCollection } from 'geojson';
 
 import { MapLibreDrawToolController } from '../mapLibreDrawToolController';
+import { circleFromRing, formatArea } from '../measurement';
 import {
   appendDrawnPolygon,
   drawnFeatureIds,
   drawnFeatureStamp,
+  isDrawnMode,
   mergeAttributeUpdates,
   pickDrawnFeature,
   polygonsForTerraDraw,
@@ -15,6 +17,7 @@ import {
 
 jest.mock('terra-draw', () => ({
   TerraDraw: class {},
+  TerraDrawCircleMode: class {},
   TerraDrawLineStringMode: class {},
   TerraDrawPointMode: class {},
   TerraDrawPolygonMode: class {},
@@ -92,6 +95,50 @@ const line: Feature = {
   properties: { name: 'road' },
 };
 
+/** A ring of `count` vertices at `radius` degrees around `center`, closed. */
+function ringAround(
+  center: [number, number],
+  radius: number,
+  count = 8,
+): [number, number][] {
+  const ring: [number, number][] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const angle = (2 * Math.PI * i) / count;
+
+    ring.push([
+      center[0] + radius * Math.cos(angle),
+      center[1] + radius * Math.sin(angle),
+    ]);
+  }
+
+  ring.push(ring[0]);
+
+  return ring;
+}
+
+// TerraDraw's circle mode produces a Polygon geometry tagged mode: 'circle'.
+const circle: Feature = {
+  type: 'Feature',
+  id: 'circle-1',
+  geometry: { type: 'Polygon', coordinates: [ringAround([10, 0], 0.01)] },
+  properties: { mode: 'circle' },
+};
+
+describe('isDrawnMode', () => {
+  it('accepts every drawable mode', () => {
+    for (const mode of ['point', 'linestring', 'polygon', 'circle']) {
+      expect(isDrawnMode(mode)).toBe(true);
+    }
+  });
+
+  it('rejects TerraDraw helper and tool modes', () => {
+    for (const mode of ['select', 'static', 'midpoint', undefined]) {
+      expect(isDrawnMode(mode)).toBe(false);
+    }
+  });
+});
+
 describe('appendDrawnPolygon', () => {
   it('appends the feature', () => {
     const empty: FeatureCollection = {
@@ -149,6 +196,15 @@ describe('pickDrawnFeature', () => {
     ];
 
     expect(pickDrawnFeature(hits)?.id).toBe('b');
+  });
+
+  it('treats circles as drawn features', () => {
+    expect(
+      pickDrawnFeature([
+        { ...circle, properties: { mode: 'circle', selected: true } },
+        { ...circle, id: 'helper', properties: { mode: 'midpoint' } },
+      ])?.id,
+    ).toBe('circle-1');
   });
 
   it('returns undefined when nothing drawable is present', () => {
@@ -217,6 +273,12 @@ describe('drawnFeatureIds', () => {
 
     expect(drawnFeatureIds(hits)).toEqual(['a', 'c']);
   });
+
+  it('includes circles', () => {
+    expect(drawnFeatureIds([circle, drawn('b', 'midpoint')])).toEqual([
+      'circle-1',
+    ]);
+  });
 });
 
 describe('drawnFeatureStamp', () => {
@@ -267,6 +329,65 @@ describe('polygonsForTerraDraw', () => {
         properties: { name: 'road', mode: 'linestring' },
       },
     ]);
+  });
+});
+
+describe('circle features in the draw collection', () => {
+  const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+  it('are stored as plain polygons, so they reload in polygon mode', () => {
+    const stored = appendDrawnPolygon(empty, circle);
+
+    expect(stored.features).toEqual([circle]);
+    expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe('polygon');
+  });
+
+  it('can be moved by replacing the geometry', () => {
+    const moved: Feature = {
+      ...circle,
+      geometry: { type: 'Polygon', coordinates: [ringAround([11, 0], 0.01)] },
+    };
+
+    const next = replaceDrawnPolygon(
+      { type: 'FeatureCollection', features: [circle] },
+      moved,
+    );
+
+    expect(next.features[0].geometry).toEqual(moved.geometry);
+  });
+
+  it('can be removed by id', () => {
+    const stored: FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [circle, line],
+    };
+
+    expect(removeDrawnPolygons(stored, ['circle-1']).features).toEqual([line]);
+  });
+});
+
+describe('circleFromRing', () => {
+  it('finds the center of a ring around the equator', () => {
+    const { center } = circleFromRing(ringAround([10, 0], 0.01));
+
+    expect(center[0]).toBeCloseTo(10, 6);
+    expect(center[1]).toBeCloseTo(0, 6);
+  });
+
+  it('finds the center of a ring away from the prime meridian', () => {
+    const ring = ringAround([-70, 0], 0.5);
+
+    expect(circleFromRing(ring).center[0]).toBeCloseTo(-70, 6);
+  });
+});
+
+describe('formatArea', () => {
+  it('uses square meters below one square kilometer', () => {
+    expect(formatArea(2500)).toBe('2500.0 m²');
+  });
+
+  it('uses square kilometers from one square kilometer up', () => {
+    expect(formatArea(2_500_000)).toBe('2.50 km²');
   });
 });
 
@@ -412,6 +533,22 @@ describe('MapLibreDrawToolController feature stores', () => {
       storeFeatureId,
       { tombstone: true },
     );
+  });
+
+  it('commits a drawn circle as a polygon geometry', () => {
+    const { controller, model } = makeController();
+
+    (controller as any)._commit({
+      type: 'Feature',
+      id: 4,
+      geometry: circle.geometry,
+      properties: { mode: 'circle' },
+    });
+
+    expect(model.addFeatureStoreFeature).toHaveBeenCalledTimes(1);
+    const args = model.addFeatureStoreFeature.mock.calls[0][0];
+    expect(args.storeId).toBe('store-1');
+    expect(args.geometry).toEqual(circle.geometry);
   });
 
   it('writes geometry edits through setFeatureStoreFeature', () => {

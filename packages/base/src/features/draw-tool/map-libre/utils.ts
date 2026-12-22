@@ -1,7 +1,7 @@
 import type { IDrawCustomAttribute } from '@jupytergis/schema';
 import type { Feature, FeatureCollection } from 'geojson';
 
-export type DrawnMode = 'point' | 'linestring' | 'polygon';
+export type DrawnMode = 'point' | 'linestring' | 'polygon' | 'circle';
 
 export function drawnFeatureMode(
   geometryOrLabel: string | undefined,
@@ -18,10 +18,19 @@ export function drawnFeatureMode(
     return 'polygon';
   }
 
+  // A UI label only: a circle is stored as a 'Polygon' geometry.
+  if (geometryOrLabel === 'Circle') {
+    return 'circle';
+  }
+
   return undefined;
 }
 
-const DRAWN_MODES = new Set(['point', 'linestring', 'polygon']);
+const DRAWN_MODES = new Set(['point', 'linestring', 'polygon', 'circle']);
+
+export function isDrawnMode(mode: unknown): mode is DrawnMode {
+  return DRAWN_MODES.has(String(mode));
+}
 
 interface IDrawnHit {
   id?: string | number;
