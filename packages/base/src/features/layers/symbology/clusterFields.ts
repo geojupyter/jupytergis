@@ -11,8 +11,8 @@ export interface IEncodingFieldOption {
 }
 
 const CLUSTER_COUNT_FIELD_OPTIONS: IEncodingFieldOption[] = [
-  { value: 'point_count', label: 'point_count' },
-  { value: 'point_count_abbreviated', label: 'point_count_abbreviated' },
+  { value: 'point_count', label: 'Point Count' },
+  { value: 'point_count_abbreviated', label: 'Cluster count (abbreviated)' },
 ];
 
 /**

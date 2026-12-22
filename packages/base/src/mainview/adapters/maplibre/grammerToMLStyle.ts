@@ -413,8 +413,6 @@ function compileGrammarLayer(
 
   // After the circle so labels draw on top of their points.
   if ('text-value' in flat) {
-    // Flat style carries text-font as an OL CSS shorthand, which MapLibre
-    // cannot use; only the label field and colours translate.
     specs.push({
       ...base,
       id: `${o.id}:${index}:symbol`,
