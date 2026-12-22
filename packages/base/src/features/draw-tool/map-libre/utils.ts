@@ -140,7 +140,11 @@ export function polygonsForTerraDraw(collection: FeatureCollection): Feature[] {
   const copies: Feature[] = [];
 
   for (const feature of collection.features) {
-    const mode = drawnFeatureMode(feature.geometry?.type);
+    const geometryMode = drawnFeatureMode(feature.geometry?.type);
+    const mode =
+      geometryMode === 'polygon' && feature.properties?.mode === 'circle'
+        ? 'circle'
+        : geometryMode;
 
     if (!mode) {
       continue;

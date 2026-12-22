@@ -803,6 +803,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         attribute.value,
       ]),
     );
+    const mode = feature.properties?.mode;
+
+    if (isDrawnMode(mode)) {
+      props.mode = mode;
+    }
 
     const result = model.addFeatureStoreFeature({
       storeId,

@@ -335,11 +335,11 @@ describe('polygonsForTerraDraw', () => {
 describe('circle features in the draw collection', () => {
   const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-  it('are stored as plain polygons, so they reload in polygon mode', () => {
+  it('preserves circle mode when reloading the stored polygon', () => {
     const stored = appendDrawnPolygon(empty, circle);
 
     expect(stored.features).toEqual([circle]);
-    expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe('polygon');
+    expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe('circle');
   });
 
   it('can be moved by replacing the geometry', () => {
@@ -549,6 +549,7 @@ describe('MapLibreDrawToolController feature stores', () => {
     const args = model.addFeatureStoreFeature.mock.calls[0][0];
     expect(args.storeId).toBe('store-1');
     expect(args.geometry).toEqual(circle.geometry);
+    expect(args.props).toEqual({ mode: 'circle' });
   });
 
   it('writes geometry edits through setFeatureStoreFeature', () => {
