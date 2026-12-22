@@ -124,7 +124,6 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
                 },
               },
             },
-            //
             circle: {
               feature: {
                 draggable: true,
@@ -528,7 +527,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
-    this._measurement.show(map, id, feature.geometry, mode === 'circle');
+    this._measurement.show(map, id, feature.geometry, mode);
   };
 
   private _hideMeasurement = (): void => {

@@ -1,12 +1,5 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
-import {
-  Circle,
-  CircleSmall,
-  MousePointer2,
-  Pentagon,
-  Spline,
-  Trash2,
-} from 'lucide-react';
+import { Circle, MousePointer2, Pentagon, Spline, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import { DrawCustomAttributesDialog } from '@/src/features/labels/components/DrawCustomAttributesDialog';
@@ -18,7 +11,7 @@ import {
 import { cn } from '@/src/shared/components/utils';
 
 const DRAW_GEOMETRIES = [
-  { value: 'Point', label: 'Point', icon: CircleSmall },
+  { value: 'Point', label: 'Point', icon: Circle },
   { value: 'LineString', label: 'Line', icon: Spline },
   { value: 'Polygon', label: 'Polygon', icon: Pentagon },
   { value: 'Circle', label: 'Circle', icon: Circle },
@@ -110,7 +103,7 @@ export function VectorDrawControls({
               disabled={readOnly}
               onClick={() => onDrawGeometryTypeChange(value)}
             >
-              <Icon />
+              <Icon fill={value === 'Point' ? 'currentColor' : 'none'} />
             </ToggleGroupItem>
           ))}
           <ToggleGroupItem

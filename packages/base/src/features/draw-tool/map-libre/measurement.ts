@@ -67,7 +67,7 @@ export class MeasurementLabel {
     map: MlMap,
     id: string | number,
     geometry: Geometry,
-    isCircle = false,
+    mode: string | undefined,
   ): void {
     if (
       (geometry.type === 'LineString' && geometry.coordinates.length < 2) ||
@@ -90,7 +90,7 @@ export class MeasurementLabel {
         `Start: ${formatCoordinate(positions[0])}`,
         `End: ${formatCoordinate(anchor)}`,
       ];
-    } else if (geometry.type === 'Polygon' && isCircle) {
+    } else if (geometry.type === 'Polygon' && mode === 'circle') {
       positions = geometry.coordinates[0];
 
       if (positions.length < 4) {
