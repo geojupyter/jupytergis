@@ -950,9 +950,10 @@ export class MapLibreAdapter implements IMapAdapter {
       break;
     }
 
-    // Derived clustered sources go with their base source. Callers remove
-    // dependent style layers first (MapLibre refuses to remove a source
-    // that style layers still use); drop any stragglers defensively.
+    // Remove derived clustered sources with their base source, dropping any
+    // remaining style layers first because MapLibre refuses to remove a
+    // source still in use, even though callers should already have removed
+    // those layers.
     for (const [
       derivedSourceId,
       registeredBaseSourceId,
@@ -1753,11 +1754,12 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   /**
-   * Register one derived clustered source per distinct cluster radius in the
-   * symbology state, over the base source's cached GeoJSON. Clustering is
-   * source-level in MapLibre, so it cannot live on the shared base source.
-   * Returns radius -> derived source id for the radii that resolved; a base
-   * source with no cached GeoJSON (vector tiles, deck-backed) resolves none.
+   * Registers one derived clustered source per distinct cluster radius in
+   * the symbology state over the base source's cached GeoJSON, since
+   * MapLibre clustering is source-level and cannot live on the shared base
+   * source, and returns radius -> derived source id for the radii that
+   * resolved, resolving none for a base source with no cached GeoJSON
+   * (vector tiles, deck-backed).
    */
   private _ensureClusterSources(
     baseSourceId: string,
@@ -1830,9 +1832,7 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   /**
-   * Drop derived clustered sources no style layer references any more.
-   * Safe mid-rebuild: a still-needed source is referenced by its specs, and
-   * an unbuilt layer's source is re-registered by _ensureClusterSources.
+   * Drops derived clustered sources no style layer references any more.
    */
   private _pruneUnreferencedClusterSources(): void {
     if (this._clusterSources.size === 0) {
@@ -2419,8 +2419,6 @@ export class MapLibreAdapter implements IMapAdapter {
             this._vectorSourceLayers.get(params.source),
             beforeId,
           );
-          // A symbology edit may have dropped the cluster transform (and
-          // with it the only reference to its derived source).
           this._pruneUnreferencedClusterSources();
         } else {
           for (const subId of subIds) {
@@ -3541,7 +3539,6 @@ export class MapLibreAdapter implements IMapAdapter {
   private _cogSources = new Map<string, ICogSourceInfo>();
   private _openEOTiles = new Map<string, string>();
   private _geojsonData = new Map<string, GeoJSONFeature | FeatureCollection>();
-  /** Derived clustered sources registered on the map: derived id -> base source id. */
   private _clusterSources = new Map<string, string>();
   private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;

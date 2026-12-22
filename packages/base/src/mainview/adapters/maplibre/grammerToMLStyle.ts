@@ -16,15 +16,15 @@
  *   kde weightField                  -> heatmap-weight
  *   pixel-color colorMap             -> heatmap-color
  *
- * A text-value mapping becomes a 'symbol' layer (labels; MapLibre drops
- * features whose text field is empty, so a cluster count label on
- * 'point_count_abbreviated' shows only on clusters).
+ * A text-value mapping becomes a 'symbol' layer for labels, and since
+ * MapLibre drops features with an empty text field, a cluster count label on
+ * 'point_count_abbreviated' shows only on clusters.
  *
- * A cluster grammar layer keeps its normal specs, but pointed at a derived
- * source the adapter registers with MapLibre clustering on (cluster +
- * clusterRadius, the transform's radius). Clusters then carry 'point_count'
- * alongside the original properties, so encodings can map it like any other
- * field; lone points render through the same rules with that field absent.
+ * A cluster grammar layer keeps its normal specs but points at a derived
+ * source registered with MapLibre clustering on (cluster + clusterRadius,
+ * the transform's radius), where clusters carry 'point_count' alongside the
+ * original properties so encodings can map it like any other field, and lone
+ * points render through the same rules with that field absent.
  */
 
 import {
@@ -146,9 +146,9 @@ export interface IGrammarToMapLibreOptions {
   sourceLayer?: string;
   filters?: IJGISFilter;
   /**
-   * Resolve a cluster transform to the derived clustered source id the
-   * adapter registered for it. Undefined (or returning undefined) leaves
-   * clustered grammar layers on the base source, unclustered.
+   * Resolves a cluster transform to the derived clustered source id the
+   * adapter registered for it, when undefined,
+   * clustered grammar layers stay on the base source, unclustered.
    */
   resolveClusterSourceId?: (
     clusterTransform: IClusterTransform,

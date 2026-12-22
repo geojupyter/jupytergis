@@ -45,7 +45,7 @@ const clusterState: IGrammarSymbologyState = {
   ],
 } as IGrammarSymbologyState;
 
-describe('grammarToMapLibreLayers — cluster', () => {
+describe('grammarToMapLibreLayers - cluster', () => {
   it('points clustered specs at the resolved derived source', () => {
     const derivedSourceId = clusterSourceIdFor('source-1', 40);
     const specs = grammarToMapLibreLayers(
@@ -134,7 +134,7 @@ describe('grammarToMapLibreLayers — cluster', () => {
   });
 });
 
-describe('grammarToMapLibreLayers — text (symbol)', () => {
+describe('grammarToMapLibreLayers - text (symbol)', () => {
   const labelState: IGrammarSymbologyState = {
     layers: [
       {
