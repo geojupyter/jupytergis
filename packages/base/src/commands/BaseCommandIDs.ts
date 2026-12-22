@@ -14,6 +14,7 @@ export const foldFeatureStore = 'jupytergis:foldFeatureStore';
 export const openNewFeatureStoreDialog = 'jupytergis:openNewFeatureStoreDialog';
 
 // geolocation
+export const getGeolocation = 'jupytergis:getGeolocation';
 export const toggleLocationIndicator = 'jupytergis:toggleLocationIndicator';
 
 // Layers and sources creation commands

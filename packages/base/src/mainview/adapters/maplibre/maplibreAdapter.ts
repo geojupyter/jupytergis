@@ -3169,7 +3169,7 @@ export class MapLibreAdapter implements IMapAdapter {
         console.warn(`Geolocation error (${err.code}): ${err.message}`);
         this._model.setUIState({ locationIndicatorActive: false });
       },
-      { enableHighAccuracy: true, timeout: 5000, maximumAge: Infinity },
+      { enableHighAccuracy: true, maximumAge: Infinity },
     );
   }
 
