@@ -18,6 +18,7 @@ import {
   TerraDrawLineStringMode,
   TerraDrawPointMode,
   TerraDrawPolygonMode,
+  TerraDrawRectangleMode,
   TerraDrawSelectMode,
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
@@ -98,6 +99,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         new TerraDrawLineStringMode(),
         new TerraDrawPolygonMode(),
         new TerraDrawCircleMode(),
+        new TerraDrawRectangleMode(),
         new TerraDrawFreehandMode(),
         new TerraDrawSelectMode({
           flags: {
@@ -117,6 +119,16 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
               },
             },
             polygon: {
+              feature: {
+                draggable: true,
+                coordinates: {
+                  midpoints: true,
+                  draggable: true,
+                  deletable: true,
+                },
+              },
+            },
+            rectangle: {
               feature: {
                 draggable: true,
                 coordinates: {

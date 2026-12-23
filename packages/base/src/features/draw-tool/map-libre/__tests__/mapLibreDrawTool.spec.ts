@@ -4,6 +4,7 @@ import { MapLibreDrawToolController } from '../mapLibreDrawToolController';
 import { circleFromRing, formatArea } from '../measurement';
 import {
   appendDrawnPolygon,
+  drawnFeatureMode,
   drawnFeatureIds,
   drawnFeatureStamp,
   isDrawnMode,
@@ -22,6 +23,7 @@ jest.mock('terra-draw', () => ({
   TerraDrawLineStringMode: class {},
   TerraDrawPointMode: class {},
   TerraDrawPolygonMode: class {},
+  TerraDrawRectangleMode: class {},
   TerraDrawSelectMode: class {},
 }));
 jest.mock('terra-draw-maplibre-gl-adapter', () => ({
@@ -133,6 +135,7 @@ describe('isDrawnMode', () => {
       'linestring',
       'polygon',
       'circle',
+      'rectangle',
       'freehand',
     ]) {
       expect(isDrawnMode(mode)).toBe(true);
@@ -339,19 +342,25 @@ describe('polygonsForTerraDraw', () => {
   });
 });
 
-describe('circle and freehand features in the draw collection', () => {
+describe('drawn shapes in the draw collection', () => {
   const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-  it.each(['circle', 'freehand'])(
-    'preserves %s mode when reloading the stored polygon',
-    (mode) => {
-      const feature = { ...circle, properties: { mode } };
-      const stored = appendDrawnPolygon(empty, feature);
+  it.each([
+    ['Circle', 'circle'],
+    ['Rectangle', 'rectangle'],
+    ['Freehand', 'freehand'],
+  ])('preserves %s mode when reloading the stored polygon', (label, mode) => {
+    expect(drawnFeatureMode(label)).toBe(mode);
 
-      expect(stored.features).toEqual([feature]);
-      expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe(mode);
-    },
-  );
+    const feature = {
+      ...(mode === 'circle' ? circle : polygon),
+      properties: { mode },
+    };
+    const stored = appendDrawnPolygon(empty, feature);
+
+    expect(stored.features).toEqual([feature]);
+    expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe(mode);
+  });
 
   it('can be moved by replacing the geometry', () => {
     const moved: Feature = {

@@ -4,6 +4,7 @@ import {
   PencilLine,
   MousePointer2,
   Pentagon,
+  RectangleHorizontal,
   Spline,
   Trash2,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ const DRAW_GEOMETRIES = [
   { value: 'LineString', label: 'Line', icon: Spline },
   { value: 'Polygon', label: 'Polygon', icon: Pentagon },
   { value: 'Circle', label: 'Circle', icon: Circle },
+  { value: 'Rectangle', label: 'Rectangle', icon: RectangleHorizontal },
   { value: 'Freehand', label: 'Freehand', icon: PencilLine },
 ] as const;
 
@@ -34,6 +36,7 @@ const DRAW_STATUS: Record<string, string> = {
   LineString: 'Click to add vertices.\nDouble-click to finish.',
   Polygon: 'Click to add vertices.\nDouble-click to finish.',
   Circle: 'Click to set the center.\nClick again to set the radius.',
+  Rectangle: 'Click to set one corner.\nClick again to set the opposite.',
   Freehand: 'Click to draw a shape.\nClick-again to finish.',
   delete: 'Click a feature to remove it.\nClick a marked one to keep it.',
 };

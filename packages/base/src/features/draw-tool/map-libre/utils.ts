@@ -6,6 +6,7 @@ export type DrawnMode =
   | 'linestring'
   | 'polygon'
   | 'circle'
+  | 'rectangle'
   | 'freehand';
 
 export function drawnFeatureMode(
@@ -23,9 +24,13 @@ export function drawnFeatureMode(
     return 'polygon';
   }
 
-  // Circle and Freehand are UI labels for modes that produce Polygon geometry.
+  // These UI labels map to modes that produce Polygon geometry.
   if (geometryOrLabel === 'Circle') {
     return 'circle';
+  }
+
+  if (geometryOrLabel === 'Rectangle') {
+    return 'rectangle';
   }
 
   if (geometryOrLabel === 'Freehand') {
@@ -40,6 +45,7 @@ const DRAWN_MODES = new Set([
   'linestring',
   'polygon',
   'circle',
+  'rectangle',
   'freehand',
 ]);
 
