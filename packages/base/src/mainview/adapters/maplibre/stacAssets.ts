@@ -1,10 +1,9 @@
 /**
  * Pure helpers for rendering the assets of a STAC item in the MapLibre adapter.
  *
- * A STAC item is a catalog entry, not a map format, so each asset has to be
- * classified by its media type before the adapter can pick a MapLibre source.
- * The media types mirror the ones ol-stac understands, so both renderers show
- * the same assets.
+ * A STAC item is a catalog entry, so each asset has to be classified by its
+ * media type before the adapter can pick a MapLibre source. The media types
+ * mirror the ones ol-stac understands, so both renderers show the same assets.
  */
 
 export interface IStacAssetData {
@@ -73,25 +72,29 @@ export function stacAssetKind(mediaType?: string): StacAssetKind {
   if (GEOTIFF_MEDIA_TYPES.has(normalized)) {
     return 'cog';
   }
+
   if (GEOJSON_MEDIA_TYPES.has(normalized)) {
     return 'geojson';
   }
+
   if (IMAGE_MEDIA_TYPES.has(normalized)) {
     return 'image';
   }
+
   if (
     ZARR_MEDIA_TYPE_PREFIXES.some((prefix) => normalized.startsWith(prefix))
   ) {
     return 'zarr';
   }
+
   return 'unsupported';
 }
 
 /**
  * The item's assets as [key, asset] pairs, in the order they appear.
  *
- * The order matters: ol-stac stacks the asset layers in it, so the MapLibre
- * children follow it too (later assets draw on top).
+ * ol-stac stacks the asset layers in this order, and the MapLibre children
+ * follow it too (later assets draw on top).
  */
 export function stacAssetEntries(
   item?: IStacItemData,

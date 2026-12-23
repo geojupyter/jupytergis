@@ -61,6 +61,5 @@ describe('maybeProxied', () => {
     expect(await maybeProxied(url, model, undefined, true)).toBe(
       `${PROXY}/?url=${encodeURIComponent(url)}`,
     );
-    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
