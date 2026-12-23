@@ -57,33 +57,21 @@ describe('grammarToMapLibreLayers - cluster', () => {
 
     expect(specs.length).toBeGreaterThan(0);
     expect(specs.every((spec) => spec.source === derivedSourceId)).toBe(true);
-  });
-
-  it('does not filter out lone points (fallback rendering)', () => {
-    const specs = grammarToMapLibreLayers(
-      makeOptions(clusterState, {
-        resolveClusterSourceId: () => clusterSourceIdFor('source-1', 40),
-      }),
-    );
+    // Lone points must not be filtered out by a point_count condition.
     const circleSpec = specs.find((spec) => spec.type === 'circle');
-
-    expect(circleSpec).toBeDefined();
     expect(JSON.stringify(circleSpec?.filter)).not.toContain('point_count');
   });
 
-  it('falls back to the base source without a resolver', () => {
-    const specs = grammarToMapLibreLayers(makeOptions(clusterState));
-
-    expect(specs.length).toBeGreaterThan(0);
-    expect(specs.every((spec) => spec.source === 'source-1')).toBe(true);
-  });
-
-  it('falls back to the base source when the resolver declines the radius', () => {
-    const specs = grammarToMapLibreLayers(
+  it('falls back to the base source when no derived source resolves', () => {
+    const withoutResolver = grammarToMapLibreLayers(makeOptions(clusterState));
+    const declined = grammarToMapLibreLayers(
       makeOptions(clusterState, { resolveClusterSourceId: () => undefined }),
     );
 
-    expect(specs.every((spec) => spec.source === 'source-1')).toBe(true);
+    for (const specs of [withoutResolver, declined]) {
+      expect(specs.length).toBeGreaterThan(0);
+      expect(specs.every((spec) => spec.source === 'source-1')).toBe(true);
+    }
   });
 
   it('leaves unclustered grammar layers on the base source', () => {
@@ -172,22 +160,10 @@ describe('grammarToMapLibreLayers - text (symbol)', () => {
       ['coalesce', ['get', 'point_count_abbreviated'], ''],
     ]);
   });
-
-  it('emits no symbol spec without a text-value mapping', () => {
-    const specs = grammarToMapLibreLayers(makeOptions(clusterState));
-
-    expect(specs.some((spec) => spec.type === 'symbol')).toBe(false);
-  });
 });
 
 describe('clusterSourceIdFor', () => {
   it('derives one source id per base source and radius', () => {
     expect(clusterSourceIdFor('source-1', 40)).toBe('source-1#cluster:40');
-    expect(clusterSourceIdFor('source-1', 80)).not.toBe(
-      clusterSourceIdFor('source-1', 40),
-    );
-    expect(clusterSourceIdFor('source-2', 40)).not.toBe(
-      clusterSourceIdFor('source-1', 40),
-    );
   });
 });

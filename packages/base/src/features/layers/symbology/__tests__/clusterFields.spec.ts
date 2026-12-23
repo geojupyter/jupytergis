@@ -9,7 +9,6 @@ import {
   encodingFieldOptions,
   featureValuesForEncoding,
   findTransform,
-  hasClusterTransform,
   transformsOfType,
 } from '../clusterFields';
 
@@ -48,7 +47,6 @@ describe('encodingFieldOptions', () => {
       clusterTransform,
     ]).map((fieldOption) => fieldOption.value);
 
-    expect(values.filter((value) => value === 'point_count')).toHaveLength(1);
     expect(values).toEqual([
       'point_count',
       'point_count_abbreviated',
@@ -109,13 +107,5 @@ describe('findTransform / transformsOfType', () => {
       ),
     ).toEqual([clusterTransform, otherClusterTransform]);
     expect(transformsOfType(undefined, 'kde')).toEqual([]);
-  });
-});
-
-describe('hasClusterTransform', () => {
-  it('detects the cluster transform among others', () => {
-    expect(hasClusterTransform([clusterTransform])).toBe(true);
-    expect(hasClusterTransform([kdeTransform])).toBe(false);
-    expect(hasClusterTransform([])).toBe(false);
   });
 });

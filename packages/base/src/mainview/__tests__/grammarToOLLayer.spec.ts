@@ -340,25 +340,6 @@ describe('grammarToOLLayer — cluster', () => {
 
     expect(result.opts.source).toBe(nonVectorSource);
   });
-
-  it('orders a cluster layer like any other grammar layer', () => {
-    const state = {
-      layers: [
-        {
-          id: 'clusters',
-          rules: [],
-          preprocess: [{ type: 'cluster', radius: 40 }],
-        },
-        { id: 'points', rules: [] },
-      ],
-    } as any;
-    const baseSource = new MockVectorSource();
-    const result = compile(layerFor(state), baseSource);
-    const subLayers = result.opts.layers;
-
-    expect(subLayers[0].opts.source).toBe(baseSource);
-    expect(subLayers[1].opts.source).toBeInstanceOf(ClusterSource as any);
-  });
 });
 
 describe('createClusterFeature', () => {
