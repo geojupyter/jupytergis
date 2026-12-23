@@ -1,7 +1,12 @@
 import type { IDrawCustomAttribute } from '@jupytergis/schema';
 import type { Feature, FeatureCollection } from 'geojson';
 
-export type DrawnMode = 'point' | 'linestring' | 'polygon' | 'circle' | 'freehand';
+export type DrawnMode =
+  | 'point'
+  | 'linestring'
+  | 'polygon'
+  | 'circle'
+  | 'freehand';
 
 export function drawnFeatureMode(
   geometryOrLabel: string | undefined,
