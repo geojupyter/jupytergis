@@ -53,4 +53,14 @@ describe('maybeProxied', () => {
     expect(await maybeProxied(url, model)).toBe(url);
     expect(global.fetch).toHaveBeenCalledTimes(4);
   });
+
+  it('skips the CORS probe when the proxy is forced', async () => {
+    mockFetch(() => true);
+    const url = 'https://stac.test/search';
+
+    expect(await maybeProxied(url, model, undefined, true)).toBe(
+      `${PROXY}/?url=${encodeURIComponent(url)}`,
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });
