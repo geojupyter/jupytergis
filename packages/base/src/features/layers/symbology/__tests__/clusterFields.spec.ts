@@ -60,24 +60,28 @@ describe('featureValuesForEncoding', () => {
   it('seeds point_count values for a cluster layer', () => {
     const featureValues = { mag: new Set([1, 2]) };
 
-    const seeded = featureValuesForEncoding(featureValues, [clusterTransform]);
+    const seeded = featureValuesForEncoding(
+      featureValues,
+      [clusterTransform],
+      20,
+    );
 
-    expect([...seeded.point_count]).toEqual([1, 10, 100, 1000]);
+    expect([...seeded.point_count]).toEqual([1, 20]);
     expect(seeded.mag).toBe(featureValues.mag);
   });
 
   it('does not overwrite point_count values the source already has', () => {
     const featureValues = { point_count: new Set([3, 4]) };
 
-    expect(featureValuesForEncoding(featureValues, [clusterTransform])).toBe(
-      featureValues,
-    );
+    expect(
+      featureValuesForEncoding(featureValues, [clusterTransform], 20),
+    ).toBe(featureValues);
   });
 
   it('leaves plain layers untouched', () => {
     const featureValues = { mag: new Set([1]) };
 
-    expect(featureValuesForEncoding(featureValues, [])).toBe(featureValues);
+    expect(featureValuesForEncoding(featureValues, [], 20)).toBe(featureValues);
   });
 });
 

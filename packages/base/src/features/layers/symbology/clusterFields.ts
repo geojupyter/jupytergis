@@ -17,14 +17,6 @@ const CLUSTER_COUNT_FIELD_OPTIONS: IEncodingFieldOption[] = [
   { value: 'point_count_abbreviated', label: 'Cluster count (abbreviated)' },
 ];
 
-/**
- * Seed values for scale-domain auto-fill, the panel derives domains from
- * `featureValues`, which has no 'point_count' entry, so without a seed a
- * count-driven scale gets an empty domain.
- */
-const CLUSTER_POINT_COUNT_SEED_VALUES = [1, 10, 100, 1000];
-
-/** Every transform of the given type in `transforms`. */
 export function transformsOfType<TransformType extends ITransform['type']>(
   transforms: readonly ITransform[] | undefined,
   transformType: TransformType,
@@ -35,7 +27,6 @@ export function transformsOfType<TransformType extends ITransform['type']>(
   );
 }
 
-/** The first transform of the given type in `transforms`, if any. */
 export function findTransform<TransformType extends ITransform['type']>(
   transforms: readonly ITransform[] | undefined,
   transformType: TransformType,
@@ -83,13 +74,15 @@ export function encodingFieldOptions(
 export function featureValuesForEncoding(
   featureValues: Record<string, Set<any>>,
   transforms: readonly ITransform[],
+  featureCount: number,
 ): Record<string, Set<any>> {
   if (!hasClusterTransform(transforms) || 'point_count' in featureValues) {
     return featureValues;
   }
 
+  // Domain fitting only needs the bounds: cluster sizes run from 1 to the feature count.
   return {
     ...featureValues,
-    point_count: new Set<any>(CLUSTER_POINT_COUNT_SEED_VALUES),
+    point_count: new Set<any>([1, Math.max(1, featureCount)]),
   };
 }
