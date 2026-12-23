@@ -92,6 +92,14 @@ function layerFor(state: IGrammarSymbologyState, type = 'VectorLayer') {
   } as unknown as IJGISLayer;
 }
 
+function compile(stateLayer: IJGISLayer, source: any) {
+  return grammarToOLLayer({
+    layer: stateLayer,
+    layerId: 'layer-1',
+    source,
+  }) as any;
+}
+
 function vectorMarkerOf(layer: MockVectorLayer): string {
   return layer.opts.style[0].style.__marker;
 }
@@ -111,11 +119,7 @@ describe('grammarToOLLayer — multi-layer render order (vector)', () => {
       ],
     } as any;
 
-    const result = grammarToOLLayer({
-      layer: layerFor(state),
-      layerId: 'layer-1',
-      source: {} as any,
-    }) as any;
+    const result = compile(layerFor(state), {});
 
     // OL renders the last array entry on top, so the UI's top-of-list
     // grammar layer ('top') must end up last.
@@ -131,11 +135,7 @@ describe('grammarToOLLayer — multi-layer render order (vector)', () => {
       ],
     } as any;
 
-    const result = grammarToOLLayer({
-      layer: layerFor(state),
-      layerId: 'layer-1',
-      source: {} as any,
-    }) as any;
+    const result = compile(layerFor(state), {});
 
     expect(result.opts.layers.map(vectorMarkerOf)).toEqual(['c', 'b', 'a']);
   });
@@ -150,11 +150,7 @@ describe('grammarToOLLayer — multi-layer render order (raster)', () => {
       ],
     } as any;
 
-    const result = grammarToOLLayer({
-      layer: layerFor(state, 'GeoTiffLayer'),
-      layerId: 'layer-1',
-      source: { bandCount: 1 } as never,
-    }) as any;
+    const result = compile(layerFor(state, 'GeoTiffLayer'), { bandCount: 1 });
 
     expect(result.opts.layers.map(rasterMarkerOf)).toEqual(['bottom', 'top']);
   });
@@ -173,11 +169,7 @@ describe('grammarToOLLayer — multi-layer render order (mixed vector + KDE)', (
       ],
     } as any;
 
-    const result = grammarToOLLayer({
-      layer: layerFor(state),
-      layerId: 'layer-1',
-      source: {} as any,
-    }) as any;
+    const result = compile(layerFor(state), {});
     const sublayers = result.opts.layers;
 
     expect(sublayers[0]).toBeInstanceOf(MockHeatmapLayer);
@@ -228,11 +220,7 @@ describe('grammarToOLLayer — layer filters (issue #2025)', () => {
       ],
     } as any;
 
-    const result = grammarToOLLayer({
-      layer: filteredLayer(state, window),
-      layerId: 'layer-1',
-      source: {} as any,
-    }) as any;
+    const result = compile(filteredLayer(state, window), {});
     const [heatmap, vector] = result.opts.layers;
 
     expect(vector.opts.style).toEqual([
@@ -246,11 +234,7 @@ describe('grammarToOLLayer — layer filters (issue #2025)', () => {
   });
 
   it('filters a layer with no grammar layers yet', () => {
-    const result = grammarToOLLayer({
-      layer: filteredLayer({ layers: [] } as any, window),
-      layerId: 'layer-1',
-      source: {} as any,
-    }) as any;
+    const result = compile(filteredLayer({ layers: [] } as any, window), {});
 
     expect(result.opts.style).toEqual([{ style: {}, filter: windowExpr }]);
   });
@@ -268,14 +252,6 @@ describe('grammarToOLLayer — cluster', () => {
       ],
     } as any;
     return layerFor(state);
-  }
-
-  function compile(stateLayer: any, source: any) {
-    return grammarToOLLayer({
-      layer: stateLayer,
-      layerId: 'layer-1',
-      source,
-    }) as any;
   }
 
   it('wraps the base source in a Cluster source at the transform radius', () => {

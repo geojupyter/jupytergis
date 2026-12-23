@@ -20,6 +20,8 @@ import {
   IGrammarToMapLibreOptions,
 } from '../adapters/maplibre/grammerToMLStyle';
 
+const derivedSourceId = clusterSourceIdFor('source-1', 40);
+
 function makeOptions(
   state: IGrammarSymbologyState,
   overrides: Partial<IGrammarToMapLibreOptions> = {},
@@ -47,7 +49,6 @@ const clusterState: IGrammarSymbologyState = {
 
 describe('grammarToMapLibreLayers - cluster', () => {
   it('points clustered specs at the resolved derived source', () => {
-    const derivedSourceId = clusterSourceIdFor('source-1', 40);
     const specs = grammarToMapLibreLayers(
       makeOptions(clusterState, {
         resolveClusterSourceId: (clusterTransform) =>
@@ -85,7 +86,6 @@ describe('grammarToMapLibreLayers - cluster', () => {
         },
       ],
     } as IGrammarSymbologyState;
-    const derivedSourceId = clusterSourceIdFor('source-1', 40);
 
     const specs = grammarToMapLibreLayers(
       makeOptions(state, {
@@ -100,7 +100,7 @@ describe('grammarToMapLibreLayers - cluster', () => {
   it('still applies layer filters on top of clustered specs', () => {
     const specs = grammarToMapLibreLayers(
       makeOptions(clusterState, {
-        resolveClusterSourceId: () => clusterSourceIdFor('source-1', 40),
+        resolveClusterSourceId: () => derivedSourceId,
         filters: {
           logicalOp: 'all',
           appliedFilters: [
@@ -145,7 +145,6 @@ describe('grammarToMapLibreLayers - text (symbol)', () => {
   } as IGrammarSymbologyState;
 
   it('emits a symbol spec on the derived source, drawn last', () => {
-    const derivedSourceId = clusterSourceIdFor('source-1', 40);
     const specs = grammarToMapLibreLayers(
       makeOptions(labelState, {
         resolveClusterSourceId: () => derivedSourceId,

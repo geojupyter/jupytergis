@@ -19,13 +19,24 @@ const sourceFields = [
 const clusterTransform: ITransform = { type: 'cluster', radius: 40 };
 const kdeTransform: ITransform = { type: 'kde', radius: 10, blur: 15 };
 
+const clusterFieldValues = [
+  'point_count',
+  'point_count_abbreviated',
+  'mag',
+  'place',
+];
+
+function fieldValues(
+  options: ReturnType<typeof encodingFieldOptions>,
+): string[] {
+  return options.map((fieldOption) => fieldOption.value);
+}
+
 describe('encodingFieldOptions', () => {
   it('prepends the count fields for a cluster layer, keeping source fields', () => {
     expect(
-      encodingFieldOptions(sourceFields, [clusterTransform]).map(
-        (fieldOption) => fieldOption.value,
-      ),
-    ).toEqual(['point_count', 'point_count_abbreviated', 'mag', 'place']);
+      fieldValues(encodingFieldOptions(sourceFields, [clusterTransform])),
+    ).toEqual(clusterFieldValues);
   });
 
   it('leaves a plain layer on the source fields', () => {
@@ -43,16 +54,10 @@ describe('encodingFieldOptions', () => {
       ...sourceFields,
       { value: 'point_count', label: 'point_count' },
     ];
-    const values = encodingFieldOptions(fieldsWithCount, [
-      clusterTransform,
-    ]).map((fieldOption) => fieldOption.value);
 
-    expect(values).toEqual([
-      'point_count',
-      'point_count_abbreviated',
-      'mag',
-      'place',
-    ]);
+    expect(
+      fieldValues(encodingFieldOptions(fieldsWithCount, [clusterTransform])),
+    ).toEqual(clusterFieldValues);
   });
 });
 
