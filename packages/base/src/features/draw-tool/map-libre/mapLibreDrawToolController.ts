@@ -13,9 +13,12 @@ import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import {
   TerraDraw,
+  TerraDrawCircleMode,
+  TerraDrawFreehandMode,
   TerraDrawLineStringMode,
   TerraDrawPointMode,
   TerraDrawPolygonMode,
+  TerraDrawRectangleMode,
   TerraDrawSelectMode,
   type GeoJSONStoreFeatures,
 } from 'terra-draw';
@@ -33,6 +36,7 @@ import {
   drawnFeatureIds,
   drawnFeatureMode,
   drawnFeatureStamp,
+  isDrawnMode,
   mergeAttributeUpdates,
   pickDrawnFeature,
   polygonsForTerraDraw,
@@ -40,7 +44,7 @@ import {
   removeDrawnPolygons,
   replaceDrawnPolygon,
 } from './utils';
-import type { IDrawnFeatureMetadata } from './utils';
+import type { DrawnMode, IDrawnFeatureMetadata } from './utils';
 
 /** TerraDraw's property value type, derived from its own API. */
 type TerraDrawProperties = Parameters<TerraDraw['updateFeatureProperties']>[1];
@@ -94,6 +98,9 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         new TerraDrawPointMode(),
         new TerraDrawLineStringMode(),
         new TerraDrawPolygonMode(),
+        new TerraDrawCircleMode(),
+        new TerraDrawRectangleMode(),
+        new TerraDrawFreehandMode(),
         new TerraDrawSelectMode({
           flags: {
             point: {
@@ -119,6 +126,26 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
                   draggable: true,
                   deletable: true,
                 },
+              },
+            },
+            rectangle: {
+              feature: {
+                draggable: true,
+                coordinates: {
+                  midpoints: true,
+                  draggable: true,
+                  deletable: true,
+                },
+              },
+            },
+            circle: {
+              feature: {
+                draggable: true,
+              },
+            },
+            freehand: {
+              feature: {
+                draggable: true,
               },
             },
           },
@@ -262,9 +289,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       .filter(
         (feature) =>
           feature.properties.selected === true &&
-          (feature.properties.mode === 'point' ||
-            feature.properties.mode === 'linestring' ||
-            feature.properties.mode === 'polygon'),
+          isDrawnMode(feature.properties.mode),
       )
       .map((feature) => feature.id)
       .filter((id): id is string | number => id !== undefined);
@@ -494,7 +519,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
     const mode = this._draw?.getMode();
 
-    if (mode === 'point' || mode === 'linestring' || mode === 'polygon') {
+    if (isDrawnMode(mode)) {
       ids.forEach(this._measure);
     } else if (labelled !== undefined && ids.includes(labelled)) {
       this._measure(labelled);
@@ -510,19 +535,15 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
-    // Real points are in 'point' mode; helper points (vertices, midpoints).
-    // are in 'linestring' or 'polygon' mode.
-
-    const isPoint = mode === 'point' && feature.geometry.type === 'Point';
-    const isShape =
-      (mode === 'linestring' || mode === 'polygon') &&
-      feature.geometry.type !== 'Point';
-
-    if (!isPoint && !isShape) {
+    // Vertex and midpoint helpers can share the mode of the shape they edit.
+    if (
+      !isDrawnMode(mode) ||
+      (mode === 'point') !== (feature.geometry.type === 'Point')
+    ) {
       return;
     }
 
-    this._measurement.show(map, id, feature.geometry);
+    this._measurement.show(map, id, feature.geometry, mode);
   };
 
   private _hideMeasurement = (): void => {
@@ -538,12 +559,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
 
     const ids = draw
       .getFeaturesAtLngLat(event.lngLat)
-      .filter(
-        (feature) =>
-          feature.properties.mode === 'point' ||
-          feature.properties.mode === 'linestring' ||
-          feature.properties.mode === 'polygon',
-      )
+      .filter((feature) => isDrawnMode(feature.properties.mode))
       .map((feature) => feature.id)
       .filter((id) => id !== undefined);
 
@@ -776,9 +792,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
     }
   }
 
-  private _setMode(
-    mode: 'point' | 'linestring' | 'polygon' | 'select' | 'static',
-  ): void {
+  private _setMode(mode: DrawnMode | 'select' | 'static'): void {
     if (!this._draw) {
       return;
     }
@@ -805,6 +819,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         attribute.value,
       ]),
     );
+    const mode = feature.properties?.mode;
+
+    if (isDrawnMode(mode)) {
+      props.mode = mode;
+    }
 
     const result = model.addFeatureStoreFeature({
       storeId,

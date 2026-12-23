@@ -1,7 +1,13 @@
 import type { IDrawCustomAttribute } from '@jupytergis/schema';
 import type { Feature, FeatureCollection } from 'geojson';
 
-export type DrawnMode = 'point' | 'linestring' | 'polygon';
+export type DrawnMode =
+  | 'point'
+  | 'linestring'
+  | 'polygon'
+  | 'circle'
+  | 'rectangle'
+  | 'freehand';
 
 export function drawnFeatureMode(
   geometryOrLabel: string | undefined,
@@ -18,10 +24,34 @@ export function drawnFeatureMode(
     return 'polygon';
   }
 
+  // These UI labels map to modes that produce Polygon geometry.
+  if (geometryOrLabel === 'Circle') {
+    return 'circle';
+  }
+
+  if (geometryOrLabel === 'Rectangle') {
+    return 'rectangle';
+  }
+
+  if (geometryOrLabel === 'Freehand') {
+    return 'freehand';
+  }
+
   return undefined;
 }
 
-const DRAWN_MODES = new Set(['point', 'linestring', 'polygon']);
+const DRAWN_MODES = new Set([
+  'point',
+  'linestring',
+  'polygon',
+  'circle',
+  'rectangle',
+  'freehand',
+]);
+
+export function isDrawnMode(mode: unknown): mode is DrawnMode {
+  return DRAWN_MODES.has(String(mode));
+}
 
 interface IDrawnHit {
   id?: string | number;
@@ -131,7 +161,13 @@ export function polygonsForTerraDraw(collection: FeatureCollection): Feature[] {
   const copies: Feature[] = [];
 
   for (const feature of collection.features) {
-    const mode = drawnFeatureMode(feature.geometry?.type);
+    const geometryMode = drawnFeatureMode(feature.geometry?.type);
+    const storedMode = feature.properties?.mode;
+    const mode =
+      geometryMode === 'polygon' &&
+      (storedMode === 'circle' || storedMode === 'freehand')
+        ? storedMode
+        : geometryMode;
 
     if (!mode) {
       continue;
