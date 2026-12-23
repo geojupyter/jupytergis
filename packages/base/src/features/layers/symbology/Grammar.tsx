@@ -36,6 +36,7 @@ import { useFollowedState } from '@/src/features/follow/useFollowedState';
 import {
   encodingFieldOptions,
   featureValuesForEncoding,
+  findTransform,
 } from '@/src/features/layers/symbology/clusterFields';
 import {
   IGrammarRow,
@@ -331,7 +332,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
     [layer, onChange],
   );
 
-  const hasKDE = layer.transforms.some((t) => t.type === 'kde');
+  const hasKDE = findTransform(layer.transforms, 'kde') !== undefined;
   const isRaster = isRasterLayer || hasKDE;
 
   const addRow = useCallback(() => {

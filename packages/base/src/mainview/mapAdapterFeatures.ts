@@ -108,7 +108,7 @@ export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   storyMaps: true,
   layerComparison: true,
   heatmapSymbology: true,
-  clusterSymbology: false,
+  clusterSymbology: true,
   zoomRangeSymbology: true,
   customProjections: true,
 };

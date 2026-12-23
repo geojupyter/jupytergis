@@ -3,18 +3,22 @@
  * grammar layer exposes in the symbology panel.
  */
 
+import type { ITransform } from '@jupytergis/schema';
+
 import {
   encodingFieldOptions,
   featureValuesForEncoding,
+  findTransform,
   hasClusterTransform,
+  transformsOfType,
 } from '../clusterFields';
 
 const sourceFields = [
   { value: 'mag', label: 'mag' },
   { value: 'place', label: 'place' },
 ];
-const clusterTransform = { type: 'cluster' };
-const kdeTransform = { type: 'kde' };
+const clusterTransform: ITransform = { type: 'cluster', radius: 40 };
+const kdeTransform: ITransform = { type: 'kde', radius: 10, blur: 15 };
 
 describe('encodingFieldOptions', () => {
   it('prepends the count fields for a cluster layer, keeping source fields', () => {
@@ -76,6 +80,35 @@ describe('featureValuesForEncoding', () => {
     const featureValues = { mag: new Set([1]) };
 
     expect(featureValuesForEncoding(featureValues, [])).toBe(featureValues);
+  });
+});
+
+describe('findTransform / transformsOfType', () => {
+  it('returns the first matching transform, or undefined', () => {
+    expect(findTransform([kdeTransform, clusterTransform], 'cluster')).toBe(
+      clusterTransform,
+    );
+    expect(findTransform([clusterTransform, kdeTransform], 'kde')).toBe(
+      kdeTransform,
+    );
+    expect(findTransform([kdeTransform], 'cluster')).toBeUndefined();
+    expect(findTransform([clusterTransform], 'kde')).toBeUndefined();
+    expect(findTransform(undefined, 'cluster')).toBeUndefined();
+  });
+
+  it('returns every matching transform', () => {
+    const otherClusterTransform: ITransform = {
+      type: 'cluster',
+      radius: 80,
+    };
+
+    expect(
+      transformsOfType(
+        [clusterTransform, kdeTransform, otherClusterTransform],
+        'cluster',
+      ),
+    ).toEqual([clusterTransform, otherClusterTransform]);
+    expect(transformsOfType(undefined, 'kde')).toEqual([]);
   });
 });
 

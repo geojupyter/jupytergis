@@ -34,7 +34,30 @@ jest.mock('ol/layer/Group', () => ({
     constructor(public opts: any) {}
   },
 }));
-jest.mock('ol/source', () => ({ Vector: class {} }));
+jest.mock('ol/source', () => ({
+  Vector: class MockVectorSource {},
+}));
+jest.mock('ol/source/Cluster', () => ({
+  __esModule: true,
+  default: class MockClusterSource {
+    constructor(public opts: any) {}
+  },
+}));
+jest.mock('ol/Feature', () => ({
+  __esModule: true,
+  default: class MockFeature {
+    constructor(public props: any) {}
+    getProperties() {
+      return { ...this.props };
+    }
+    getGeometry() {
+      return this.props.geometry;
+    }
+    set(propertyName: string, propertyValue: any) {
+      this.props[propertyName] = propertyValue;
+    }
+  },
+}));
 jest.mock('ol/style/flat', () => ({}));
 jest.mock('@jupytergis/schema', () => ({}));
 jest.mock('@/src/features/layers/symbology/styleBuilder', () => ({
@@ -51,8 +74,15 @@ jest.mock('../adapters/openlayers/grammarToOLStyle', () => ({
 }));
 
 import { IGrammarSymbologyState, IJGISLayer } from '@jupytergis/schema';
+import Feature from 'ol/Feature';
+import { Vector as MockVectorSource } from 'ol/source';
+import ClusterSource from 'ol/source/Cluster';
 
-import { grammarToOLLayer } from '../adapters/openlayers/grammarToOLLayer';
+import {
+  abbreviateClusterCount,
+  createClusterFeature,
+  grammarToOLLayer,
+} from '../adapters/openlayers/grammarToOLLayer';
 
 function layerFor(state: IGrammarSymbologyState, type = 'VectorLayer') {
   return {
@@ -223,5 +253,161 @@ describe('grammarToOLLayer — layer filters (issue #2025)', () => {
     }) as any;
 
     expect(result.opts.style).toEqual([{ style: {}, filter: windowExpr }]);
+  });
+});
+
+describe('grammarToOLLayer — cluster', () => {
+  function clusterLayer(radius = 40) {
+    const state = {
+      layers: [
+        {
+          id: 'clusters',
+          rules: [],
+          preprocess: [{ type: 'cluster', radius }],
+        },
+      ],
+    } as any;
+    return layerFor(state);
+  }
+
+  function compile(stateLayer: any, source: any) {
+    return grammarToOLLayer({
+      layer: stateLayer,
+      layerId: 'layer-1',
+      source,
+    }) as any;
+  }
+
+  it('wraps the base source in a Cluster source at the transform radius', () => {
+    const baseSource = new MockVectorSource();
+    const result = compile(clusterLayer(40), baseSource);
+
+    expect(result).toBeInstanceOf(MockVectorLayer);
+    expect(result.opts.source).toBeInstanceOf(ClusterSource as any);
+    expect(result.opts.source.opts.source).toBe(baseSource);
+    expect(result.opts.source.opts.distance).toBe(40);
+    expect(result.opts.source.opts.createCluster).toBe(createClusterFeature);
+  });
+
+  it('caches one Cluster source per base source and radius', () => {
+    const baseSource = new MockVectorSource();
+    const first = compile(clusterLayer(40), baseSource);
+    const second = compile(clusterLayer(40), baseSource);
+    const otherRadius = compile(clusterLayer(80), baseSource);
+    const otherSource = compile(clusterLayer(40), new MockVectorSource());
+
+    expect(second.opts.source).toBe(first.opts.source);
+    expect(otherRadius.opts.source).not.toBe(first.opts.source);
+    expect(otherSource.opts.source).not.toBe(first.opts.source);
+  });
+
+  it('clusters points only', () => {
+    const baseSource = new MockVectorSource();
+    const result = compile(clusterLayer(), baseSource);
+    const { geometryFunction } = result.opts.source.opts;
+    const pointGeometry = { getType: () => 'Point' };
+    const polygonGeometry = { getType: () => 'Polygon' };
+
+    expect(geometryFunction({ getGeometry: () => pointGeometry } as any)).toBe(
+      pointGeometry,
+    );
+    expect(
+      geometryFunction({ getGeometry: () => polygonGeometry } as any),
+    ).toBeNull();
+    expect(
+      geometryFunction({ getGeometry: () => undefined } as any),
+    ).toBeNull();
+  });
+
+  it('keeps KDE precedence when both transforms are present', () => {
+    const state = {
+      layers: [
+        {
+          id: 'both',
+          rules: [],
+          preprocess: [{ type: 'kde' }, { type: 'cluster', radius: 40 }],
+        },
+      ],
+    } as any;
+    const result = compile(layerFor(state), new MockVectorSource());
+
+    expect(result).toBeInstanceOf(MockHeatmapLayer);
+  });
+
+  it('falls back to the base source for a non-vector source', () => {
+    const nonVectorSource = { notAVectorSource: true } as any;
+    const result = compile(clusterLayer(), nonVectorSource);
+
+    expect(result.opts.source).toBe(nonVectorSource);
+  });
+
+  it('orders a cluster layer like any other grammar layer', () => {
+    const state = {
+      layers: [
+        {
+          id: 'clusters',
+          rules: [],
+          preprocess: [{ type: 'cluster', radius: 40 }],
+        },
+        { id: 'points', rules: [] },
+      ],
+    } as any;
+    const baseSource = new MockVectorSource();
+    const result = compile(layerFor(state), baseSource);
+    const subLayers = result.opts.layers;
+
+    expect(subLayers[0].opts.source).toBe(baseSource);
+    expect(subLayers[1].opts.source).toBeInstanceOf(ClusterSource as any);
+  });
+});
+
+describe('createClusterFeature', () => {
+  const clusterPoint = { getType: () => 'Point' } as any;
+
+  function memberFeature(properties: Record<string, unknown>) {
+    return new (Feature as any)({
+      geometry: { getType: () => 'Point' },
+      ...properties,
+    });
+  }
+
+  it('sets count properties and drops member properties on multi-feature clusters', () => {
+    const members = [
+      memberFeature({ mag: 1 }),
+      memberFeature({ mag: 2 }),
+      memberFeature({ mag: 3 }),
+    ];
+    const clusterFeature = createClusterFeature(clusterPoint, members as any);
+    const properties = clusterFeature.getProperties();
+
+    expect(properties.geometry).toBe(clusterPoint);
+    expect(properties.features).toBe(members);
+    expect(properties.point_count).toBe(3);
+    expect(properties.point_count_abbreviated).toBe('3');
+    expect(properties.mag).toBeUndefined();
+  });
+
+  it('keeps member properties and omits count properties on lone points', () => {
+    const member = memberFeature({ mag: 5, place: 'Somewhere' });
+    const clusterFeature = createClusterFeature(clusterPoint, [member]);
+    const properties = clusterFeature.getProperties();
+
+    expect(properties.geometry).toBe(clusterPoint);
+    expect(properties.features).toEqual([member]);
+    expect(properties.mag).toBe(5);
+    expect(properties.place).toBe('Somewhere');
+    expect(properties.point_count).toBeUndefined();
+    expect(properties.point_count_abbreviated).toBeUndefined();
+  });
+});
+
+describe('abbreviateClusterCount', () => {
+  it('abbreviates counts MapLibre-style', () => {
+    expect(abbreviateClusterCount(1)).toBe('1');
+    expect(abbreviateClusterCount(999)).toBe('999');
+    expect(abbreviateClusterCount(1000)).toBe('1k');
+    expect(abbreviateClusterCount(1500)).toBe('1.5k');
+    expect(abbreviateClusterCount(1000000)).toBe('1M');
+    expect(abbreviateClusterCount(2500000)).toBe('2.5M');
   });
 });

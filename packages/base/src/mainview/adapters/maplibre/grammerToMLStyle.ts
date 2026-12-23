@@ -35,6 +35,7 @@ import {
   IKDETransform,
 } from '@jupytergis/schema';
 
+import { findTransform } from '../../../features/layers/symbology/clusterFields';
 import {
   DEFAULT_HEATMAP_GRADIENT,
   extractHeatmapGradient,
@@ -302,16 +303,12 @@ function compileGrammarLayer(
   grammarLayer: IGrammarLayer | undefined,
   index: number,
 ): IMapLibreLayerSpec[] {
-  const kde = grammarLayer?.preprocess?.find(
-    (t): t is IKDETransform => t.type === 'kde',
-  );
+  const kde = findTransform(grammarLayer?.preprocess, 'kde');
   if (grammarLayer && kde) {
     return [compileKdeLayer(o, grammarLayer, kde, index)];
   }
 
-  const cluster = grammarLayer?.preprocess?.find(
-    (t): t is IClusterTransform => t.type === 'cluster',
-  );
+  const cluster = findTransform(grammarLayer?.preprocess, 'cluster');
   const clusteredSourceId = cluster
     ? o.resolveClusterSourceId?.(cluster)
     : undefined;

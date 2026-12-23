@@ -75,6 +75,7 @@ import proj4 from 'proj4';
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
 import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/mapLibreDrawToolController';
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
+import { transformsOfType } from '@/src/features/layers/symbology/clusterFields';
 import {
   clusterSourceIdFor,
   grammarToMapLibreLayers,
@@ -1778,9 +1779,9 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const clusterRadii = new Set(
       (symbologyState.layers ?? []).flatMap((grammarLayer) =>
-        (grammarLayer.preprocess ?? [])
-          .filter((transform) => transform.type === 'cluster')
-          .map((transform) => transform.radius),
+        transformsOfType(grammarLayer.preprocess, 'cluster').map(
+          (clusterTransform) => clusterTransform.radius,
+        ),
       ),
     );
 

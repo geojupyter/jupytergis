@@ -5,6 +5,8 @@
  * following KDE's '$density'.
  */
 
+import type { ITransform } from '@jupytergis/schema';
+
 export interface IEncodingFieldOption {
   value: string;
   label: string;
@@ -22,12 +24,29 @@ const CLUSTER_COUNT_FIELD_OPTIONS: IEncodingFieldOption[] = [
  */
 const CLUSTER_POINT_COUNT_SEED_VALUES = [1, 10, 100, 1000];
 
-interface ITransformLike {
-  type: string;
+/** Every transform of the given type in `transforms`. */
+export function transformsOfType<TransformType extends ITransform['type']>(
+  transforms: readonly ITransform[] | undefined,
+  transformType: TransformType,
+): Extract<ITransform, { type: TransformType }>[] {
+  return (transforms ?? []).filter(
+    (transform): transform is Extract<ITransform, { type: TransformType }> =>
+      transform.type === transformType,
+  );
 }
 
-export function hasClusterTransform(transforms: ITransformLike[]): boolean {
-  return transforms.some((transform) => transform.type === 'cluster');
+/** The first transform of the given type in `transforms`, if any. */
+export function findTransform<TransformType extends ITransform['type']>(
+  transforms: readonly ITransform[] | undefined,
+  transformType: TransformType,
+): Extract<ITransform, { type: TransformType }> | undefined {
+  return transformsOfType(transforms, transformType)[0];
+}
+
+export function hasClusterTransform(
+  transforms: readonly ITransform[] | undefined,
+): boolean {
+  return findTransform(transforms, 'cluster') !== undefined;
 }
 
 /**
@@ -38,9 +57,9 @@ export function hasClusterTransform(transforms: ITransformLike[]): boolean {
  */
 export function encodingFieldOptions(
   availableFields: IEncodingFieldOption[],
-  transforms: ITransformLike[],
+  transforms: readonly ITransform[],
 ): IEncodingFieldOption[] {
-  if (transforms.some((transform) => transform.type === 'kde')) {
+  if (findTransform(transforms, 'kde')) {
     return [{ value: '$density', label: '$density' }];
   }
 
@@ -63,7 +82,7 @@ export function encodingFieldOptions(
 /** Adds a seeded 'point_count' entry to `featureValues` for cluster layers. */
 export function featureValuesForEncoding(
   featureValues: Record<string, Set<any>>,
-  transforms: ITransformLike[],
+  transforms: readonly ITransform[],
 ): Record<string, Set<any>> {
   if (!hasClusterTransform(transforms) || 'point_count' in featureValues) {
     return featureValues;

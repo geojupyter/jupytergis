@@ -703,6 +703,17 @@ export class OpenLayersAdapter implements IMapAdapter {
     }
   }
 
+  /** Feature properties for identify, minus the member list OL Cluster stores on cluster features. */
+  private _identifyProperties(
+    rawProperties: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const properties = { ...rawProperties };
+    if (Array.isArray(properties.features)) {
+      delete properties.features;
+    }
+    return properties;
+  }
+
   private _identifyFeaturesAtPixel(e: MapBrowserEvent<any>): void {
     const geometries: OLGeometry[] = [];
     const features: IIdentifiedFeatureEntry[] = [];
@@ -724,8 +735,7 @@ export class OpenLayersAdapter implements IMapAdapter {
       const fid = feature.getId?.() ?? rawProps?.fid;
 
       if (rawProps && Object.keys(rawProps).length > 1) {
-        const { ...clean } = rawProps;
-        props = clean;
+        props = this._identifyProperties(rawProps);
         if (fid !== null) {
           // TODO Clean the cache under some condition?
           this._featureAttributeCache.set(fid, props);
@@ -1786,7 +1796,7 @@ export class OpenLayersAdapter implements IMapAdapter {
 
       selectInteraction.getFeatures().forEach((feature) => {
         identifiedFeatures.push({
-          feature: feature.getProperties(),
+          feature: this._identifyProperties(feature.getProperties()),
           // Specta has no IdentifyPanel to open floaters so we show them on identify.
           floaterOpen: this._model.isStoryPresentationActive(),
         });
