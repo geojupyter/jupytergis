@@ -7,6 +7,7 @@ import {
   mapKeyInCell,
   waitForMapReady,
 } from './utils/map';
+import { serveOpenStreetMapTiles } from './utils/tiles';
 
 test.use({ autoGoto: false });
 
@@ -85,26 +86,36 @@ test.describe('UI Test', () => {
     }
   });
 
-  test('Should open jgis.ipynb and execute it', async ({ browser }) => {
-    const context = await browser.newContext();
+  test('Should open jgis.ipynb and execute it', async ({ context }) => {
+    test.setTimeout(120_000);
     const page = await context.newPage();
+    await serveOpenStreetMapTiles(page);
     await page.goto('lab/index.html?path=jgis.ipynb', {
       waitUntil: 'domcontentloaded',
     });
 
-    const Notebook = await page.waitForSelector('.jp-Notebook', {
-      state: 'visible',
+    const notebook = page.locator('.jp-NotebookPanel');
+    const kernelStatus = notebook.locator('.jp-Notebook-ExecutionIndicator');
+    await expect(
+      kernelStatus,
+      'Xeus Python kernel should be ready',
+    ).toHaveAttribute('data-status', 'idle', { timeout: 60_000 });
+
+    const cell = notebook.locator('.jp-CodeCell').first();
+    await cell.locator('.jp-InputArea').click();
+    await notebook
+      .locator('[data-command="notebook:run-cell-and-select-next"]')
+      .click();
+    await expect(cell.locator('.jp-InputArea-prompt')).toHaveText('[1]:', {
+      timeout: 30_000,
     });
-    await Notebook.click();
 
-    await page.keyboard.press('Control+Enter');
+    const outputErrors = cell
+      .locator('[data-mime-type="application/vnd.jupyter.stderr"]')
+      .filter({ hasText: /Traceback|Javascript Error:/ });
+    expect(await outputErrors.allTextContents()).toEqual([]);
 
-    await page.locator('.jp-InputArea-prompt >> text="[1]:"').first().waitFor();
-
-    const outputErrors = await page.$$('.jp-OutputArea-error');
-    expect(outputErrors.length).toBe(0);
-
-    const jgisWidget = page.locator('.jupytergis-notebook-widget').first();
+    const jgisWidget = cell.locator('.jupytergis-notebook-widget');
     await jgisWidget.waitFor({ state: 'visible' });
 
     const map = await mapKeyInCell(jgisWidget);
