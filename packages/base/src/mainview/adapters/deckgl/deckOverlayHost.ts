@@ -4,6 +4,7 @@ import type {
   IJGISSource,
   IImageSource,
   IJupyterGISModel,
+  IModelLayer,
   IPolygonSource,
   IShapefileSource,
   IGeoJSONSource,
@@ -43,9 +44,14 @@ import type { INativeParquetSource } from './types';
  * the MapLibre adapter. VectorLayer+Shapefile/GeoParquet is also deck-backed.
  */
 export class DeckOverlayHost {
-  constructor(model: IJupyterGISModel, log: LogFn) {
+  constructor(
+    model: IJupyterGISModel,
+    log: LogFn,
+    onLayerError: (id: string, message: string) => void,
+  ) {
     this._model = model;
     this._log = log;
+    this._onLayerError = onLayerError;
     this._getter = makeCachedGetter(this._getters, log, 'MapLibreDeck');
   }
 
@@ -71,6 +77,13 @@ export class DeckOverlayHost {
     }
     this._overlay = undefined;
     this._layerIds = [];
+
+    for (const url of this._modelUrls.values()) {
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+    }
+    this._modelUrls.clear();
   }
 
   isDeckLayerType(type: string): boolean {
@@ -264,6 +277,7 @@ export class DeckOverlayHost {
       geoJsonData: this._geoJsonData,
       arrowTables: this._arrowTables,
       imageData: this._imageData,
+      modelUrl: (path: string) => this._modelUrl(path),
       getSource: (id: string) => this._model.getSource(id),
       getter: this._getter,
       log: this._log,
@@ -276,6 +290,37 @@ export class DeckOverlayHost {
     );
 
     this._overlay.setProps({ layers: layers as any });
+  }
+
+  private _modelUrl(path: string): string | undefined {
+    if (this._modelUrls.has(path)) {
+      return this._modelUrls.get(path) ?? undefined;
+    }
+
+    this._modelUrls.set(path, null);
+    readBinarySource(path, this._model)
+      .then((buffer) => {
+        this._modelUrls.set(
+          path,
+          URL.createObjectURL(
+            new Blob([buffer], { type: 'model/gltf-binary' }),
+          ),
+        );
+        this.syncLayers(this._layerIds);
+      })
+      .catch((error) => {
+        const message = `Model "${path}" could not be loaded: ${errorMessage(error)}`;
+        for (const id of this._layerIds) {
+          const parameters = this._model.getLayer(id)?.parameters as
+            | IModelLayer
+            | undefined;
+          if (parameters?.model === path) {
+            this._onLayerError(id, message);
+          }
+        }
+      });
+
+    return undefined;
   }
 
   private async _loadJsonPayload(
@@ -441,12 +486,14 @@ export class DeckOverlayHost {
 
   private readonly _model: IJupyterGISModel;
   private readonly _log: LogFn;
+  private readonly _onLayerError: (id: string, message: string) => void;
   private _overlay?: MapLibreOverlay;
   private _layerIds: string[] = [];
   private _jsonRecords = new Map<string, unknown[]>();
   private _geoJsonData = new Map<string, unknown>();
   private _arrowTables = new Map<string, INativeParquetSource>();
   private _imageData = new Map<string, DeckImageData>();
+  private _modelUrls = new Map<string, string | null>();
   private _getters = new Map<string, RecordGetter>();
   private _getter: (expression: string) => RecordGetter;
 }
