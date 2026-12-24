@@ -4,14 +4,18 @@ import {
   PolygonLayer,
   type GeoJsonLayerProps,
 } from '@deck.gl/layers';
+import { ScenegraphLayer } from '@deck.gl/mesh-layers';
 import type {
   IGeoJsonLayer,
   IImageLayer,
+  IJGISFilterItem,
   IJGISLayer,
   IJGISSource,
+  IModelLayer,
   IPolygonLayer,
   IPolygonSource,
 } from '@jupytergis/schema';
+import type { Feature, FeatureCollection, Point } from 'geojson';
 
 import {
   grammarToFeatureStyle,
@@ -36,6 +40,7 @@ export const DECK_OVERLAY_LAYER_TYPES = new Set([
   'PolygonLayer',
   'GeoJsonLayer',
   'ImageLayer',
+  'ModelLayer',
 ]);
 
 export type DeckImageData = {
@@ -57,6 +62,7 @@ export interface IDeckLayerBuildContext {
   geoJsonData: Map<string, unknown>;
   arrowTables: Map<string, INativeParquetSource>;
   imageData: Map<string, DeckImageData>;
+  modelUrl: (path: string) => string | undefined;
   getSource: (id: string) => IJGISSource | undefined;
   getter: (expression: string) => RecordGetter;
   log: LogFn;
@@ -357,6 +363,200 @@ export function createImageLayer(
   });
 }
 
+interface IModelInstance {
+  position: number[];
+  heading: number;
+}
+
+interface ITrack {
+  times: number[];
+  positions: number[][];
+}
+
+const trackCache = new WeakMap<object, { key: string; tracks: ITrack[] }>();
+
+function tracksOf(
+  data: FeatureCollection,
+  points: Feature<Point>[],
+  timeField: string,
+  trackField: string,
+): ITrack[] {
+  const key = `${timeField}:${trackField}`;
+  const cached = trackCache.get(data);
+  if (cached?.key === key) {
+    return cached.tracks;
+  }
+
+  const groups = new Map<unknown, Feature<Point>[]>();
+  for (const point of points) {
+    const track = point.properties?.[trackField];
+    const time = point.properties?.[timeField];
+    if (track === undefined || !Number.isFinite(time)) {
+      continue;
+    }
+
+    const group = groups.get(track);
+    if (group) {
+      group.push(point);
+    } else {
+      groups.set(track, [point]);
+    }
+  }
+
+  const tracks: ITrack[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) {
+      continue;
+    }
+
+    group.sort((a, b) => a.properties![timeField] - b.properties![timeField]);
+    tracks.push({
+      times: group.map((point) => point.properties![timeField]),
+      positions: group.map((point) => point.geometry.coordinates),
+    });
+  }
+
+  trackCache.set(data, { key, tracks });
+
+  return tracks;
+}
+
+function bearing([lng0, lat0]: number[], [lng1, lat1]: number[]): number {
+  const dx = (lng1 - lng0) * Math.cos((lat0 * Math.PI) / 180);
+
+  return (Math.atan2(dx, lat1 - lat0) * 180) / Math.PI;
+}
+
+function modelOnTrack(
+  { times, positions }: ITrack,
+  time: number,
+): IModelInstance | undefined {
+  const last = times.length - 1;
+  if (time < times[0] || time > times[last]) {
+    return undefined;
+  }
+
+  let lo = 0;
+  let hi = last - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (times[mid] <= time) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  const span = times[lo + 1] - times[lo];
+  const t = span > 0 ? (time - times[lo]) / span : 0;
+  const from = positions[lo];
+  const to = positions[lo + 1];
+
+  return {
+    position: from.map((value, i) => value + ((to[i] ?? value) - value) * t),
+    heading: bearing(from, to),
+  };
+}
+
+function modelsAtTime(
+  data: FeatureCollection,
+  points: Feature<Point>[],
+  filter: IJGISFilterItem,
+  trackField: string | undefined,
+): IModelInstance[] {
+  if (trackField) {
+    const time = Number(filter.value);
+
+    return tracksOf(data, points, filter.feature, trackField).flatMap(
+      (track) => modelOnTrack(track, time) ?? [],
+    );
+  }
+
+  return points
+    .filter((point) => {
+      const time = point.properties?.[filter.feature];
+
+      return time >= filter.betweenMin! && time <= filter.betweenMax!;
+    })
+    .map((point) => ({ position: point.geometry.coordinates, heading: 0 }));
+}
+
+function modelsWithoutTime(
+  points: Feature<Point>[],
+  trackField: string | undefined,
+): IModelInstance[] {
+  if (!trackField) {
+    return points.map((point) => ({
+      position: point.geometry.coordinates,
+      heading: 0,
+    }));
+  }
+
+  const starts = new Map<unknown, number[][]>();
+  for (const point of points) {
+    const track = point.properties?.[trackField];
+    if (track === undefined) {
+      continue;
+    }
+
+    const start = starts.get(track);
+    if (!start) {
+      starts.set(track, [point.geometry.coordinates]);
+    } else if (start.length === 1) {
+      start.push(point.geometry.coordinates);
+    }
+  }
+
+  return [...starts.values()].map(([from, to]) => ({
+    position: from,
+    heading: to ? bearing(from, to) : 0,
+  }));
+}
+
+export function createModelLayer(
+  id: string,
+  layer: IJGISLayer,
+  ctx: IDeckLayerBuildContext,
+): ScenegraphLayer<IModelInstance> | undefined {
+  const parameters = layer.parameters as IModelLayer | undefined;
+  const data = parameters?.source
+    ? (ctx.geoJsonData.get(parameters.source) as FeatureCollection | undefined)
+    : undefined;
+  const scenegraph = parameters?.model
+    ? ctx.modelUrl(parameters.model)
+    : undefined;
+  if (!data || !scenegraph) {
+    return undefined;
+  }
+
+  const points = (data.features ?? []).filter(
+    (feature): feature is Feature<Point> => feature.geometry?.type === 'Point',
+  );
+  if (points.length === 0) {
+    ctx.log('warning', `model layer "${layer.name ?? id}" has no points.`);
+    return undefined;
+  }
+
+  const timeFilter = layer.filters?.appliedFilters.find(
+    (filter) => filter.operator === 'between',
+  );
+  const models = timeFilter
+    ? modelsAtTime(data, points, timeFilter, parameters?.trackField)
+    : modelsWithoutTime(points, parameters?.trackField);
+
+  return new ScenegraphLayer<IModelInstance>({
+    id,
+    data: models,
+    scenegraph,
+    getPosition: (model) => model.position as [number, number],
+    // glTF models are Y-up, deck.gl is Z-up.
+    getOrientation: (model) => [0, -model.heading, 90],
+    sizeScale: parameters?.sizeScale,
+    opacity: parameters?.opacity,
+    visible: layer.visible ?? true,
+  });
+}
+
 /**
  * Build deck.gl overlay layers for the given document layer ids.
  */
@@ -402,6 +602,14 @@ export function buildDeckOverlayLayers(
       }
       case 'ImageLayer': {
         const created = createImageLayer(id, layer, ctx);
+        if (created) {
+          layers.push(created);
+        }
+
+        break;
+      }
+      case 'ModelLayer': {
+        const created = createModelLayer(id, layer, ctx);
         if (created) {
           layers.push(created);
         }
