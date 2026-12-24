@@ -1,9 +1,17 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
-import { Circle, MousePointer2, Pentagon, Spline, Trash2 } from 'lucide-react';
+import {
+  Circle,
+  PencilLine,
+  MousePointer2,
+  Pentagon,
+  Spline,
+  Trash2,
+} from 'lucide-react';
 import React from 'react';
 
 import { DrawCustomAttributesDialog } from '@/src/features/labels/components/DrawCustomAttributesDialog';
 import { DrawCustomAttributesPreview } from '@/src/features/labels/components/DrawCustomAttributesPreview';
+import { useMapFeatures } from '@/src/mainview/hooks/useMapFeatures';
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -15,6 +23,7 @@ const DRAW_GEOMETRIES = [
   { value: 'LineString', label: 'Line', icon: Spline },
   { value: 'Polygon', label: 'Polygon', icon: Pentagon },
   { value: 'Circle', label: 'Circle', icon: Circle },
+  { value: 'Freehand', label: 'Freehand', icon: PencilLine },
 ] as const;
 
 /** Empty string = select/edit mode (no draw tool armed). */
@@ -26,6 +35,7 @@ const DRAW_STATUS: Record<string, string> = {
   LineString: 'Click to add vertices.\nDouble-click to finish.',
   Polygon: 'Click to add vertices.\nDouble-click to finish.',
   Circle: 'Click to set the center.\nClick again to set the radius.',
+  Freehand: 'Click to draw a shape.\nClick again to finish.',
   delete: 'Click a feature to remove it.\nClick a marked one to keep it.',
 };
 
@@ -50,6 +60,11 @@ export function VectorDrawControls({
   readOnly = false,
   followColor,
 }: IVectorDrawControlsProps): JSX.Element {
+  const features = useMapFeatures(model);
+  const drawGeometries =
+    features?.name === 'OpenLayers'
+      ? DRAW_GEOMETRIES.filter(({ value }) => value !== 'Freehand')
+      : DRAW_GEOMETRIES;
   const toggleValue = drawGeometryLabel || SELECT_TOOL_VALUE;
   const status = drawGeometryLabel ? DRAW_STATUS[drawGeometryLabel] : undefined;
 
@@ -93,7 +108,7 @@ export function VectorDrawControls({
           >
             <MousePointer2 />
           </ToggleGroupItem>
-          {DRAW_GEOMETRIES.map(({ value, label, icon: Icon }) => (
+          {drawGeometries.map(({ value, label, icon: Icon }) => (
             <ToggleGroupItem
               key={value}
               value={value}
