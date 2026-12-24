@@ -1,10 +1,11 @@
 /**
  * Migration tests.
  *
- * Each version pair is tested against all fixture files that exist in both
- * test-fixtures/migrations/<from>/ and test-fixtures/migrations/<to>/. The
- * migrated output must be JSON-equal to the committed expected file — the same
- * source of truth as the Python migration tests.
+ * Each document in test-fixtures/migrations/before/, whatever its schema
+ * version, is migrated to the latest version and must be JSON-equal to the
+ * file of the same name in test-fixtures/migrations/after/ — the same source of
+ * truth as the Python migration tests. Expected files leave `schemaVersion`
+ * out, so that a schema bump does not change them.
  */
 
 import fs from 'fs';
@@ -16,50 +17,37 @@ jest.mock('@lumino/coreutils', () => ({
 }));
 
 import { migrateDocument } from '../../../schema/src/migrations';
+import { SCHEMA_VERSION } from '../../../schema/src/_interface/version';
 
 const FIXTURES_ROOT = path.resolve(
   __dirname,
   '../../../../packages/schema/test-fixtures/migrations',
 );
 
-const VERSION_PAIRS: [string, string][] = [['v0.5.0', 'v0.6.0']];
+const names = fs
+  .readdirSync(path.join(FIXTURES_ROOT, 'before'))
+  .filter((name) => name.endsWith('.jGIS'))
+  .sort();
 
-function sharedFixtureNames(fromV: string, toV: string): string[] {
-  const fromDir = path.join(FIXTURES_ROOT, fromV);
-  const toDir = path.join(FIXTURES_ROOT, toV);
-  if (!fs.existsSync(fromDir) || !fs.existsSync(toDir)) {
-    return [];
-  }
-  const fromNames = new Set(
-    fs.readdirSync(fromDir).filter((n) => n.endsWith('.jGIS')),
+function readFixture(folder: string, name: string): Record<string, any> {
+  return JSON.parse(
+    fs.readFileSync(path.join(FIXTURES_ROOT, folder, name), 'utf8'),
   );
-  return fs
-    .readdirSync(toDir)
-    .filter((n) => n.endsWith('.jGIS') && fromNames.has(n))
-    .sort();
 }
 
 describe('document migrations', () => {
-  for (const [fromV, toV] of VERSION_PAIRS) {
-    const names = sharedFixtureNames(fromV, toV);
+  it('has fixtures', () => {
+    expect(names.length).toBeGreaterThan(0);
+  });
 
-    describe(`${fromV} → ${toV}`, () => {
-      if (names.length === 0) {
-        it.todo('no shared fixtures found');
-      } else {
-        for (const name of names) {
-          it(`${name}`, () => {
-            const doc = JSON.parse(
-              fs.readFileSync(path.join(FIXTURES_ROOT, fromV, name), 'utf8'),
-            );
-            const expected = JSON.parse(
-              fs.readFileSync(path.join(FIXTURES_ROOT, toV, name), 'utf8'),
-            );
-            const toVersion = toV.replace(/^v/, ''); // "v0.6.0" → "0.6.0"
-            expect(migrateDocument(doc, toVersion)).toEqual(expected);
-          });
-        }
-      }
+  for (const name of names) {
+    it(`migrates ${name} to the latest version`, () => {
+      const { schemaVersion, ...migrated } = migrateDocument(
+        readFixture('before', name),
+      );
+
+      expect(schemaVersion).toBe(SCHEMA_VERSION);
+      expect(migrated).toEqual(readFixture('after', name));
     });
   }
 });
