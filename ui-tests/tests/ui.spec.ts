@@ -44,11 +44,16 @@ test.describe('UI Test', () => {
 
         if (isBuildingsProject) {
           await serveOpenStreetMapTiles(page);
+          // Mapbox vector tile v2 with one synthetic building polygon.
+          const buildingTile = Buffer.from(
+            'Gih4AgoJYnVpbGRpbmdzKIAgEhYSABgDIhAJgBiAGBqAEAAAgBD/DwAP',
+            'base64',
+          );
           await page.route(
             'https://planetarycomputer.microsoft.com/api/data/v1/vector/collections/ms-buildings/tilesets/global-footprints/tiles/**',
             (route) =>
               route.fulfill({
-                path: path.resolve(__dirname, '../fixtures/buildings.mvt'),
+                body: buildingTile,
                 contentType: 'application/vnd.mapbox-vector-tile',
                 headers: { 'Access-Control-Allow-Origin': '*' },
               }),
