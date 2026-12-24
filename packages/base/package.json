@@ -57,7 +57,6 @@
     "@geoarrow/deck.gl-geoarrow": "^0.4.2",
     "@geomatico/maplibre-cog-protocol": "^0.10.0",
     "@jupyter/collaboration": "^5.0.4",
-    "@jupyter/react-components": "^0.16.6",
     "@jupyter/ydoc": "^2.0.0 || ^3.0.0 || ^4.0.0",
     "@jupytergis/schema": "^0.19.0",
     "@jupyterlab/application": "^4.6",
