@@ -132,7 +132,10 @@ import {
   getDefaultRGBBands,
   IZarrBandInfo,
 } from '@/src/features/layers/symbology/zarrBandDiscovery';
-import { grammarToOLLayer } from '@/src/mainview/adapters/openlayers/grammarToOLLayer';
+import {
+  grammarToOLLayer,
+  updateGrammarLayerFilters,
+} from '@/src/mainview/adapters/openlayers/grammarToOLLayer';
 import {
   extractEncodingFieldValues,
   grammarToOLStyle,
@@ -146,7 +149,10 @@ import {
   IMapAdapterOptions,
   VIEWPORT_SYNC_INTERVAL,
 } from '@/src/mainview/mapAdapter';
-import { compileLayerFilters } from '@/src/mainview/utils/layerFilters';
+import {
+  compileLayerFilters,
+  sameExceptFilters,
+} from '@/src/mainview/utils/layerFilters';
 import { resolveGeoTiffSource } from '@/src/shared/geotiff';
 import { locationIndicatorSrc, markerIcon } from '@/src/shared/icons';
 import { maybeProxied } from '@/src/shared/proxy';
@@ -2094,6 +2100,7 @@ export class OpenLayersAdapter implements IMapAdapter {
         const safeIndex = Math.min(index, numLayers);
 
         this._map.getLayers().insertAt(safeIndex, newMapLayer);
+        this._renderedLayers.set(id, layer);
         this._trackLayerViewState(id, newMapLayer);
 
         if (
@@ -2208,6 +2215,7 @@ export class OpenLayersAdapter implements IMapAdapter {
     if (mapLayer) {
       this._map.removeLayer(mapLayer);
     }
+    this._renderedLayers.delete(id);
   }
 
   /**
@@ -2229,6 +2237,8 @@ export class OpenLayersAdapter implements IMapAdapter {
       console.warn(`Could not update layer ${id} - layer not found in adapter`);
       return;
     }
+    const renderedLayer = this._renderedLayers.get(id);
+    this._renderedLayers.set(id, layer);
 
     layer.type !== 'StorySegmentLayer' && mapLayer.setVisible(layer.visible);
 
@@ -2249,6 +2259,14 @@ export class OpenLayersAdapter implements IMapAdapter {
           jgisSource?.type !== 'FeatureStoreSource' &&
           Array.isArray(layerParams.symbologyState?.layers)
         ) {
+          if (renderedLayer && sameExceptFilters(renderedLayer, layer)) {
+            updateGrammarLayerFilters(
+              mapLayer as Layer | LayerGroup,
+              layer.filters,
+              renderedLayer.filters,
+            );
+            break;
+          }
           this._syncGrammarSubLayers(id, layer, mapLayer as Layer | LayerGroup);
           break;
         }
@@ -3893,6 +3911,7 @@ export class OpenLayersAdapter implements IMapAdapter {
   private _map: OlMap;
   private _sourceToLayerMap = new Map();
   private _sources = new Map<string, any>();
+  private _renderedLayers = new Map<string, IJGISLayer>();
   private _model: IJupyterGISModel;
   private _mainViewId?: string;
   private _drawTool: IDrawToolAdapter;
