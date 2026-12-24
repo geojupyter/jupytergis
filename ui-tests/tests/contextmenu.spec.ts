@@ -2,6 +2,79 @@ import path from 'path';
 
 import { expect, galata, test } from '@jupyterlab/galata';
 
+import { getLayerSummary, getView, mapKeyForFile } from './utils/map';
+
+test('Zoom to Layer is disabled for an empty GeoJSON layer', async ({
+  page,
+  request,
+  tmpPath,
+}) => {
+  const filename = 'zoom-to-layer.jGIS';
+  const documentPath = `/${tmpPath}/${filename}`;
+  const layer = (name: string, source: string) => ({
+    name,
+    type: 'VectorLayer',
+    visible: true,
+    parameters: { source },
+  });
+  const source = (name: string, features: object[]) => ({
+    name,
+    type: 'GeoJSONSource',
+    parameters: { data: { type: 'FeatureCollection', features } },
+  });
+  const doc = {
+    schemaVersion: '0.5.0',
+    layerTree: ['empty', 'populated'],
+    layers: {
+      empty: layer('Empty GeoJSON', 'empty-source'),
+      populated: layer('Populated GeoJSON', 'populated-source'),
+    },
+    sources: {
+      'empty-source': source('Empty source', []),
+      'populated-source': source('Populated source', [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [12, 48] },
+          properties: {},
+        },
+      ]),
+    },
+    metadata: {},
+    options: { longitude: 0, latitude: 0, zoom: 1, projection: 'EPSG:3857' },
+  };
+  await galata
+    .newContentsHelper(request)
+    .uploadContent(JSON.stringify(doc), 'text', documentPath);
+  await page.filebrowser.open(documentPath);
+
+  const key = await mapKeyForFile(page, filename);
+  await expect
+    .poll(() => getLayerSummary(page, key))
+    .toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'empty', featureCount: 0 }),
+        expect.objectContaining({ id: 'populated', featureCount: 1 }),
+      ]),
+    );
+
+  const layers = page.getByLabel('Layers', { exact: true });
+  const zoom = page.getByRole('menuitem', {
+    name: 'Zoom to Layer',
+    exact: true,
+  });
+
+  await layers.getByText('Empty GeoJSON').click({ button: 'right' });
+  await expect(zoom).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  await layers.getByText('Populated GeoJSON').click({ button: 'right' });
+  await expect(zoom).toBeEnabled();
+  await zoom.click();
+  await expect
+    .poll(() => getView(page, key))
+    .toMatchObject({ longitude: 12, latitude: 48 });
+});
+
 test.describe('context menu', () => {
   test.beforeAll(async ({ request }) => {
     const content = galata.newContentsHelper(request);
