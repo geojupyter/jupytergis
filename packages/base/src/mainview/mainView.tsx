@@ -39,7 +39,6 @@ import { CommandIDs } from '@/src/constants';
 import AnnotationFloater from '@/src/features/annotations/components/AnnotationFloater';
 import { EditFeatureAttributesDialog } from '@/src/features/draw-tool/components/EditFeatureAttributesDialog';
 import { FollowDialogMirror } from '@/src/features/follow';
-import { LocateButton } from '@/src/features/geolocation/LocateButton';
 import FeatureFloater from '@/src/features/identify/components/FeatureFloater';
 import { PlaceSearch } from '@/src/features/place-search/PlaceSearch';
 import {
@@ -1996,10 +1995,6 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               </div>
             ) : null}
             {showSidePanels ? <PlaceSearch model={this._model} /> : null}
-            <LocateButton
-              model={this._model}
-              commands={this._mainViewModel.commands}
-            />
             {comparison ? (
               <SwipeDivider
                 position={comparison.position}

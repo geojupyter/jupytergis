@@ -4,6 +4,11 @@ import { LocateFixedIcon } from 'lucide-react';
 import React from 'react';
 
 import { CommandIDs } from '@/src/constants';
+import {
+  AccordionItem,
+  AccordionTrigger,
+} from '@/src/shared/components/Accordion';
+import { FloatingPanelId } from '@/src/workspace/panels/floatingPanelDock';
 import { useUIState } from '@/src/workspace/panels/hooks/useUIState';
 
 export function LocateButton({
@@ -20,18 +25,27 @@ export function LocateButton({
   }
 
   return (
-    <button
-      type="button"
-      aria-label="Center on my location"
-      title="Center on my location"
-      className="absolute right-2 bottom-24 z-10 flex size-9 items-center justify-center rounded-full border bg-popover text-popover-foreground shadow-md hover:bg-accent"
-      onClick={() =>
-        void commands.execute(CommandIDs.getGeolocation, {
-          filePath: model.filePath,
-        })
-      }
+    <AccordionItem
+      value={FloatingPanelId.Locate}
+      className="jgis-floating-right-panel border-none"
     >
-      <LocateFixedIcon className="size-5" />
-    </button>
+      <div className="jgis-floating-right-panel-shell">
+        <AccordionTrigger
+          variant="plain"
+          hideChevron
+          className="jgis-floating-right-panel-header"
+          aria-label="Center on my location"
+          title="Center on my location"
+          onClick={(event) => {
+            event.preventBaseUIHandler();
+            void commands.execute(CommandIDs.getGeolocation, {
+              filePath: model.filePath,
+            });
+          }}
+        >
+          <LocateFixedIcon className="jgis-floating-right-panel-icon" />
+        </AccordionTrigger>
+      </div>
+    </AccordionItem>
   );
 }
