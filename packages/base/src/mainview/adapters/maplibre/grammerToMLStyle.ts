@@ -15,15 +15,27 @@
  *   kde radius + blur                -> heatmap-radius
  *   kde weightField                  -> heatmap-weight
  *   pixel-color colorMap             -> heatmap-color
+ *
+ * A text-value mapping becomes a 'symbol' layer for labels, and since
+ * MapLibre drops features with an empty text field, a cluster count label on
+ * 'point_count_abbreviated' shows only on clusters.
+ *
+ * A cluster grammar layer keeps its normal specs but points at a derived
+ * source registered with MapLibre clustering on (cluster + clusterRadius,
+ * the transform's radius), where clusters carry 'point_count' alongside the
+ * original properties so encodings can map it like any other field, and lone
+ * points render through the same rules with that field absent.
  */
 
 import {
+  IClusterTransform,
   IGrammarLayer,
   IGrammarSymbologyState,
   IJGISFilter,
   IKDETransform,
 } from '@jupytergis/schema';
 
+import { findTransform } from '../../../features/layers/symbology/clusterFields';
 import {
   DEFAULT_HEATMAP_GRADIENT,
   extractHeatmapGradient,
@@ -35,7 +47,12 @@ import {
   webMercatorResolutionForZoom,
 } from '../openlayers/grammarToOLStyle';
 
-export type MapLibreSubLayerType = 'fill' | 'line' | 'circle' | 'heatmap';
+export type MapLibreSubLayerType =
+  | 'fill'
+  | 'line'
+  | 'circle'
+  | 'heatmap'
+  | 'symbol';
 
 export interface IMapLibreLayerSpec {
   id: string;
@@ -43,7 +60,11 @@ export interface IMapLibreLayerSpec {
   source: string;
   'source-layer'?: string;
   filter?: any[];
-  layout: { visibility: 'visible' | 'none' };
+  layout: {
+    visibility: 'visible' | 'none';
+    'text-field'?: any;
+    'text-size'?: number;
+  };
   paint: Record<string, any>;
 }
 
@@ -125,6 +146,22 @@ export interface IGrammarToMapLibreOptions {
   visible: boolean;
   sourceLayer?: string;
   filters?: IJGISFilter;
+  /**
+   * Resolves a cluster transform to the derived clustered source id the
+   * adapter registered for it, when undefined,
+   * clustered grammar layers stay on the base source, unclustered.
+   */
+  resolveClusterSourceId?: (
+    clusterTransform: IClusterTransform,
+  ) => string | undefined;
+}
+
+/** Derived source id for one base source clustered at one radius. */
+export function clusterSourceIdFor(
+  baseSourceId: string,
+  clusterRadius: number,
+): string {
+  return `${baseSourceId}#cluster:${clusterRadius}`;
 }
 
 const isGeom = (...types: string[]) =>
@@ -266,12 +303,15 @@ function compileGrammarLayer(
   grammarLayer: IGrammarLayer | undefined,
   index: number,
 ): IMapLibreLayerSpec[] {
-  const kde = grammarLayer?.preprocess?.find(
-    (t): t is IKDETransform => t.type === 'kde',
-  );
+  const kde = findTransform(grammarLayer?.preprocess, 'kde');
   if (grammarLayer && kde) {
     return [compileKdeLayer(o, grammarLayer, kde, index)];
   }
+
+  const cluster = findTransform(grammarLayer?.preprocess, 'cluster');
+  const clusteredSourceId = cluster
+    ? o.resolveClusterSourceId?.(cluster)
+    : undefined;
 
   // Same fallback OL uses when a grammar layer produces no style at all.
   const compiled = grammarLayer
@@ -317,7 +357,7 @@ function compileGrammarLayer(
   };
 
   const base = {
-    source: o.sourceId,
+    source: clusteredSourceId ?? o.sourceId,
     ...(o.sourceLayer ? { 'source-layer': o.sourceLayer } : {}),
     layout: { visibility: o.visible ? 'visible' : 'none' } as const,
   };
@@ -364,6 +404,27 @@ function compileGrammarLayer(
         'circle-stroke-width': t('circle-stroke-width', 0),
         'circle-opacity': o.opacity,
         'circle-stroke-opacity': o.opacity,
+      },
+    });
+  }
+
+  // After the circle so labels draw on top of their points.
+  if ('text-value' in flat) {
+    specs.push({
+      ...base,
+      id: `${o.id}:${index}:symbol`,
+      type: 'symbol',
+      filter: isGeom('Point'),
+      layout: {
+        visibility: o.visible ? 'visible' : 'none',
+        'text-field': t('text-value', ''),
+        'text-size': 12,
+      },
+      paint: {
+        'text-color': t('text-fill-color', '#000000'),
+        'text-halo-color': t('text-stroke-color', '#ffffff'),
+        'text-halo-width': t('text-stroke-width', 1),
+        'text-opacity': o.opacity,
       },
     });
   }

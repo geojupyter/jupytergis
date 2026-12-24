@@ -31,6 +31,8 @@ import { vega2ol } from 'vega2ol';
 import {
   computeCategorizedColorStops,
   computeGraduatedColorStops,
+  DEFAULT_CIRCLE_RADIUS,
+  DEFAULT_FLAT_STYLE,
   STOP_NULL,
   STOP_UNDEFINED,
   SymbologyState,
@@ -424,6 +426,26 @@ function assembleStyle(
     // Alpha-only with no direct pixel-color: compose with black.
     const a = encodingExprs.get('pixel-alpha') ?? 1;
     style['pixel-color'] = ['color', 0, 0, 0, a] as ExpressionValue;
+  }
+
+  // Add the default radius and fill when a mapping leaves them out, OL
+  // draws nothing without them.
+  const hasCircleEncoding = [...encodingExprs.keys()].some((encodingName) =>
+    encodingName.startsWith('circle-'),
+  );
+
+  if (hasCircleEncoding && !('circle-radius' in style)) {
+    style['circle-radius'] = DEFAULT_CIRCLE_RADIUS;
+  }
+
+  if (
+    'circle-radius' in style &&
+    !('circle-fill-color' in style) &&
+    !('circle-stroke-color' in style)
+  ) {
+    style['circle-fill-color'] = DEFAULT_FLAT_STYLE[
+      'circle-fill-color'
+    ] as ExpressionValue;
   }
 
   return style;

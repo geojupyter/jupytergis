@@ -18,13 +18,19 @@ interface IUseGetPropertiesProps {
 
 interface IUseGetPropertiesResult {
   featureProperties: Record<string, Set<any>>;
+  featureCount: number;
   isLoading: boolean;
   error?: Error;
 }
 
+interface ICollectedProperties {
+  propertiesByField: Record<string, Set<any>>;
+  featureCount: number;
+}
+
 function propertiesFromFeatureCollection(data: {
   features?: GeoJSONFeature1[];
-}): Record<string, Set<any>> {
+}): ICollectedProperties {
   const result: Record<string, Set<any>> = {};
 
   data.features?.forEach((feature: GeoJSONFeature1) => {
@@ -38,7 +44,10 @@ function propertiesFromFeatureCollection(data: {
     }
   });
 
-  return result;
+  return {
+    propertiesByField: result,
+    featureCount: data.features?.length ?? 0,
+  };
 }
 
 async function getGeoJsonProperties({
@@ -49,7 +58,7 @@ async function getGeoJsonProperties({
   source: any;
   model: IJupyterGISModel;
   sourceType: SourceType;
-}): Promise<Record<string, Set<any>>> {
+}): Promise<ICollectedProperties> {
   const data = await (async () => {
     if (source.parameters.path) {
       return await loadFile({
@@ -83,11 +92,14 @@ async function getGeoParquetProperties({
   sourceId: string;
   model: IJupyterGISModel;
   sourceType: SourceType;
-}): Promise<Record<string, Set<any>>> {
+}): Promise<ICollectedProperties> {
   const host = getDeckOverlayHost(model);
   const native = host?.getNativeParquet(sourceId);
   if (native) {
-    return collectArrowFeatureProperties(native);
+    return {
+      propertiesByField: collectArrowFeatureProperties(native),
+      featureCount: native.table.numRows,
+    };
   }
 
   const geojson = host?.getGeoJsonData(sourceId);
@@ -108,8 +120,9 @@ async function getRecordProperties({
   source: any;
   model: IJupyterGISModel;
   sourceType: SourceType;
-}): Promise<Record<string, Set<any>>> {
+}): Promise<ICollectedProperties> {
   const result: Record<string, Set<any>> = {};
+  let featureCount = 0;
   const inline = source.parameters.data;
   const data =
     Array.isArray(inline) && inline.length > 0
@@ -128,6 +141,7 @@ async function getRecordProperties({
     if (!record || typeof record !== 'object' || Array.isArray(record)) {
       continue;
     }
+    featureCount += 1;
 
     for (const [key, value] of Object.entries(record)) {
       if (!result[key]) {
@@ -144,7 +158,7 @@ async function getRecordProperties({
     }
   }
 
-  return result;
+  return { propertiesByField: result, featureCount };
 }
 
 function getVectorTileProperties({
@@ -153,7 +167,7 @@ function getVectorTileProperties({
 }: {
   model: IJupyterGISModel;
   sourceId: string;
-}): Record<string, Set<any>> {
+}): ICollectedProperties {
   const result: Record<string, Set<any>> = {};
   const features = model.getFeaturesForCurrentTile({ sourceId });
 
@@ -169,7 +183,7 @@ function getVectorTileProperties({
     }
   });
 
-  return result;
+  return { propertiesByField: result, featureCount: features.length };
 }
 
 export const useGetProperties = ({
@@ -179,6 +193,7 @@ export const useGetProperties = ({
   const [featureProperties, setFeatureProperties] = useState<
     Record<string, Set<any>>
   >({});
+  const [featureCount, setFeatureCount] = useState(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | undefined>();
 
@@ -195,11 +210,11 @@ export const useGetProperties = ({
       }
 
       const sourceType = source.type;
-      let result: Record<string, Set<any>>;
+      let collected: ICollectedProperties;
 
       switch (sourceType) {
         case 'GeoParquetSource':
-          result = await getGeoParquetProperties({
+          collected = await getGeoParquetProperties({
             source,
             sourceId,
             model,
@@ -208,19 +223,28 @@ export const useGetProperties = ({
           break;
         case 'GeoJSONSource':
         case 'ShapefileSource':
-          result = await getGeoJsonProperties({ source, model, sourceType });
+          collected = await getGeoJsonProperties({
+            source,
+            model,
+            sourceType,
+          });
           break;
         case 'PolygonSource':
-          result = await getRecordProperties({ source, model, sourceType });
+          collected = await getRecordProperties({
+            source,
+            model,
+            sourceType,
+          });
           break;
         case 'VectorTileSource':
-          result = getVectorTileProperties({ model, sourceId });
+          collected = getVectorTileProperties({ model, sourceId });
           break;
         default:
           throw new Error(`Unsupported source type: ${sourceType}`);
       }
 
-      setFeatureProperties(result);
+      setFeatureProperties(collected.propertiesByField);
+      setFeatureCount(collected.featureCount);
     } catch (err) {
       setError(err as Error);
     } finally {
@@ -251,5 +275,5 @@ export const useGetProperties = ({
     };
   }, [model, layerId]);
 
-  return { featureProperties, isLoading, error };
+  return { featureProperties, featureCount, isLoading, error };
 };

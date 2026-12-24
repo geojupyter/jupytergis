@@ -3,7 +3,8 @@
  *
  * grammarToOLLayer compiles an IGrammarSymbologyState into a single OL layer:
  *
- *   • one non-KDE grammar layer  → VectorImageLayer
+ *   • one non-KDE grammar layer  → VectorImageLayer (over a Cluster
+ *     source when the layer carries a cluster transform)
  *   • one KDE grammar layer      → HeatmapLayer
  *   • multiple grammar layers    → LayerGroup containing the above
  *
@@ -17,6 +18,8 @@ import {
   IJGISLayer,
   IKDETransform,
 } from '@jupytergis/schema';
+import Feature, { FeatureLike } from 'ol/Feature';
+import type Point from 'ol/geom/Point';
 import {
   Heatmap as HeatmapLayer,
   Layer,
@@ -25,9 +28,11 @@ import {
 } from 'ol/layer';
 import LayerGroup from 'ol/layer/Group';
 import { Vector as VectorSource } from 'ol/source';
+import ClusterSource from 'ol/source/Cluster';
 import DataTileSource from 'ol/source/DataTile';
 import { Rule } from 'ol/style/flat';
 
+import { findTransform } from '@/src/features/layers/symbology/clusterFields';
 import {
   DEFAULT_HEATMAP_GRADIENT,
   extractHeatmapGradient,
@@ -51,7 +56,8 @@ type RasterTileSource = DataTileSource & { bandCount?: number };
  *
  * Raster layers (GeoTiff/GeoZarr): each grammar layer → WebGLTile (pixel-color
  *   encoding → color style), band_N fields → ['band', N] expressions.
- * Any other layer: non-KDE → VectorImageLayer, KDE → HeatmapLayer.
+ * Any other layer: KDE → HeatmapLayer, cluster → VectorImageLayer over a
+ * Cluster source, anything else → VectorImageLayer over the base source.
  *
  * When the state contains multiple grammar layers a LayerGroup is returned;
  * otherwise the appropriate single layer type is returned directly.
@@ -61,6 +67,98 @@ type RasterTileSource = DataTileSource & { bandCount?: number };
  * the layer id rather than `true`, which would pool every decluttered layer in
  * the map into one group and make them hide each other's symbols.
  */
+// ---------------------------------------------------------------------------
+// Clustering
+// ---------------------------------------------------------------------------
+
+/** MapLibre-style count abbreviation: 999 → '999', 1500 → '1.5k'. */
+export function abbreviateClusterCount(clusterCount: number): string {
+  if (clusterCount < 1000) {
+    return `${clusterCount}`;
+  }
+  if (clusterCount < 1000000) {
+    return `${Number((clusterCount / 1000).toFixed(1))}k`;
+  }
+  return `${Number((clusterCount / 1000000).toFixed(1))}M`;
+}
+
+/**
+ * Build the render feature for one cluster. Lone points keep their source
+ * properties (matching MapLibre, where unclustered points pass through), and
+ * count properties are set only on multi-feature clusters so `['has',
+ * 'point_count']` guards and missing-value fallbacks behave as they do
+ * under MapLibre.
+ */
+export function createClusterFeature(
+  clusterPoint: Point,
+  clusterFeatures: FeatureLike[],
+): Feature {
+  const clusterFeature = new Feature({ geometry: clusterPoint });
+  const [onlyFeature] = clusterFeatures;
+  if (clusterFeatures.length === 1 && onlyFeature) {
+    const { geometry: _memberGeometry, ...memberProperties } =
+      onlyFeature.getProperties();
+    for (const [propertyName, propertyValue] of Object.entries(
+      memberProperties,
+    )) {
+      clusterFeature.set(propertyName, propertyValue);
+    }
+  }
+  clusterFeature.set('features', clusterFeatures);
+
+  if (clusterFeatures.length > 1) {
+    clusterFeature.set('point_count', clusterFeatures.length);
+    clusterFeature.set(
+      'point_count_abbreviated',
+      abbreviateClusterCount(clusterFeatures.length),
+    );
+  }
+
+  return clusterFeature;
+}
+
+/** Points-only clustering: other geometries are not considered for clustering. */
+function clusterGeometryFunction(feature: FeatureLike): Point | null {
+  const geometry = feature.getGeometry();
+
+  return geometry?.getType() === 'Point' ? (geometry as Point) : null;
+}
+
+/**
+ * One Cluster source per (base source, radius), cached for the base source's
+ * lifetime. Grammar layers are recompiled on every symbology change, and an
+ * uncached Cluster would leak a change listener on the shared base source.
+ */
+const clusterSourceCache = new WeakMap<
+  VectorSource,
+  Map<number, ClusterSource>
+>();
+
+function clusterSourceFor(
+  source: VectorSource,
+  clusterRadius: number,
+): ClusterSource {
+  let sourcesByRadius = clusterSourceCache.get(source);
+
+  if (!sourcesByRadius) {
+    sourcesByRadius = new Map();
+    clusterSourceCache.set(source, sourcesByRadius);
+  }
+  let clusterSource = sourcesByRadius.get(clusterRadius);
+
+  if (!clusterSource) {
+    clusterSource = new ClusterSource({
+      source,
+      distance: clusterRadius,
+      geometryFunction: clusterGeometryFunction,
+      createCluster: createClusterFeature,
+    });
+    sourcesByRadius.set(clusterRadius, clusterSource);
+  }
+
+  return clusterSource;
+}
+
 export function grammarToOLLayer({
   layer,
   layerId,
@@ -164,9 +262,7 @@ function compileGrammarLayer(
   resolutionForZoom?: (zoom: number) => number,
   filter?: LayerFilterExpression,
 ): VectorImageLayer | HeatmapLayer {
-  const kdeTransform = grammarLayer.preprocess?.find(
-    (t): t is IKDETransform => t.type === 'kde',
-  );
+  const kdeTransform = findTransform(grammarLayer.preprocess, 'kde');
 
   if (kdeTransform) {
     return compileKDELayer(
@@ -180,9 +276,19 @@ function compileGrammarLayer(
     );
   }
 
+  const clusterTransform = findTransform(grammarLayer.preprocess, 'cluster');
+
+  // Clustering wraps the base source in an OL Cluster source; wrapping a
+  // non-vector source is not possible, so those stay unclustered (as in
+  // the MapLibre adapter's vector-tile fallback).
+  const effectiveSource =
+    clusterTransform && source instanceof VectorSource
+      ? clusterSourceFor(source, clusterTransform.radius)
+      : source;
+
   return compileVectorLayer(
     grammarLayer,
-    source,
+    effectiveSource,
     opacity,
     visible,
     featureValues,

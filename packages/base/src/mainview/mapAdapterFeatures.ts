@@ -63,7 +63,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
   geolocation: true,
   layerComparison: true,
   heatmapSymbology: true,
-  clusterSymbology: false,
+  clusterSymbology: true,
   zoomRangeSymbology: true,
   customProjections: false,
 };
@@ -108,7 +108,7 @@ export const OPENLAYERS_FEATURES: IMapAdapterFeatures = {
   storyMaps: true,
   layerComparison: true,
   heatmapSymbology: true,
-  clusterSymbology: false,
+  clusterSymbology: true,
   zoomRangeSymbology: true,
   customProjections: true,
 };
@@ -204,7 +204,7 @@ type SymbologyKey =
 
 const SYMBOLOGY_LABELS: Record<SymbologyKey, string> = {
   heatmapSymbology: 'Heatmap (KDE)',
-  clusterSymbology: 'Point Clustring',
+  clusterSymbology: 'Point Clustering',
   zoomRangeSymbology: 'Zoom range conditions',
 };
 
