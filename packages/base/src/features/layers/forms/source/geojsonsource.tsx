@@ -6,6 +6,7 @@ import { Ajv, type ValidateFunction } from 'ajv';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { FileSelectorWidget } from '@/src/shared/formbuilder/objectform/fileselectorwidget';
+import { createLatestValidation } from '@/src/shared/formbuilder/objectform/latestValidation';
 import { SchemaForm } from '@/src/shared/formbuilder/objectform/SchemaForm';
 import {
   processBaseSchema,
@@ -59,7 +60,7 @@ export function GeoJSONSourcePropertiesForm(
   }, []);
 
   const validatePath = useCallback(
-    async (path: string | undefined) => {
+    async (path: string | undefined, isCurrent: () => boolean) => {
       const nextErrors: IDict = {};
       let valid = true;
       let error = '';
@@ -104,11 +105,18 @@ export function GeoJSONSourcePropertiesForm(
         nextErrors.path = { __errors: [] };
       }
 
-      setExtraErrors(nextErrors);
-      formErrorSignal?.emit(!valid);
+      if (isCurrent()) {
+        setExtraErrors(nextErrors);
+        formErrorSignal?.emit(!valid);
+      }
     },
     [model, validateGeoJSON, formErrorSignal],
   );
+  const pathValidation = useMemo(
+    () => createLatestValidation(validatePath),
+    [validatePath],
+  );
+  useEffect(() => pathValidation.cancel, [pathValidation]);
 
   const uiSchema = useMemo(() => {
     const builtUiSchema: UiSchema = {};
@@ -149,10 +157,12 @@ export function GeoJSONSourcePropertiesForm(
       handleChangeBase(data);
 
       if (data.path !== undefined) {
-        void validatePath(data.path);
+        // Block dialog confirmation while debounced validation is pending.
+        formErrorSignal?.emit(true);
+        pathValidation.schedule(data.path);
       }
     },
-    [handleChangeBase, validatePath],
+    [handleChangeBase, pathValidation, formErrorSignal],
   );
 
   const handleSubmit = useCallback(
@@ -181,7 +191,7 @@ export function GeoJSONSourcePropertiesForm(
 
   useEffect(() => {
     if (formData?.path) {
-      void validatePath(formData?.path);
+      void pathValidation.run(formData?.path);
     }
   }, []);
 
