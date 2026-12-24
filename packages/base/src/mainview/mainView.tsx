@@ -1029,7 +1029,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     this._followedViewport = null;
 
     // If we are unfollowing, reset to local viewport and clear follow UI.
-    if (this.state.remoteUser !== null) {
+    if (this.state.remoteUser) {
       this._mapAdapter?.setNavigationEnabled(true);
       this.setState((old) => ({
         ...old,
