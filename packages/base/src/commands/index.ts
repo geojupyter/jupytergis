@@ -2193,8 +2193,7 @@ export function addCommands(
 
       const options: PositionOptions = {
         enableHighAccuracy: true,
-        timeout: 5000,
-        maximumAge: 0,
+        maximumAge: Infinity,
       };
 
       const success = (pos: GeolocationPosition) => {
@@ -2213,8 +2212,8 @@ export function addCommands(
   });
 
   commands.addCommand(CommandIDs.toggleLocationIndicator, {
-    label: trans.__('Toggle Location Indicator'),
-    caption: 'Display a live location indicator based on your GPS position.',
+    label: trans.__('Show My Location'),
+    caption: 'Show your location on the map.',
     isToggled: () =>
       Boolean(
         tracker.currentWidget?.model.getUIState().locationIndicatorActive,
@@ -2232,6 +2231,7 @@ export function addCommands(
       });
       commands.notifyCommandChanged(CommandIDs.toggleLocationIndicator);
     },
+    ...icons.get(CommandIDs.toggleLocationIndicator),
   });
 
   // Panel visibility commands
