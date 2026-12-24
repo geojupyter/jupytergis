@@ -30,6 +30,7 @@ import type {
   IRasterLayer,
   IRasterSource,
   IRasterDemSource,
+  IStacLayer,
   IStorySegmentLayer,
   ITerrainLayer,
   IVectorLayer,
@@ -126,6 +127,13 @@ import {
   setOpenEOColorFunction,
 } from '../maplibre/openEOProtocol';
 import { MapLibreHighlight } from './maplibreHighlight';
+import type { IStacItemData } from './stacAssets';
+import {
+  buildStacLayer,
+  removeStacSources,
+  setStacLayerOpacity,
+} from './stacLayer';
+import type { IStacLayerBuildContext } from './stacLayer';
 
 const WORLD_EXTENT = [-180, -85.051129, 180, 85.051129];
 const LOCATION_ACCURACY_ID = 'jgis-location-accuracy';
@@ -1847,6 +1855,11 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   private async _buildMapLayer(id: string, layer: IJGISLayer): Promise<void> {
+    if (layer.type === 'StacLayer') {
+      await this._buildStacLayer(id, layer);
+      return;
+    }
+
     const sourceId = layer.parameters?.source;
 
     if (!sourceId) {
@@ -2101,6 +2114,74 @@ export class MapLibreAdapter implements IMapAdapter {
     this._layerVisibility.set(id, visible);
   }
 
+  /**
+   * A STAC layer has no source of its own: each asset of the item becomes its
+   * own source and style layer, tracked together under the layer id.
+   */
+  private async _buildStacLayer(id: string, layer: IJGISLayer): Promise<void> {
+    const context: IStacLayerBuildContext = {
+      map: this._map,
+      proxy: (url) => maybeProxied(url, this._model),
+      resolveCogUrl: (sourceId, url) =>
+        this._resolveCogUrl(sourceId, url, {
+          urls: [{ url }],
+        } as IGeoTiffSource),
+      registerCogSource: (sourceId, url) =>
+        this._cogSources.set(sourceId, { url }),
+      cacheGeoJson: (sourceId, data) => this._geojsonData.set(sourceId, data),
+      addDefaultStyleLayers: (sourceId, visible, opacity) => {
+        this._addStyleLayers(
+          sourceId,
+          sourceId,
+          visible,
+          opacity,
+          undefined,
+          undefined,
+        );
+        // _addStyleLayers keys its ids by the layer it styles, move them to the child.
+        const mapLayerIds = this._layerSubIds.get(sourceId) ?? [];
+        this._layerSubIds.delete(sourceId);
+        return mapLayerIds;
+      },
+      log: (level, message) => this._log(level, message),
+    };
+
+    const { sourceIds, mapLayerIds } = await buildStacLayer(context, id, layer);
+
+    this._stacSourceIds.set(id, sourceIds);
+    this._layerVisibility.set(id, layer.visible ?? true);
+
+    if (mapLayerIds.length === 0) {
+      this._callbacks?.onLayerError?.(
+        id,
+        'No asset of this STAC item can be shown in the MapLibre renderer.',
+      );
+      return;
+    }
+
+    this._layerSubIds.set(id, mapLayerIds);
+  }
+
+  private _removeStacSources(id: string): void {
+    const sourceIds = this._stacSourceIds.get(id);
+    if (!sourceIds) {
+      return;
+    }
+
+    removeStacSources(
+      {
+        map: this._map,
+        forgetSource: (sourceId) => {
+          this._forgetCogSource(sourceId);
+          this._revokeObjectUrls(sourceId);
+        },
+      },
+      sourceIds,
+    );
+
+    this._stacSourceIds.delete(id);
+  }
+
   /*
    * True when a layer was built and everything it added is on the map.
    */
@@ -2129,6 +2210,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
   removeLayer(id: string): void {
     this._removeStyleLayers(id);
+    this._removeStacSources(id);
     this._layerVisibility.delete(id);
     const orderIndex = this._layerOrder.indexOf(id);
     if (orderIndex !== -1) {
@@ -2286,6 +2368,15 @@ export class MapLibreAdapter implements IMapAdapter {
             }
             this._map.setLayoutProperty(subId, 'visibility', visibility);
           }
+        }
+        break;
+      }
+
+      case 'StacLayer': {
+        const parameters = layer.parameters as IStacLayer;
+        for (const subId of subIds) {
+          setStacLayerOpacity(this._map, subId, parameters.opacity ?? 1);
+          this._map.setLayoutProperty(subId, 'visibility', visibility);
         }
         break;
       }
@@ -2785,7 +2876,17 @@ export class MapLibreAdapter implements IMapAdapter {
    * Computes the extent for a layer.
    */
   private _computeExtentForLayer(layerId: string): number[] | undefined {
-    const sourceId = this._sourceIdForLayer(layerId);
+    const layer = this._model.getLayer(layerId);
+
+    if (layer?.type === 'StacLayer') {
+      const bbox = (
+        (layer.parameters as IStacLayer)?.data as IStacItemData | undefined
+      )?.bbox;
+
+      return Array.isArray(bbox) && bbox.length === 4 ? [...bbox] : undefined;
+    }
+
+    const sourceId = layer?.parameters?.source;
     if (!sourceId) {
       return undefined;
     }
@@ -3385,6 +3486,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;
   private _layerSubIds = new Map<string, string[]>();
+  private _stacSourceIds = new Map<string, string[]>();
   private _layerOrder: string[] = [];
   private _comparison: IMapLayerComparison | null = null;
   private _pendingZoomLayerId: string | null = null;
