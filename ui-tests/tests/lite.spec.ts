@@ -89,6 +89,12 @@ test.describe('UI Test', () => {
   test('Should open jgis.ipynb and execute it', async ({ context }) => {
     test.setTimeout(120_000);
     const page = await context.newPage();
+    page.on('pageerror', (error) => console.error(error));
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        console.error(message.text());
+      }
+    });
     await serveOpenStreetMapTiles(page);
     await page.goto('lab/index.html?path=jgis.ipynb', {
       waitUntil: 'domcontentloaded',
@@ -102,34 +108,35 @@ test.describe('UI Test', () => {
     ).toHaveAttribute('data-status', 'idle', { timeout: 60_000 });
 
     const cell = notebook.locator('.jp-CodeCell').first();
-    await cell.locator('.jp-InputArea').click();
+    const editor = cell.locator('.cm-content');
+    await expect(editor).toContainText('GISDocument');
+    await editor.click();
+    await expect(cell).toHaveClass(/\bjp-mod-active\b/);
     await notebook
       .locator('[data-command="notebook:run-cell-and-select-next"]')
       .click();
-    await expect(cell.locator('.jp-InputArea-prompt')).toHaveText('[1]:', {
-      timeout: 30_000,
-    });
 
     const outputErrors = cell
       .locator('[data-mime-type="application/vnd.jupyter.stderr"]')
       .filter({ hasText: /Traceback|Javascript Error:/ });
-    expect(await outputErrors.allTextContents()).toEqual([]);
-
     const jgisWidget = cell.locator('.jupytergis-notebook-widget');
-    await jgisWidget.waitFor({ state: 'visible' });
+    await expect(jgisWidget.or(outputErrors).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await outputErrors.allTextContents()).toEqual([]);
+    await expect(kernelStatus).toHaveAttribute('data-status', 'idle');
 
     const map = await mapKeyInCell(jgisWidget);
     await waitForMapReady(page, map);
 
-    // The notebook builds its map through the Python API, so assert what it
-    // produced rather than comparing pixels.
+    // local.jGIS contains a radar image, a roads shapefile and a raster basemap.
     const layers = await getLayerSummary(page, map);
-    expect(layers.length).toBeGreaterThan(0);
-    for (const tiles of await getTileLoadStats(page, map)) {
-      expect(
-        tiles.loaded,
-        `tiles loaded for layer ${tiles.id}`,
-      ).toBeGreaterThan(0);
-    }
+    expect(layers).toHaveLength(3);
+    expect(
+      layers.find((layer) => layer.kind === 'vector')?.featureCount,
+    ).toBeGreaterThan(0);
+    const tiles = await getTileLoadStats(page, map);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].loaded).toBeGreaterThan(0);
   });
 });
