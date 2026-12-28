@@ -19,6 +19,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  padding-right: 1rem;
 }
 
 .jp-gis-temporal-slider-ticks {

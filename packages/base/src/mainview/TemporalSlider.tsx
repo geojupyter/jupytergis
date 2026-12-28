@@ -264,16 +264,14 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
     return format(date, dateFormat); // Format back to the original string format
   };
 
-  const span = minMax.max - minMax.min;
-  const frames = Math.max(1, Math.ceil(span / step));
+  const frames = Math.max(1, Math.ceil((minMax.max - minMax.min) / step));
   const lastValue = minMax.min + (frames - 1) * step;
   const windowFormat = step < stepMap.day ? `${dateFormat} HH:mm` : dateFormat;
   const ticks: number[] = [];
-  if (frames <= MAX_TICKS) {
+  if (frames > 1 && frames <= MAX_TICKS) {
     for (let frame = 0; frame < frames; frame++) {
-      ticks.push(((frame * step) / span) * 100);
+      ticks.push((frame / (frames - 1)) * 100);
     }
-    ticks.push(100);
   }
 
   useEffect(() => {
@@ -410,14 +408,12 @@ const TemporalSlider: React.FC<ITemporalSliderProps> = ({
       <div className="jp-gis-temporal-slider-track">
         <Slider
           min={minMax.min}
-          max={minMax.max}
+          max={lastValue}
           step={step}
           value={[currentValue]}
           aria-label="Time"
           onValueChange={(value) =>
-            setCurrentValue(
-              Math.min(Array.isArray(value) ? value[0] : value, lastValue),
-            )
+            setCurrentValue(Array.isArray(value) ? value[0] : value)
           }
         />
         <div
