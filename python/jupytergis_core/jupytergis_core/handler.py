@@ -21,6 +21,23 @@ from .processing import (
     run_gdal_url_with_cutline,
 )
 
+DEFAULT_ALLOWED_HOSTS = {
+    "data.worldpop.org",
+    "dsl.richmond.edu",
+    "gdh-portal-prod.cnes.fr",
+    "geodata.ucdavis.edu",
+    "geodes-portal.cnes.fr",
+    "geodes.cnes.fr",
+    "heatmap-external-a.strava.com",
+    "hydroweb.next.theia-land.fr",
+    "identity.dataspace.copernicus.eu",
+    "login.microsoftonline.com",
+    "openeo.dataspace.copernicus.eu",
+    "s2downloads.eox.at",
+    "tile.waymarkedtrails.org",
+    "tileserver.memomaps.de",
+}
+
 
 @dataclass
 class ProxyConfig:
@@ -33,6 +50,7 @@ class ProxyConfig:
     rate_limit_window: int
     cors_origin: str
     exempt_domains: str | set[str]
+    allowed_hosts: set[str]
 
 
 def load_config() -> ProxyConfig:
@@ -52,6 +70,12 @@ def load_config() -> ProxyConfig:
                 "https://geodes-portal.cnes.fr/api/stac/",
             },
         ),
+        allowed_hosts=DEFAULT_ALLOWED_HOSTS
+        | {
+            host.strip().lower()
+            for host in os.environ.get("JGIS_PROXY_ALLOWED_HOSTS", "").split(",")
+            if host.strip()
+        },
     )
 
 
@@ -234,6 +258,12 @@ class ProxyHandler(APIHandler):
 
         if parsed.scheme not in ("http", "https"):
             raise ValidationError("Invalid protocol")
+
+        if parsed.hostname not in self.proxy_config.allowed_hosts:
+            raise ValidationError(
+                f"The proxy is not allowed to reach {parsed.hostname}. "
+                "Add it to JGIS_PROXY_ALLOWED_HOSTS and restart the server.",
+            )
 
         return url
 
