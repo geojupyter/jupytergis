@@ -385,6 +385,34 @@ class TestGrammarSymbologyBuilders:
         assert len(layer["rules"]) == 1
 
 
+class TestGeoJSONProjection(TestDocument):
+    def test_add_geojson_layer_preserves_explicit_source_projection(self):
+        self.doc._is_ready = True
+        layer = self.doc.add_geojson_layer(
+            data={
+                "type": "FeatureCollection",
+                "features": [],
+            },
+            name="Projected",
+            projection="EPSG:2154",
+        )
+
+        source_id = layer._get_parameter("source")
+        source = self.doc._sources[source_id]
+        assert source["parameters"]["projection"] == "EPSG:2154"
+
+    def test_add_geojson_layer_keeps_default_projection_unspecified(self):
+        self.doc._is_ready = True
+        layer = self.doc.add_geojson_layer(
+            data={"type": "FeatureCollection", "features": []},
+            name="LonLat",
+        )
+
+        source_id = layer._get_parameter("source")
+        source = self.doc._sources[source_id]
+        assert "projection" not in source["parameters"]
+
+
 class TestGeoJSONGrammarSymbology(TestDocument):
     def test_add_geojson_layer_persists_fill_symbology_as_layers_only(self):
         self.doc._is_ready = True

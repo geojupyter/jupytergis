@@ -118,9 +118,11 @@ def _add_layer(
         from geopandas import GeoDataFrame
 
         if isinstance(data, GeoDataFrame):
+            projection = data.crs.to_string() if data.crs is not None else None
             return doc.add_geojson_layer(
                 data=data.to_geo_dict(),
                 name=name,
+                projection=projection,
                 zoom_to=zoom_to,
             )
     except ImportError:

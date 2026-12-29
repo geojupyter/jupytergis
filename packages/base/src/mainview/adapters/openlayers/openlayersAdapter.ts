@@ -2573,14 +2573,18 @@ export class OpenLayersAdapter implements IMapAdapter {
             }));
 
           const viewProjection = this._map.getView().getProjection();
+          const parameters = source.parameters as IGeoJSONSource;
           const format = new GeoJSON({
             featureProjection: viewProjection,
           });
 
-          // Force EPSG:4326 so a legacy GeoJSON `crs` (e.g. CRS84) does not
-          // become dataProjection — OL has no transform CRS84 → custom EPSGs.
+          // GeoJSON defaults to EPSG:4326, while a source-level projection
+          // records non-standard coordinates produced by Python/GeoPandas.
+          // When no override is present, OL can honor a CRS member in the data.
           const featureArray = format.readFeatures(data, {
-            dataProjection: 'EPSG:4326',
+            ...(parameters.projection
+              ? { dataProjection: parameters.projection }
+              : {}),
             featureProjection: viewProjection,
           });
 

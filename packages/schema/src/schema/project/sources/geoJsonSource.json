@@ -14,6 +14,10 @@
       "description": "The GeoJSON data",
       "$ref": "./geojson.json"
     },
+    "projection": {
+      "type": ["string", "null"],
+      "description": "Source CRS of the GeoJSON coordinates (for example EPSG:3857)."
+    },
     "httpHeaders": {
       "type": "string",
       "description": "HTTP headers forwarded to the upstream server when requests go through the CORS proxy.",
