@@ -87,6 +87,7 @@ import {
 import type { IJupyterGISMapAdapterRegistry } from './mapAdapterRegistry';
 import { setMapFeatures } from './mapFeaturesRegistry';
 import TemporalSlider from './TemporalSlider';
+import { SignalSubscriptions } from './utils/signalSubscriptions';
 
 /** Duration of the initial ease-in when you start following someone. */
 const FOLLOW_JUMP_DURATION = 500;
@@ -173,57 +174,106 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     }
 
     this._mainViewModel = this.props.viewModel;
-    this._mainViewModel.viewSettingChanged.connect(this._onViewChanged, this);
+    this._signalSubscriptions.subscribe(
+      this._mainViewModel.viewSettingChanged,
+      this._onViewChanged,
+      this,
+    );
 
     this._model = this._mainViewModel.jGISModel;
     this._patchGeoJSONFeatureAttributes = createGeoJSONFeaturePatcher({
       model: this._model,
       persistAndRefreshSource: this.persistAndRefreshSource,
     });
-    this._model.themeChanged.connect(this._handleThemeChange, this);
+    this._signalSubscriptions.subscribe(
+      this._model.themeChanged,
+      this._handleThemeChange,
+      this,
+    );
 
-    this._model.sharedOptionsChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.sharedOptionsChanged,
       this._onSharedOptionsChanged,
       this,
     );
-    this._model.temporalControllerActiveChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.temporalControllerActiveChanged,
       this._handleTemporalControllerActiveChanged,
       this,
     );
-    const remoteUserSignals = [
+    this._signalSubscriptions.subscribe(
       this._model.remoteUserChanged,
+      this._handleRemoteUserChanged,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
       this._model.viewportStateChanged,
-    ];
-    remoteUserSignals.forEach((signal) =>
-      signal.connect(this._handleRemoteUserChanged, this),
+      this._handleRemoteUserChanged,
+      this,
     );
     this._followDialogMirror = new FollowDialogMirror(this._model);
-    this._model.pointerChanged.connect(this._handlePointerChanged, this);
-    this._model.selectedChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.pointerChanged,
+      this._handlePointerChanged,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.selectedChanged,
       this._handleTemporalControllerActiveChanged,
       this,
     );
-    this._model.selectedChanged.connect(this._handleSelectedChanged, this);
-    this._model.sharedLayersChanged.connect(this._onLayersChanged, this);
-    this._model.sharedLayerTreeChanged.connect(this._onLayerTreeChange, this);
-    this._model.sharedSourcesChanged.connect(this._onSourcesChange, this);
-    this._model.sharedModel.changed.connect(this._onSharedModelStateChange);
-    this._model.sharedAnnotationsChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.selectedChanged,
+      this._handleSelectedChanged,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.sharedLayersChanged,
+      this._onLayersChanged,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.sharedLayerTreeChanged,
+      this._onLayerTreeChange,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.sharedSourcesChanged,
+      this._onSourcesChange,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.sharedModel.changed,
+      this._onSharedModelStateChange,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.sharedAnnotationsChanged,
       this._onAnnotationsChanged,
       this,
     );
-    this._model.featureStoresChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.featureStoresChanged,
       this._onFeatureStoresChanged,
       this,
     );
 
-    this._model.identifiedFeaturesChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.identifiedFeaturesChanged,
       this._handleIdentifiedFeaturesChanged,
       this,
     );
-    this._model.settingsChanged.connect(this._onSettingsChanged, this);
-    this._model.updateLayerSignal.connect(this._triggerLayerUpdate, this);
-    this._model.storyPreviewActiveChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.settingsChanged,
+      this._onSettingsChanged,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.updateLayerSignal,
+      this._triggerLayerUpdate,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.storyPreviewActiveChanged,
       this._onStoryPreviewActiveChanged,
       this,
     );
@@ -232,13 +282,23 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     // document's OpenEO tile sources whose serverUrl matches — they
     // would have failed to construct on document load when CONNECTIONS
     // was still empty.
-    openEOEvents.connected.connect(this._onOpenEOConnected, this);
+    this._signalSubscriptions.subscribe(
+      openEOEvents.connected,
+      this._onOpenEOConnected,
+      this,
+    );
 
     // Keep draw UI/interactions in sync with the exclusive map mode.
-    this._model.modeChanged.connect(this._handleModeChanged, this);
+    this._signalSubscriptions.subscribe(
+      this._model.modeChanged,
+      this._handleModeChanged,
+      this,
+    );
 
     void Promise.resolve().then(() => {
-      void this._syncSettingsFromRegistry();
+      if (!this._signalSubscriptions.isDisposed) {
+        void this._syncSettingsFromRegistry();
+      }
     });
 
     this.state = {
@@ -294,6 +354,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
     await this.generateMap(lonLat, zoom, projection, mapAdapterType);
 
+    if (this._signalSubscriptions.isDisposed) {
+      return;
+    }
+
     this._syncComparison();
 
     if (window.jupytergisMaps !== undefined) {
@@ -306,26 +370,43 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       this._mapAdapter?.registerMap(this._documentPath);
     }
 
-    this._model.geolocationChanged.connect(this._geolocationListener, this);
-    this._model.flyToGeometrySignal.connect(this._flyToGeometryListner, this);
-    this._model.projectionChangedSignal.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.geolocationChanged,
+      this._geolocationListener,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.flyToGeometrySignal,
+      this._flyToGeometryListner,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.projectionChangedSignal,
       this._projectionChangedListener,
       this,
     );
-    this._model.deleteDrawSelection.connect(this._deleteDrawSelection, this);
-    this._model.uiStateChanged.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.deleteDrawSelection,
+      this._deleteDrawSelection,
+      this,
+    );
+    this._signalSubscriptions.subscribe(
+      this._model.uiStateChanged,
       this._handleLocationIndicatorListner,
       this,
     );
-    this._model.highlightFeatureSignal.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.highlightFeatureSignal,
       this._highlightFeatureListner,
       this,
     );
-    this._model.zoomToPositionSignal.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.zoomToPositionSignal,
       this._onZoomToPositionListner,
       this,
     );
-    this._model.addFeatureAsMsSignal.connect(
+    this._signalSubscriptions.subscribe(
+      this._model.addFeatureAsMsSignal,
       this._convertFeatureToMsListner,
       this,
     );
@@ -360,94 +441,15 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
 
   componentWillUnmount(): void {
     window.removeEventListener('resize', this._handleWindowResize);
-    this._mainViewModel.viewSettingChanged.disconnect(
-      this._onViewChanged,
-      this,
-    );
-
-    this._model.themeChanged.disconnect(this._handleThemeChange, this);
-    this._model.settingsChanged.disconnect(this._onSettingsChanged, this);
-    this._model.sharedOptionsChanged.disconnect(
-      this._onSharedOptionsChanged,
-      this,
-    );
-    this._model.sharedLayersChanged.disconnect(this._onLayersChanged, this);
-    this._model.sharedLayerTreeChanged.disconnect(
-      this._onLayerTreeChange,
-      this,
-    );
-    this._model.sharedSourcesChanged.disconnect(this._onSourcesChange, this);
-    this._model.featureStoresChanged.disconnect(
-      this._onFeatureStoresChanged,
-      this,
-    );
-    this._model.sharedModel.changed.disconnect(this._onSharedModelStateChange);
-    this._model.sharedAnnotationsChanged.disconnect(
-      this._onAnnotationsChanged,
-      this,
-    );
-
-    this._model.temporalControllerActiveChanged.disconnect(
-      this._handleTemporalControllerActiveChanged,
-      this,
-    );
-    const remoteUserSignals = [
-      this._model.remoteUserChanged,
-      this._model.viewportStateChanged,
-    ];
-    remoteUserSignals.forEach((signal) =>
-      signal.disconnect(this._handleRemoteUserChanged, this),
-    );
+    this._signalSubscriptions.dispose();
     this._followDialogMirror?.dispose();
     this._followDialogMirror = null;
-    openEOEvents.connected.disconnect(this._onOpenEOConnected, this);
-    this._model.pointerChanged.disconnect(this._handlePointerChanged, this);
-    this._model.updateLayerSignal.disconnect(this._triggerLayerUpdate, this);
-    this._model.selectedChanged.disconnect(
-      this._handleTemporalControllerActiveChanged,
-      this,
-    );
-    this._model.selectedChanged.disconnect(this._handleSelectedChanged, this);
-    this._model.identifiedFeaturesChanged.disconnect(
-      this._handleIdentifiedFeaturesChanged,
-      this,
-    );
-    this._model.storyPreviewActiveChanged.disconnect(
-      this._onStoryPreviewActiveChanged,
-      this,
-    );
-    this._model.geolocationChanged.disconnect(this._geolocationListener, this);
-    this._model.uiStateChanged.disconnect(
-      this._handleLocationIndicatorListner,
-      this,
-    );
-    this._model.highlightFeatureSignal.disconnect(
-      this._highlightFeatureListner,
-      this,
-    );
-    this._model.flyToGeometrySignal.disconnect(
-      this._flyToGeometryListner,
-      this,
-    );
-    this._model.projectionChangedSignal.disconnect(
-      this._projectionChangedListener,
-      this,
-    );
-    this._model.deleteDrawSelection.disconnect(this._deleteDrawSelection, this);
-    this._model.zoomToPositionSignal.disconnect(
-      this._onZoomToPositionListner,
-      this,
-    );
-    this._model.addFeatureAsMsSignal.disconnect(
-      this._convertFeatureToMsListner,
-      this,
-    );
+
     // Clean up story scroll listener
     this._cleanupStoryScrollListener();
 
     this._mapAdapter?.unregisterMap();
 
-    this._model.modeChanged.disconnect(this._handleModeChanged, this);
     this._mapAdapter?.stopLocationIndicator();
     if (this._mapAdapter) {
       this._mapAdapter.destroy();
@@ -474,11 +476,17 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       return;
     }
 
-    this._mapAdapter = await createMapAdapter(
+    const adapter = await createMapAdapter(
       mapAdapterType,
       this._model,
       this.props.mapAdapterRegistry,
     );
+    if (this._signalSubscriptions.isDisposed) {
+      // This adapter never initialized. Destroying it could clear another
+      // view's MapLibre overlay for the same model.
+      return;
+    }
+    this._mapAdapter = adapter;
     this._mapAdapterType = mapAdapterType;
     setMapFeatures(this._model, this._mapAdapter.supportedFeatures);
 
@@ -603,10 +611,17 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       },
     });
 
+    if (this._signalSubscriptions.isDisposed) {
+      return;
+    }
+
     if (JupyterGISModel.getOrderedLayerIds(this._model).length !== 0) {
       await this._mapAdapter.updateLayers(
         JupyterGISModel.getOrderedLayerIds(this._model),
       );
+      if (this._signalSubscriptions.isDisposed) {
+        return;
+      }
       const options = this._model.getOptions();
       void this.updateOptions(options);
     }
@@ -723,7 +738,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
       execute: async () => {
         const coord = this._clickCoords;
         const text = `${coord[0].toFixed(0)}, ${coord[1].toFixed(0)}`;
-        await navigator.clipboard.writeText(text);
+        await window.navigator.clipboard.writeText(text);
       },
     });
 
@@ -750,7 +765,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         );
 
         const text = `${lonLat[1].toFixed(6)}, ${lonLat[0].toFixed(6)}`;
-        await navigator.clipboard.writeText(text);
+        await window.navigator.clipboard.writeText(text);
       },
     });
 
@@ -1174,6 +1189,10 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         options.projection ?? DEFAULT_PROJECTION,
         type,
       );
+
+      if (this._signalSubscriptions.isDisposed) {
+        return;
+      }
 
       this._syncComparison();
 
@@ -2050,6 +2069,7 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
     null;
   private _model: IJupyterGISModel;
   private _mainViewModel: MainViewModel;
+  private readonly _signalSubscriptions = new SignalSubscriptions();
   private _ready = false;
   private _documentPath?: string;
   private _contextMenu: ContextMenu;
