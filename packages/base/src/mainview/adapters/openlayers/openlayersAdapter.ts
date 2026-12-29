@@ -2,6 +2,7 @@ import {
   IJGISLayer,
   IJGISSource,
   IMarkerSource,
+  IGeoJSONSource,
   IGeoParquetSource,
   IGeoZarrSource,
   IGeoTiffSource,
