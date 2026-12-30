@@ -1,20 +1,17 @@
 import {
   IDict,
   IJGISFormSchemaRegistry,
-  IJGISLayer,
-  IJGISSource,
   IJupyterGISModel,
   LayerType,
   SourceType,
 } from '@jupytergis/schema';
-import { Dialog, showErrorMessage } from '@jupyterlab/apputils';
+import { Dialog } from '@jupyterlab/apputils';
 import { UUID } from '@lumino/coreutils';
 import { Signal } from '@lumino/signaling';
 import React, { useEffect, useMemo, useRef } from 'react';
 
-import { paletteSymbology } from '@/src/features/layers/symbology/paletteSymbology';
-import { deepCopy, getGeoPackageTableNames } from '@/src/index';
-import { openGeoTiff } from '@/src/shared/geotiff';
+import { createSourceAndLayer } from '@/src/features/layers/createLayer';
+import { deepCopy } from '@/src/index';
 
 import { getLayerTypeForm, getSourceTypeForm } from './formselectors';
 
@@ -157,169 +154,16 @@ export function CreationForm(props: ICreationFormProps) {
       return;
     }
 
-    registerConfirmHandler(async () => {
-      const currentModel = modelRef.current;
-      const currentCreateSource = createSourceRef.current;
-      const currentCreateLayer = createLayerRef.current;
-      const currentSourceType = sourceTypeRef.current;
-      const currentLayerType = layerTypeRef.current;
-      const currentSourceId = sourceIdRef.current;
-
-      let sourceData = sourceFormDataRef.current ?? {};
-
-      if (
-        currentCreateSource &&
-        currentSourceType === 'GeoJSONSource' &&
-        !sourceData.path &&
-        !sourceData.data
-      ) {
-        sourceData = {
-          ...sourceData,
-          data: {
-            type: 'FeatureCollection',
-            features: [],
-          },
-        };
-      }
-
-      sourceFormDataRef.current = sourceData;
-
-      let layerData = layerFormDataRef.current ?? {};
-
-      // GeoPackage handling
-      if (
-        currentSourceType === 'GeoPackageVectorSource' ||
-        currentSourceType === 'GeoPackageRasterSource'
-      ) {
-        void (async () => {
-          if (!currentCreateSource) {
-            console.error('GeoPackage handling requires source creation');
-            return;
-          }
-
-          const { name: sourceName, ...sourceParams } = sourceData;
-
-          const allTables = await getGeoPackageTableNames(
-            sourceParams.path,
-            currentSourceType,
-            currentModel,
-          );
-
-          let tableNames: string[];
-
-          if (sourceParams.tables) {
-            const requested = sourceParams.tables
-              .split(',')
-              .map((s: string) => s.trim())
-              .filter(Boolean);
-
-            const invalid = requested.filter(
-              (t: string) => !allTables.includes(t),
-            );
-
-            if (invalid.length) {
-              void showErrorMessage(
-                'Invalid GeoPackage Tables',
-                `Invalid: ${invalid.join(', ')}. Available: ${allTables.join(', ')}`,
-              );
-            }
-
-            tableNames = requested.filter((t: string) => allTables.includes(t));
-
-            if (!tableNames.length) {
-              console.warn('No valid tables. Aborting.');
-              return;
-            }
-          } else {
-            tableNames = allTables;
-          }
-
-          for (const tableName of tableNames) {
-            const childId = `${currentSourceId}/${tableName}`;
-
-            if (currentCreateSource) {
-              const sourceModel: IJGISSource = {
-                type: currentSourceType,
-                name: `${sourceName ?? 'Source'} ${tableName} Source`,
-                parameters: {
-                  ...sourceParams,
-                  tables: tableName,
-                },
-              };
-
-              currentModel.sharedModel.addSource(childId, sourceModel);
-            }
-
-            if (currentCreateLayer) {
-              const layerModel: IJGISLayer = {
-                type:
-                  currentLayerType ||
-                  (currentSourceType === 'GeoPackageVectorSource'
-                    ? 'VectorLayer'
-                    : 'RasterLayer'),
-                parameters: { source: childId },
-                visible: true,
-                name: `${sourceName ?? 'Layer'} ${tableName} Layer`,
-              };
-
-              currentModel.addLayer(UUID.uuid4(), layerModel);
-            }
-          }
-        })();
-
-        return;
-      }
-
-      if (
-        currentCreateSource &&
-        currentCreateLayer &&
-        currentSourceType === 'GeoTiffSource'
-      ) {
-        const tiff = await openGeoTiff(
-          sourceData.urls[0].url,
-          currentModel,
-          sourceData.httpHeaders,
-        ).catch(() => undefined);
-        const symbologyState = tiff && paletteSymbology(await tiff.getImage());
-        if (symbologyState) {
-          sourceData = { ...sourceData, normalize: false };
-          layerData = { ...layerData, symbologyState };
-        }
-      }
-
-      // Normal flow
-      if (currentCreateSource) {
-        const { name, ...sourceParams } = sourceData;
-
-        const actualName =
-          name ||
-          (currentCreateLayer && layerData?.name
-            ? `${layerData.name} Source`
-            : '');
-
-        const sourceModel: IJGISSource = {
-          type: currentSourceType || 'RasterSource',
-          name: actualName,
-          parameters: sourceParams,
-        };
-
-        currentModel.sharedModel.addSource(currentSourceId, sourceModel);
-      }
-
-      if (currentCreateLayer) {
-        const { name, ...layerParams } = layerData;
-
-        const actualName = name || `${layerData.name ?? 'Layer'} Layer`;
-
-        const layerModel: IJGISLayer = {
-          type: currentLayerType || 'RasterLayer',
-          parameters: layerParams,
-          visible: true,
-          name: actualName,
-        };
-
-        currentModel.addLayer(UUID.uuid4(), layerModel);
-      }
+    registerConfirmHandler(() => {
+      void createSourceAndLayer(modelRef.current, {
+        createSource: createSourceRef.current,
+        createLayer: createLayerRef.current,
+        sourceId: sourceIdRef.current,
+        sourceType: sourceTypeRef.current,
+        layerType: layerTypeRef.current,
+        sourceData: sourceFormDataRef.current ?? {},
+        layerData: layerFormDataRef.current ?? {},
+      });
     });
   }, [registerConfirmHandler]);
 
