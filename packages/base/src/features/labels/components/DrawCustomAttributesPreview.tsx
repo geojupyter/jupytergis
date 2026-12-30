@@ -23,18 +23,14 @@ export function DrawCustomAttributesPreview({
   const summary = attributes
     .map((attribute) => `${attribute.key} = ${attribute.value}`)
     .join(', ');
+  const attributeCount = `${attributes.length} ${attributes.length === 1 ? 'attribute' : 'attributes'}`;
 
   return (
     <div
       className="jgis-draw-custom-attributes-preview"
       title={presetName ? `${presetName}: ${summary}` : summary}
     >
-      <span className="jgis-draw-custom-attributes-preview-name">
-        {presetName ?? 'Custom attributes'}
-      </span>
-      <span className="jgis-draw-custom-attributes-preview-summary">
-        {summary}
-      </span>
+      {presetName ?? attributeCount}
     </div>
   );
 }

@@ -151,13 +151,13 @@ export function DrawCustomAttributesDialog({
       <DialogTrigger
         render={
           <Button
-            variant={'outline'}
-            size={'sm'}
-            className={'rounded-[0.5rem]'}
+            variant="outline"
+            size="icon-sm"
+            aria-label="Attributes"
+            title="Attributes"
             disabled={disabled}
           >
-            <SlidersHorizontal data-icon="inline-start" />
-            Edit
+            <SlidersHorizontal />
           </Button>
         }
       />
