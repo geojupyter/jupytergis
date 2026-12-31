@@ -60,13 +60,11 @@ import { singleClick } from 'ol/events/condition';
 import { getArea, getCenter } from 'ol/extent';
 import { FeatureLike } from 'ol/Feature';
 import { GeoJSON, MVT } from 'ol/format';
-import FeatureFormat from 'ol/format/Feature';
 import { GeolocationError } from 'ol/Geolocation';
 import { Geometry as OLGeometry, Point } from 'ol/geom';
 import ImageTile from 'ol/ImageTile';
 import {
   DoubleClickZoom,
-  DragAndDrop,
   DragPan,
   DragRotate,
   DragZoom,
@@ -446,47 +444,10 @@ export class OpenLayersAdapter implements IMapAdapter {
   }
 
   /**
-   * Map-level interactions that used to live in MainView.generateMap():
-   * drag-and-drop of GeoJSON files onto the map, plus the select
-   * interaction used for identify/highlight.
+   * Map-level interactions that used to live in MainView.generateMap(): the
+   * select interaction used for identify/highlight.
    */
   private _setupInteractions(): void {
-    const dragAndDropInteraction = new DragAndDrop({
-      formatConstructors: [GeoJSON as unknown as typeof FeatureFormat],
-    });
-
-    dragAndDropInteraction.on('addfeatures', (event) => {
-      const sourceId = UUID.uuid4();
-
-      const sourceModel: IJGISSource = {
-        type: 'GeoJSONSource',
-        name: 'Drag and Drop source',
-        parameters: { path: event.file.name },
-      };
-
-      const layerId = UUID.uuid4();
-
-      void this.addSource(sourceId, sourceModel);
-      this._model.sharedModel.addSource(sourceId, sourceModel);
-
-      const layerModel: IJGISLayer = {
-        type: 'VectorLayer',
-        visible: true,
-        name: 'Drag and Drop layer',
-        parameters: {
-          color: '#FF0000',
-          opacity: 1.0,
-          type: 'line',
-          source: sourceId,
-        },
-      };
-
-      void this.addLayer(layerId, layerModel, this.getLayerIDs().length);
-      this._model.addLayer(layerId, layerModel);
-    });
-
-    this._map.addInteraction(dragAndDropInteraction);
-
     this.createSelectInteraction();
   }
 
@@ -1263,7 +1224,6 @@ export class OpenLayersAdapter implements IMapAdapter {
       PinchRotate,
       PinchZoom,
       DoubleClickZoom,
-      DragAndDrop,
       Select,
     ];
 

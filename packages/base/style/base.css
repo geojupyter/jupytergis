@@ -671,3 +671,19 @@ svg[data-size='lg'] {
   /* Never block clicks on the shape underneath. */
   pointer-events: none;
 }
+
+.jp-gis-dropTarget::after {
+  content: 'Drop to add as a layer';
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--jp-brand-color1);
+  background: var(--jp-layout-color1);
+  color: var(--jp-ui-font-color1);
+  font-size: var(--jp-ui-font-size3);
+  opacity: 0.8;
+  pointer-events: none;
+}

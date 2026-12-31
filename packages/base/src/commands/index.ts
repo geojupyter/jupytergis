@@ -45,6 +45,7 @@ import {
   pickFilesToUpload,
   pickJupyterFiles,
 } from '../features/layers/addLayer';
+import { acceptDroppedLayers } from '../features/layers/dropLayers';
 import { LayerCreationFormDialog } from '../features/layers/layerCreationFormDialog';
 import {
   editOpenEOLayer,
@@ -990,6 +991,14 @@ export function addCommands(
   });
 
   const isEditable = () => !!tracker.currentWidget?.model.sharedModel.editable;
+
+  tracker.widgetAdded.connect((_, { model, content }) => {
+    acceptDroppedLayers(
+      content.node,
+      addLayerContext(model),
+      () => model.sharedModel.editable && !model.isSpectaMode(),
+    );
+  });
 
   commands.addCommand(CommandIDs.addLayerFromUrl, {
     label: trans.__('From URL…'),
