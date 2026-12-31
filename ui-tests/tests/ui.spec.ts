@@ -32,11 +32,7 @@ test.describe('UI Test', () => {
             message.type() === 'error' &&
             !text.includes(
               "@jupyter-widgets/base doesn't exist in shared scope default",
-            ) &&
-            (isBuildingsProject ||
-              !text.includes(
-                'Failed to load resource: the server responded with a status of 404 ()',
-              ))
+            )
           ) {
             errors.push(text);
           }
