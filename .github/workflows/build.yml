@@ -255,7 +255,7 @@ jobs:
             python=3.12
             pip
             jupyterlite-core
-            jupyterlite-xeus
+            jupyterlite-xeus<8
             micromamba
             jupyter_server
             specta
