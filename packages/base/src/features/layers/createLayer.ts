@@ -25,14 +25,17 @@ export interface ICreateLayerOptions {
 
 /**
  * Add a source, a layer or both to the document.
+ *
+ * @returns the ids of the new layers.
  */
 export async function createSourceAndLayer(
   model: IJupyterGISModel,
   options: ICreateLayerOptions,
-): Promise<void> {
+): Promise<string[]> {
   const { createSource, createLayer, sourceId, sourceType, layerType } =
     options;
   let { sourceData, layerData } = options;
+  const layerIds: string[] = [];
 
   if (
     createSource &&
@@ -55,7 +58,7 @@ export async function createSourceAndLayer(
   ) {
     if (!createSource) {
       console.error('GeoPackage handling requires source creation');
-      return;
+      return layerIds;
     }
 
     const { name: sourceName, ...sourceParams } = sourceData;
@@ -87,7 +90,7 @@ export async function createSourceAndLayer(
 
       if (!tableNames.length) {
         console.warn('No valid tables. Aborting.');
-        return;
+        return layerIds;
       }
     } else {
       tableNames = allTables;
@@ -119,11 +122,13 @@ export async function createSourceAndLayer(
           name: `${sourceName ?? 'Layer'} ${tableName} Layer`,
         };
 
-        model.addLayer(UUID.uuid4(), layerModel);
+        const layerId = UUID.uuid4();
+        model.addLayer(layerId, layerModel);
+        layerIds.push(layerId);
       }
     }
 
-    return;
+    return layerIds;
   }
 
   if (createSource && createLayer && sourceType === 'GeoTiffSource') {
@@ -166,6 +171,10 @@ export async function createSourceAndLayer(
       name: actualName,
     };
 
-    model.addLayer(UUID.uuid4(), layerModel);
+    const layerId = UUID.uuid4();
+    model.addLayer(layerId, layerModel);
+    layerIds.push(layerId);
   }
+
+  return layerIds;
 }

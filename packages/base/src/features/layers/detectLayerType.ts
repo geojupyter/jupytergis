@@ -95,6 +95,12 @@ const FORMATS: IFormat[] = [
   },
 ];
 
+export const isTileUrl = (url: string): boolean => /\{-?[zxy]\}/.test(url);
+const isVectorTileUrl = (url: string) => /\.(mvt|pbf)\b/i.test(url);
+
+export const isRasterTileUrl = (url: string): boolean =>
+  isTileUrl(url) && !isVectorTileUrl(url);
+
 const isRemote = (location: string) => /^https?:\/\//i.test(location);
 
 /**
@@ -121,7 +127,9 @@ async function readLocalHead(
   const url = await getRangeReadableFileUrl(path, model);
   if (url) {
     return readStart(
-      await fetch(url, { headers: { Range: `bytes=0-${HEAD_SIZE - 1}` } }),
+      await fetch(url, {
+        headers: { Range: `bytes=0-${HEAD_SIZE - 1}` },
+      }),
     );
   }
   return readStart(new Response(await readBinarySource(path, model)));
@@ -145,7 +153,7 @@ async function detectTiles(
   if (/\.(png|jpe?g|webp)\b/i.test(url)) {
     return raster;
   }
-  if (/\.(mvt|pbf)\b/i.test(url)) {
+  if (isVectorTileUrl(url)) {
     return vector;
   }
 
@@ -175,6 +183,19 @@ async function detectTiles(
   }
 }
 
+/** The layers a WMS GetMap URL asks for. */
+function getMapLayers(url: string): string | undefined {
+  const params = new Map(
+    [...new URL(url).searchParams].map(([key, value]) => [
+      key.toLowerCase(),
+      value,
+    ]),
+  );
+  return params.get('request')?.toLowerCase() === 'getmap'
+    ? params.get('layers')
+    : undefined;
+}
+
 async function isWms(
   capabilitiesUrl: string,
   model: IJupyterGISModel,
@@ -187,22 +208,41 @@ async function isWms(
 
 /**
  * Work out which layers a URL, or a file path relative to the document, holds.
+ *
+ * @param file - the content of the file, when it is not uploaded yet.
  */
 export async function detectLayerType(
   location: string,
   model: IJupyterGISModel,
+  file?: File,
 ): Promise<IDetectedLayer[]> {
-  if (/\{-?[zxy]\}/.test(location)) {
+  if (isTileUrl(location)) {
     return [await detectTiles(location, model)];
   }
 
   const remote = isRemote(location);
+  const wmsLayers = remote && getMapLayers(location);
+  if (wmsLayers) {
+    return [
+      {
+        sourceType: 'WmsTileSource',
+        layerType: 'RasterLayer',
+        sourceData: {
+          url: wmsConnectUrls(location).root,
+          params: { layers: wmsLayers },
+        },
+      },
+    ];
+  }
+
   let status = 200;
   let head: string;
   if (remote) {
     const response = await fetch(await maybeProxied(location, model));
     status = response.status;
     head = response.ok ? await readStart(response) : '';
+  } else if (file) {
+    head = await readStart(new Response(file.slice(0, HEAD_SIZE)));
   } else {
     head = await readLocalHead(location, model);
   }
@@ -248,7 +288,9 @@ export async function detectLayerType(
       ];
     }
     if (status === 401 || status === 403) {
-      throw new Error(`${location} needs a login (${status}).`);
+      throw new Error(
+        `${location} answered ${status}. The site or the CORS proxy needs a login.`,
+      );
     }
     if (status !== 200) {
       throw new Error(`${location} answered ${status}.`);

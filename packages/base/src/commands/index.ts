@@ -36,6 +36,15 @@ import { CommandIDs, icons } from '../constants';
 import { isFeatureStoreAvailable } from '../features/feature-store/availability';
 import { launchFollowable, registerFollowDialogs } from '../features/follow';
 import { LayerBrowserWidget } from '../features/layer-browser';
+import { showAddFromUrlDialog } from '../features/layers/addFromUrlDialog';
+import {
+  addLayerFromUrl,
+  addLayersFromFiles,
+  addLayersFromPaths,
+  IAddLayerContext,
+  pickFilesToUpload,
+  pickJupyterFiles,
+} from '../features/layers/addLayer';
 import { LayerCreationFormDialog } from '../features/layers/layerCreationFormDialog';
 import {
   editOpenEOLayer,
@@ -952,6 +961,84 @@ export function addCommands(
       formSchemaRegistry,
     ),
     ...icons.get(CommandIDs.openLayerBrowser),
+  });
+
+  const addLayerContext = (model: IJupyterGISModel): IAddLayerContext => ({
+    model,
+    formSchemaRegistry,
+    assertSupported: ({ sourceType, layerType }) => {
+      const id = Object.keys(ADAPTER_REQUIREMENTS).find((id) => {
+        const { source, layer } = ADAPTER_REQUIREMENTS[id];
+        return source === sourceType && layer === layerType;
+      });
+      if (id && !commands.isEnabled(id)) {
+        throw new Error(`Cannot add a ${layerType}. ${commands.caption(id)}`);
+      }
+    },
+    openWmsDialog: (url) =>
+      Private.createEntry({
+        tracker,
+        formSchemaRegistry,
+        title: 'Create WMS Layer',
+        createLayer: true,
+        createSource: true,
+        sourceData: { url },
+        layerData: { name: 'Custom WMS Layer' },
+        sourceType: 'WmsTileSource',
+        layerType: 'RasterLayer',
+      })(),
+  });
+
+  const isEditable = () => !!tracker.currentWidget?.model.sharedModel.editable;
+
+  commands.addCommand(CommandIDs.addLayerFromUrl, {
+    label: trans.__('From URL…'),
+    caption: 'Add a layer from a URL, whatever its format.',
+    describedBy: { args: { type: 'object', properties: {} } },
+    isEnabled: isEditable,
+    execute: async () => {
+      const model = tracker.currentWidget?.model;
+      if (!model) {
+        return;
+      }
+      const context = addLayerContext(model);
+      const value = await showAddFromUrlDialog(context, getMapFeatures(model));
+      if (value) {
+        addLayerFromUrl(value.url, value.layers, context);
+      }
+    },
+    ...icons.get(CommandIDs.addLayerFromUrl),
+  });
+
+  commands.addCommand(CommandIDs.addLayerFromUpload, {
+    label: trans.__('Upload Files…'),
+    caption: 'Upload files next to the document and add them as layers.',
+    describedBy: { args: { type: 'object', properties: {} } },
+    isEnabled: isEditable,
+    execute: async () => {
+      const model = tracker.currentWidget?.model;
+      if (model) {
+        addLayersFromFiles(await pickFilesToUpload(), addLayerContext(model));
+      }
+    },
+    ...icons.get(CommandIDs.addLayerFromUpload),
+  });
+
+  commands.addCommand(CommandIDs.addLayerFromJupyterFiles, {
+    label: trans.__('From Jupyter Files…'),
+    caption: 'Add layers from files that are already on the Jupyter server.',
+    describedBy: { args: { type: 'object', properties: {} } },
+    isEnabled: isEditable,
+    execute: async () => {
+      const model = tracker.currentWidget?.model;
+      if (model) {
+        addLayersFromPaths(
+          await pickJupyterFiles(formSchemaRegistry),
+          addLayerContext(model),
+        );
+      }
+    },
+    ...icons.get(CommandIDs.addLayerFromJupyterFiles),
   });
 
   /**

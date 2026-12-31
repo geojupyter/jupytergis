@@ -1,5 +1,5 @@
 import { WidgetProps } from '@rjsf/utils';
-import React, { ChangeEvent, useState } from 'react';
+import React, { ChangeEvent, useEffect, useState } from 'react';
 
 import { WMS_AVAILABLE_LAYERS_CACHE } from '@/src/features/layers/forms/source';
 import { Button } from '@/src/shared/components/Button';
@@ -7,6 +7,8 @@ import { Input } from '@/src/shared/components/Input';
 import { GlobalStateDbManager } from '@/src/shared/store';
 import { fetchWithProxies } from '@/src/tools';
 import type { IJupyterGISFormContext, IWmsLayerInfo } from '@/src/types';
+
+import { wmsConnectUrls } from './wmsConnectUrls';
 
 export function WmsTileSourceUrlInput(
   props: WidgetProps<string>,
@@ -58,9 +60,6 @@ export function WmsTileSourceUrlInput(
     setIsLoading(true);
     setError(undefined);
 
-    const slash = text.endsWith('/') ? '' : '/';
-    const url = `${text}${slash}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities`;
-
     try {
       if (stateDb) {
         const cacheKey = `${WMS_AVAILABLE_LAYERS_CACHE}:${text}`;
@@ -74,8 +73,10 @@ export function WmsTileSourceUrlInput(
         }
       }
 
-      const xmlText = await fetchWithProxies(url, model, (response: Response) =>
-        response.text(),
+      const xmlText = await fetchWithProxies(
+        wmsConnectUrls(text).capabilitiesUrl,
+        model,
+        (response: Response) => response.text(),
       );
       const xml = typeof xmlText === 'string' ? xmlText : '';
       const doc = new DOMParser().parseFromString(xml, 'text/xml');
@@ -118,6 +119,13 @@ export function WmsTileSourceUrlInput(
     }
   };
 
+  // The form opens with a URL when the server is already known.
+  useEffect(() => {
+    if (text) {
+      void handleConnect();
+    }
+  }, []);
+
   return (
     <>
       <div
@@ -147,7 +155,9 @@ export function WmsTileSourceUrlInput(
               role="status"
               style={{ whiteSpace: 'nowrap' }}
             >
-              {`Connected (${namedLayerCount} layer${namedLayerCount === 1 ? '' : 's'})`}
+              {`Connected (${namedLayerCount} layer${
+                namedLayerCount === 1 ? '' : 's'
+              })`}
             </span>
             <Button
               variant="outline"

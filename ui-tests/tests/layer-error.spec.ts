@@ -32,6 +32,7 @@ test.describe('#layerError', () => {
     // Add both GeoTIFF layers.
     for (const layer of GEOTIFF_LAYERS) {
       await page.getByTestId('new-entry-button').click();
+      await page.getByText('Other Formats', { exact: true }).hover();
       await page.getByText('Add Raster Layer').hover();
       await page
         .locator('#jp-gis-toolbar-raster-menu')

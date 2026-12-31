@@ -85,6 +85,15 @@ describe('detectLayerType', () => {
     ]);
   });
 
+  it('reads a file that is not uploaded yet', async () => {
+    const file = new Blob([bytes('II*\0')]) as File;
+
+    expect((await detectLayerType('a.tif', model, file))[0].layerType).toBe(
+      'GeoTiffLayer',
+    );
+    expect(readBinarySource).not.toHaveBeenCalled();
+  });
+
   it('returns both the vector and the raster side of a GeoPackage', async () => {
     fetchMock.mockResolvedValue(new Response(sqlite('GPKG')));
 
@@ -182,8 +191,24 @@ describe('detectLayerType', () => {
     ]);
   });
 
+  it('takes the layer from a WMS GetMap URL', async () => {
+    expect(
+      await detectLayerType(
+        `${URL}?service=WMS&request=GetMap&LAYERS=a,b&bbox=0,0,1,1`,
+        model,
+      ),
+    ).toEqual([
+      {
+        sourceType: 'WmsTileSource',
+        layerType: 'RasterLayer',
+        sourceData: { url: URL, params: { layers: 'a,b' } },
+      },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([
-    [401, 'needs a login (401)'],
+    [401, 'answered 401. The site or the CORS proxy needs a login.'],
     [404, 'answered 404'],
     [200, 'is not a format JupyterGIS can read'],
   ])('explains a %i answer it cannot use', async (status, message) => {

@@ -44,7 +44,7 @@ import {
 } from '@/src/shared/icons';
 import { ILeftPanelClickHandlerParams } from '@/src/workspace/panels/leftpanel';
 
-import { rasterSubMenu, vectorSubMenu } from '../../menus';
+import { addLayerItems } from '../../menus';
 import { LegendItem } from './legendItem';
 
 const LAYER_GROUP_CLASS = 'jp-gis-layerGroup';
@@ -233,18 +233,7 @@ function createContextMenu(
   newLayerSubMenu.title.label = translator.load('jupyterlab').__('Add Layer');
   newLayerSubMenu.id = 'jp-gis-contextmenu-addLayer';
 
-  newLayerSubMenu.addItem({
-    type: 'submenu',
-    submenu: rasterSubMenu(commands),
-  });
-  newLayerSubMenu.addItem({
-    type: 'submenu',
-    submenu: vectorSubMenu(commands),
-  });
-  newLayerSubMenu.addItem({
-    type: 'command',
-    command: CommandIDs.toggleStacBrowser,
-  });
+  addLayerItems(newLayerSubMenu, commands);
 
   // Separator
   gisContextMenu.addItem({

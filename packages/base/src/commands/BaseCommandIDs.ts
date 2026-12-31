@@ -24,6 +24,9 @@ export const openLayerBrowser = 'jupytergis:openLayerBrowser';
 export const openMapRendererDialog = 'jupytergis:openMapRendererDialog';
 
 // Layer and source
+export const addLayerFromUrl = 'jupytergis:addLayerFromUrl';
+export const addLayerFromUpload = 'jupytergis:addLayerFromUpload';
+export const addLayerFromJupyterFiles = 'jupytergis:addLayerFromJupyterFiles';
 export const openNewRasterDialog = 'jupytergis:openNewRasterDialog';
 export const openNewWmsDialog = 'jupytergis:openNewWmsDialog';
 export const openNewVectorTileDialog = 'jupytergis:openNewVectorTileDialog';

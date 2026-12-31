@@ -57,6 +57,7 @@ test.describe('#geoJSONLayer', () => {
     expect(await getLayerSummary(page, map)).toHaveLength(0);
 
     await page.getByTestId('new-entry-button').click();
+    await page.getByText('Other Formats', { exact: true }).hover();
     await page.getByText('Add Vector Layer').hover();
     await page
       .locator('#jp-gis-toolbar-vector-menu')

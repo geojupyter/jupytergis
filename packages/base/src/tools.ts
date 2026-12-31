@@ -733,8 +733,11 @@ export const loadFile = async (fileInfo: {
           filepath,
           model,
           async (response) => {
-            const arrayBuffer = await response.arrayBuffer();
-            return shp(arrayBuffer);
+            return parseShapefile(
+              await response.arrayBuffer(),
+              filepath,
+              model,
+            );
           },
         );
 
@@ -843,22 +846,11 @@ export const loadFile = async (fileInfo: {
       }
 
       case 'ShapefileSource': {
-        const buffer = await fileToArrayBuffer(file);
-        if (!absolutePath.toLowerCase().endsWith('.shp')) {
-          return await shp(buffer);
-        }
-
-        const { contentsManager } = model;
-        const base = absolutePath.slice(0, -4);
-        const [dbf, prj, cpg] = await Promise.all(
-          ['.dbf', '.prj', '.cpg'].map(async (ext) => {
-            const sibling = await contentsManager
-              .get(base + ext, { content: true })
-              .catch(() => undefined);
-            return sibling ? fileToArrayBuffer(sibling) : undefined;
-          }),
+        return await parseShapefile(
+          await fileToArrayBuffer(file),
+          filepath,
+          model,
         );
-        return await shp({ shp: buffer, dbf, prj, cpg });
       }
 
       case 'ImageSource': {
@@ -1171,6 +1163,28 @@ export async function readBinarySource(
   }
 
   return fileToArrayBuffer(file);
+}
+
+/**
+ * Parse a zipped shapefile, or a bare .shp along with the files next to it.
+ */
+async function parseShapefile(
+  buffer: ArrayBuffer,
+  filepath: string,
+  model: IJupyterGISModel,
+) {
+  if (!/\.shp$/i.test(filepath)) {
+    return shp(buffer);
+  }
+
+  const [dbf, prj, cpg] = await Promise.all(
+    ['dbf', 'prj', 'cpg'].map((ext) =>
+      readBinarySource(filepath.replace(/shp$/i, ext), model).catch(
+        () => undefined,
+      ),
+    ),
+  );
+  return shp({ shp: buffer, dbf, prj, cpg });
 }
 
 const fileToArrayBuffer = async (

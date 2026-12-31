@@ -110,6 +110,19 @@ export const rasterSubMenu = (commands: CommandRegistry) => {
   return subMenu;
 };
 
+export const addLayerItems = (menu: Menu, commands: CommandRegistry): void => {
+  const otherSubMenu = new Menu({ commands });
+  otherSubMenu.title.label = 'Other Formats';
+  otherSubMenu.addItem({ type: 'submenu', submenu: rasterSubMenu(commands) });
+  otherSubMenu.addItem({ type: 'submenu', submenu: vectorSubMenu(commands) });
+  otherSubMenu.addItem({ command: CommandIDs.toggleStacBrowser });
+
+  menu.addItem({ command: CommandIDs.addLayerFromUrl });
+  menu.addItem({ command: CommandIDs.addLayerFromUpload });
+  menu.addItem({ command: CommandIDs.addLayerFromJupyterFiles });
+  menu.addItem({ type: 'submenu', submenu: otherSubMenu });
+};
+
 export const drawFeaturesMenu = (commands: CommandRegistry) => {
   const menu = new MenuSvg({ commands });
 
