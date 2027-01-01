@@ -1836,6 +1836,13 @@ export class MapLibreAdapter implements IMapAdapter {
 
       this._settledLayers.add(id);
       this._callbacks?.onLayerInserted?.(this._settledLayers.size);
+
+      if (layer.type !== 'StorySegmentLayer') {
+        this._model.syncSelected(
+          { [id]: { type: 'layer' } },
+          this._model.getClientId().toString(),
+        );
+      }
     } finally {
       this._loadingLayers.delete(id);
       this._callbacks?.onLayerAddSettled?.(id);

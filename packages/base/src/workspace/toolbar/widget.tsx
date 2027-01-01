@@ -279,6 +279,8 @@ export class ToolbarWidget extends ReactiveToolbar {
 
       const spacer = ReactiveToolbar.createSpacerItem();
       spacer.node.tabIndex = -1;
+      // A click can still focus it, but the arrow keys skip it.
+      spacer.node.setAttribute('disabled', '');
       this.addItem('spacer', spacer);
 
       // Users
