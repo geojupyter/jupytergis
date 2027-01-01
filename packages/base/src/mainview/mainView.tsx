@@ -68,6 +68,7 @@ import {
   createGeoJSONFeaturePatcher,
   type PatchGeoJSONFeatureAttributes,
 } from './geoJsonFeaturePatch';
+import { setLayerGeometryType } from './layerGeometryRegistry';
 import {
   clearLayerError,
   clearLayerErrors,
@@ -569,8 +570,11 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
           }));
           void showErrorMessage('Failed to load layer', message);
         },
-        onLayerLoaded: (id) => {
+        onLayerLoaded: (id, geometryType) => {
           clearLayerError(this._model, id);
+          if (geometryType) {
+            setLayerGeometryType(this._model, id, geometryType);
+          }
         },
         onSourceDataError: (sourceId) => {
           this._model.sharedModel

@@ -7,90 +7,92 @@
   min-height: 3em;
 }
 
-.jp-gis-layerItem {
-  padding: 2px 0 2px 12px;
+#jp-gis-layer-tree {
+  position: relative;
+  padding: 0 6px;
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+  user-select: none;
 }
 
-.jp-gis-layerGroup {
-  display: flex;
-  flex-direction: column;
-}
-
+.jp-gis-layerTitle,
 .jp-gis-layerGroupHeader {
   display: flex;
-  margin-left: -2px;
-  padding-bottom: 4px;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
 }
 
+.jp-gis-layerTitle:hover,
 .jp-gis-layerGroupHeader:hover {
-  cursor: pointer;
-}
-
-.jp-gis-layerGroupCollapser {
-  transform: rotate(-90deg);
-  margin: auto 0;
-  height: 16px;
-}
-
-.jp-gis-layerGroupCollapser.jp-mod-expanded {
-  transform: rotate(0deg);
-}
-
-.jp-gis-layer {
-  display: flex;
-  flex-direction: row;
-  /* align-items: center; */
-  color: var(--jp-ui-font-color1);
-}
-
-.jp-gis-layer.jp-mod-selected,
-.jp-gis-layerGroupHeader.jp-mod-selected {
-  color: var(--jp-ui-inverse-font-color1);
-  background: var(--jp-brand-color1);
-}
-
-.jp-gis-layer:hover:not(.jp-mod-selected) {
-  cursor: pointer;
   background: var(--jp-layout-color2);
 }
 
-.jp-gis-layer.jp-mod-selected .jp-icon-selectable,
-.jp-gis-layerGroupHeader.jp-mod-selected .jp-icon-selectable {
-  fill: var(--jp-ui-inverse-font-color1);
-}
-.jp-gis-layer.jp-mod-selected path {
-  fill: var(--jp-ui-inverse-font-color1);
-}
-.jp-gis-layer.jp-mod-selected button:hover,
-.jp-gis-layer.jp-mod-selected .jp-ToolbarButtonComponent:hover {
-  background: none;
+.jp-gis-layer.jp-mod-selected > .jp-gis-layerTitle,
+.jp-gis-layerGroupHeader.jp-mod-selected {
+  background: color-mix(in srgb, var(--jp-brand-color1), transparent 86%);
 }
 
-.jp-gis-layer.jp-mod-selected .jp-ToolbarButtonComponent[aria-pressed='true'] {
-  box-shadow: none;
-  background-color: color-mix(
-    in srgb,
-    var(--jp-ui-inverse-font-color1),
-    transparent 70%
-  );
-}
-
-.jp-gis-layer button {
-  min-height: unset;
-  min-width: unset;
-  padding: unset;
-  margin-right: 4px;
+.jp-gis-layerTitle button,
+.jp-gis-layerGroupHeader button,
+.jp-gis-layerActions .jp-gis-layer-more-btn,
+.jp-gis-layerActions .jp-ToolbarButtonComponent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  min-width: unset;
+  min-height: unset;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
 }
 
-.jp-gis-layer.jp-mod-selected button:hover .jp-icon-selectable {
-  fill: var(--jp-ui-font-color1);
+.jp-gis-layerTitle .jp-gis-layerDragHandle,
+.jp-gis-layerGroupHeader .jp-gis-layerDragHandle {
+  width: 12px;
+  border: none;
+  background: none;
+  color: var(--jp-ui-font-color3);
+  cursor: grab;
+  touch-action: none;
+}
+
+@media (hover: hover) {
+  .jp-gis-layerDragHandle:not(:focus-visible) {
+    opacity: 0;
+  }
+
+  .jp-gis-layerTitle:hover .jp-gis-layerDragHandle,
+  .jp-gis-layerGroupHeader:hover .jp-gis-layerDragHandle,
+  [data-dragging] .jp-gis-layerDragHandle {
+    opacity: 1;
+  }
+}
+
+.jp-gis-layerText {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jp-gis-layerText:focus {
+  outline: none;
 }
 
 .jp-gis-layerIcon {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 16px;
 }
 
 .jp-gis-layerIcon > svg {
@@ -98,22 +100,119 @@
   width: 16px;
 }
 
-.jp-gis-layerTitle {
+.jp-gis-layerTitle > .jp-gis-layerIcon,
+.jp-gis-layerTitle > .jp-gis-layerIcon > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.jp-gis-layer.jp-gis-mod-hidden .jp-gis-layerText,
+.jp-gis-layer.jp-gis-mod-hidden > .jp-gis-layerTitle > .jp-gis-layerIcon,
+.jp-gis-layerGroup.jp-gis-mod-hidden
+  > .jp-gis-layerGroupHeader
+  > .jp-gis-layerText {
+  opacity: 0.5;
+}
+
+.jp-gis-layerGroupHeader .jp-gis-layerText {
+  flex: 0 1 auto;
+}
+
+.jp-gis-layerGroupCount {
+  flex: 1;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-gis-layerGroupCollapser {
+  transform: rotate(-90deg);
+  height: 16px;
+  transition: transform 120ms;
+}
+
+.jp-gis-layerGroupCollapser.jp-mod-expanded {
+  transform: rotate(0deg);
+}
+
+.jp-gis-layerDetails,
+.jp-gis-layerGroupChildren {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition: height 170ms ease-out;
+}
+
+.jp-gis-layerDetails[data-starting-style],
+.jp-gis-layerDetails[data-ending-style],
+.jp-gis-layerGroupChildren[data-starting-style],
+.jp-gis-layerGroupChildren[data-ending-style] {
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-gis-layerDetails,
+  .jp-gis-layerGroupChildren,
+  .jp-gis-layerGroupCollapser {
+    transition: none;
+  }
+}
+
+.jp-gis-layerGroupChildren {
+  margin-left: 12px;
+  padding-left: 6px;
+  border-left: 1px solid var(--jp-border-color2);
+}
+
+.jp-gis-layerGroupChildren::after {
+  content: '';
+  display: block;
+  height: 6px;
+}
+
+.jp-gis-layerDetails {
+  padding: 0 4px 0 16px;
+}
+
+.jp-gis-layerActions {
   display: flex;
-  flex-grow: 1;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
+  padding: 4px 6px 8px;
 }
 
-.jp-gis-layerText:focus {
-  outline: none;
+.jp-ThemedContainer .jp-gis-layerActions [data-slot='button'] {
+  gap: 6px;
+  border-radius: 6px;
+  box-shadow: none;
 }
 
-.jp-gis-layerTitle .jp-gis-layerIcon {
-  padding-right: 4px;
+.jp-gis-layerActions [data-slot='button']:not(:hover) {
+  background: none;
 }
 
-.jp-gis-layerIcon.jp-gis-mod-hidden path {
-  fill: var(--jp-warn-color0);
+.jp-gis-layerActions .fa {
+  line-height: 16px;
+}
+
+.jp-gis-layerOpacitySlider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  padding-left: 6px;
+  color: var(--jp-ui-font-color2);
+  font-size: var(--jp-ui-font-size0);
+}
+
+.jp-gis-layerOpacitySlider [data-slot='slider'] {
+  flex: 1;
+}
+
+.jp-gis-layerOpacitySlider output {
+  min-width: 32px;
+}
+
+.jp-gis-layerOpacitySlider [data-slot='slider-range'] {
+  background-color: var(--jp-brand-color1);
 }
 
 .jp-gis-left-panel-input {
@@ -131,56 +230,6 @@
   border: 1px solid var(--jp-brand-color1);
 }
 
-.jp-gis-layerText {
-  padding: 3px 0;
-  cursor: pointer;
-  flex-grow: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Wraps the shared (story-editor) Slider so it fits the layer row. */
-.jp-gis-layerOpacitySlider {
-  width: 72px;
-  min-width: 56px;
-  margin: 0 6px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
-
-/* Use the JupyterLab brand blue for the filled range by default. */
-.jp-gis-layerOpacitySlider [data-slot='slider-range'] {
-  background-color: var(--jp-brand-color1);
-}
-
-/* On a selected (blue) row, recolor the slider so it reads against the
-   inverse background instead of showing the green accent range. */
-.jp-gis-layer.jp-mod-selected
-  .jp-gis-layerOpacitySlider
-  [data-slot='slider-track'] {
-  background-color: color-mix(
-    in srgb,
-    var(--jp-ui-inverse-font-color1),
-    transparent 70%
-  );
-}
-
-.jp-gis-layer.jp-mod-selected
-  .jp-gis-layerOpacitySlider
-  [data-slot='slider-range'] {
-  background-color: var(--color-background);
-}
-
-.jp-gis-layer.jp-mod-selected
-  .jp-gis-layerOpacitySlider
-  [data-slot='slider-thumb'] {
-  background-color: var(--jp-ui-inverse-font-color1);
-  border-color: var(--jp-ui-inverse-font-color1);
-}
-
 .jp-gis-layerSlideNumber {
   box-sizing: border-box;
   display: inline-flex;
@@ -189,7 +238,6 @@
   min-width: 18px;
   height: 18px;
   padding: 0 6px;
-  margin-right: 4px;
   background-color: var(--jp-brand-color1);
   color: var(--jp-ui-inverse-font-color1);
   border-radius: 9999px;
@@ -202,36 +250,97 @@ li .lm-Menu-itemLabel {
   text-transform: capitalize;
 }
 
-/* "More options" (⋮) button — hidden by default, shown on hover or on touch devices */
-.jp-gis-layer-more-btn {
-  opacity: 0;
+.jp-gis-layerItem[data-dragging] {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  z-index: 1;
+  border-radius: 6px;
+  background: var(--jp-layout-color1);
+  box-shadow: var(--jp-elevation-z8);
   pointer-events: none;
-  flex-shrink: 0;
 }
 
-.jp-gis-layerItem .jp-gis-layer-more-btn,
-.jp-gis-layerGroupHeader .jp-gis-layer-more-btn {
-  margin-right: 6px;
+.jp-gis-layerItem[data-dragging='into'] {
+  left: 32px;
 }
 
-.jp-gis-layerItem:hover .jp-gis-layer-more-btn,
-.jp-gis-layerGroupHeader:hover .jp-gis-layer-more-btn {
-  opacity: 1;
-  pointer-events: auto;
+.jp-gis-layerItem[data-dragging] .jp-gis-layerDetails {
+  display: none;
+}
+
+#jp-gis-layer-tree:has([data-dragging]) * {
+  cursor: grabbing;
+}
+
+.jp-gis-layerDropPlaceholder {
+  box-sizing: border-box;
+  border: 1px dashed var(--jp-brand-color1);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--jp-brand-color1), transparent 86%);
+}
+
+.jp-gis-layerGroup[data-drop-target] > .jp-gis-layerGroupHeader {
+  background: color-mix(in srgb, var(--jp-brand-color1), transparent 70%);
+  box-shadow: inset 0 0 0 2px var(--jp-brand-color1);
 }
 
 @media (pointer: coarse) {
-  .jp-gis-layer-more-btn {
-    opacity: 1;
-    pointer-events: auto;
+  #jp-gis-layer-tree {
+    font-size: calc(var(--jp-ui-font-size1) * 1.15);
   }
-}
 
-#jp-drag-indicator {
-  top: calc(-1 * var(--jp-border-width) + 1px);
-  left: calc(-1 * var(--jp-border-width));
-  content: '';
-  height: var(--jp-private-horizontal-tab-active-top-border);
-  width: calc(100% + 2 * var(--jp-border-width));
-  background: var(--jp-brand-color1);
+  .jp-gis-layerTitle,
+  .jp-gis-layerGroupHeader {
+    min-height: 48px;
+  }
+
+  .jp-gis-layerTitle button,
+  .jp-gis-layerGroupHeader button,
+  .jp-gis-layerActions .jp-gis-layer-more-btn,
+  .jp-gis-layerActions .jp-ToolbarButtonComponent {
+    width: 44px;
+    height: 44px;
+  }
+
+  .jp-gis-layerActions [data-slot='button'] {
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .jp-gis-layerTitle > .jp-gis-layerIcon,
+  .jp-gis-layerTitle > .jp-gis-layerIcon > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .jp-gis-layerTitle .jp-gis-layerDragHandle,
+  .jp-gis-layerGroupHeader .jp-gis-layerDragHandle {
+    width: 32px;
+  }
+
+  .jp-gis-layerText {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  .jp-gis-layerDetails {
+    padding-left: 12px;
+  }
+
+  .jp-gis-layerOpacitySlider {
+    min-height: 44px;
+  }
+
+  .jp-gis-layerOpacitySlider [data-slot='slider'] {
+    margin: 0 12px;
+    padding: 12px 0;
+  }
+
+  .jp-gis-layerOpacitySlider [data-slot='slider-thumb'] {
+    width: 24px;
+    height: 24px;
+  }
 }

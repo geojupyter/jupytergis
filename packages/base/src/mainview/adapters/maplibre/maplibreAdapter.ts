@@ -1101,7 +1101,10 @@ export class MapLibreAdapter implements IMapAdapter {
       // _buildMapLayer can fail quietly and just return, so only report the
       // layer as loaded when it really was built.
       if (this._isLayerBuilt(layerId)) {
-        this._callbacks?.onLayerLoaded?.(layerId);
+        this._callbacks?.onLayerLoaded?.(
+          layerId,
+          this._getGeometryType(sourceId),
+        );
       }
     }
   }
@@ -1831,7 +1834,7 @@ export class MapLibreAdapter implements IMapAdapter {
       // _buildMapLayer reports failures itself; only a layer that is really
       // built counts as loaded (lets the UI clear its error state).
       if (this._isLayerBuilt(id)) {
-        this._callbacks?.onLayerLoaded?.(id);
+        this._callbacks?.onLayerLoaded?.(id, this._getGeometryType(sourceId));
       }
 
       this._settledLayers.add(id);
@@ -2949,6 +2952,11 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const extent = [minX, minY, maxX, maxY];
     return isValidExtent(extent) ? extent : undefined;
+  }
+
+  private _getGeometryType(sourceId?: string): string | undefined {
+    const data = sourceId ? this._geojsonData.get(sourceId) : undefined;
+    return data && this._featuresFromGeoJson(data)[0]?.geometry?.type;
   }
 
   private _featuresFromGeoJson(

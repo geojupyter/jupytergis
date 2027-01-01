@@ -282,8 +282,15 @@ test.describe('context menu', () => {
     await page.getByText('level 1 group').click();
     await page.getByText('level 2 group').click();
 
-    const group = page.getByText('level 2 groupOpen Topo MapRegions France');
+    const group = page
+      .locator('.jp-gis-layerGroup')
+      .filter({ hasText: 'level 2 group' })
+      .last();
 
-    await expect(group).toHaveCount(1);
+    await expect(group.locator('.jp-gis-layerText')).toHaveText([
+      'level 2 group',
+      'Open Topo Map',
+      'Regions France',
+    ]);
   });
 });

@@ -78,6 +78,7 @@ import keybindings from '../keybindings.json';
 import type { IJupyterGISMapAdapterRegistry } from '../mainview/mapAdapterRegistry';
 import { getGeoJSONDataFromLayerSource, getUniqueFilePath } from '../tools';
 import { JupyterGISTracker, SYMBOLOGY_VALID_LAYER_TYPES } from '../types';
+import { getMoveTarget, moveItem } from '../workspace/panels/layerTree';
 import { JupyterGISDocumentWidget } from '../workspace/widget';
 import {
   addLayerCreationCommands,
@@ -1756,6 +1757,37 @@ export function addCommands(
       model.addNewLayerGroup(selectedLayers, newLayerGroup);
     },
   });
+
+  for (const direction of ['up', 'down'] as const) {
+    const id =
+      direction === 'up'
+        ? CommandIDs.moveSelectedUp
+        : CommandIDs.moveSelectedDown;
+
+    commands.addCommand(id, {
+      label: direction === 'up' ? trans.__('Move Up') : trans.__('Move Down'),
+      caption:
+        'Move the selected layer or group by one place in the layer list.',
+      describedBy: { args: { type: 'object', properties: {} } },
+      isEnabled: () => {
+        const model = tracker.currentWidget?.model;
+        const selectedIds = Object.keys(model?.selected ?? {});
+        return (
+          !!model?.sharedModel.editable &&
+          selectedIds.length === 1 &&
+          !!getMoveTarget(model, selectedIds[0], direction)
+        );
+      },
+      execute: () => {
+        const model = tracker.currentWidget?.model;
+        if (!model?.sharedModel.editable) {
+          return;
+        }
+        moveItem(model, Object.keys(model.selected ?? {})[0], direction);
+      },
+      ...icons.get(id),
+    });
+  }
 
   commands.addCommand(CommandIDs.compareLayers, {
     label: (args) =>

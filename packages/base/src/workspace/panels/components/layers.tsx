@@ -1,4 +1,8 @@
-import { faEllipsisVertical } from '@fortawesome/free-solid-svg-icons';
+import {
+  faEllipsisVertical,
+  faGripVertical,
+  faPalette,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   IJGISLayerGroup,
@@ -19,7 +23,6 @@ import {
   ContextMenuSvg,
   LabIcon,
   caretDownIcon,
-  caretRightIcon,
 } from '@jupyterlab/ui-components';
 import { CommandRegistry } from '@lumino/commands';
 import { ReadonlyPartialJSONObject } from '@lumino/coreutils';
@@ -27,12 +30,19 @@ import { ContextMenu, Menu } from '@lumino/widgets';
 import React, {
   MouseEvent as ReactMouseEvent,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 
 import { CommandIDs, icons } from '@/src/constants';
 import { useGetSymbology } from '@/src/features/layers/symbology/hooks/useGetSymbology';
+import { useLayerGeometryType } from '@/src/mainview/layerGeometryRegistry';
 import { useLayerError } from '@/src/mainview/layersErrorRegistry';
+import { Button as OutlineButton } from '@/src/shared/components/Button';
+import {
+  Collapsible,
+  CollapsibleContent,
+} from '@/src/shared/components/Collapsible';
 import { ErrorTip } from '@/src/shared/components/ErrorTip';
 import { InfoTip } from '@/src/shared/components/InfoTip';
 import { Slider } from '@/src/shared/components/Slider';
@@ -42,14 +52,20 @@ import {
   targetWithCenterIcon,
   visibilityIcon,
 } from '@/src/shared/icons';
+import { SYMBOLOGY_VALID_LAYER_TYPES } from '@/src/types';
 import { ILeftPanelClickHandlerParams } from '@/src/workspace/panels/leftpanel';
 
 import { rasterSubMenu, vectorSubMenu } from '../../menus';
-import { LegendItem } from './legendItem';
+import { moveItem } from '../layerTree';
+import { LayerDropTarget, startLayerDrag } from '../layerTreeDrag';
+import { LayerSymbol } from './layerSymbol';
+import { getSymbologyColors, LegendItem } from './legendItem';
 
 const LAYER_GROUP_CLASS = 'jp-gis-layerGroup';
 const LAYER_GROUP_HEADER_CLASS = 'jp-gis-layerGroupHeader';
 const LAYER_GROUP_COLLAPSER_CLASS = 'jp-gis-layerGroupCollapser';
+const LAYER_GROUP_CHILDREN_CLASS = 'jp-gis-layerGroupChildren';
+const LAYER_GROUP_COUNT_CLASS = 'jp-gis-layerGroupCount';
 const LAYER_ITEM_CLASS = 'jp-gis-layerItem';
 const LAYER_CLASS = 'jp-gis-layer';
 const LAYER_TITLE_CLASS = 'jp-gis-layerTitle';
@@ -57,6 +73,9 @@ const LAYER_ICON_CLASS = 'jp-gis-layerIcon';
 const LAYER_TEXT_CLASS = 'jp-gis-layerText data-jgis-keybinding';
 const LAYER_SLIDE_NUMBER_CLASS = 'jp-gis-layerSlideNumber';
 const LAYER_OPACITY_SLIDER_CLASS = 'jp-gis-layerOpacitySlider';
+const LAYER_DETAILS_CLASS = 'jp-gis-layerDetails';
+const LAYER_ACTIONS_CLASS = 'jp-gis-layerActions';
+const LAYER_DRAG_HANDLE_CLASS = 'jp-gis-layerDragHandle';
 
 interface IBodyProps {
   model: IJupyterGISModel;
@@ -160,6 +179,19 @@ function createContextMenu(
     selector: GIS_LAYER_ITEM,
     rank: 6.5,
   });
+
+  for (const selector of [GIS_LAYER_ITEM, '.jp-gis-layerGroupHeader']) {
+    gisContextMenu.addItem({
+      command: CommandIDs.moveSelectedUp,
+      selector,
+      rank: 6.8,
+    });
+    gisContextMenu.addItem({
+      command: CommandIDs.moveSelectedDown,
+      selector,
+      rank: 6.9,
+    });
+  }
 
   const moveSelectedSubmenu = new Menu({ commands });
   moveSelectedSubmenu.title.label = translator
@@ -380,6 +412,7 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
   const [layerTree, setLayerTree] = useState<IJGISLayerTree>(
     props.layerTree || [],
   );
+  const [openLayerId, setOpenLayerId] = useState<string>();
 
   const notifyCommands = () => {
     // Notify commands that need updating
@@ -394,61 +427,12 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
     layerContextMenu.open(e.nativeEvent);
   };
 
-  const _onDragOver = (e: React.DragEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    Private.dragInfo.dragOverElement = null;
-    Private.dragInfo.dragOverPosition = null;
-  };
-
-  const _onDrop = () => {
-    Private.dragIndicator.style.display = 'none';
-
-    if (model === undefined) {
-      return;
+  const onLayerDrop = (itemId: string, target: LayerDropTarget) => {
+    if ('group' in target) {
+      model.moveItemsToGroup([itemId], target.group);
+    } else {
+      model.moveItemRelatedTo(itemId, target.relativeTo, target.above);
     }
-
-    const { draggedElement, dragOverElement, dragOverPosition } =
-      Private.dragInfo;
-
-    if (dragOverElement === 'error') {
-      return;
-    }
-
-    if (!draggedElement) {
-      return;
-    }
-    const draggedId = draggedElement.dataset.id;
-    if (!draggedId) {
-      return;
-    }
-
-    // Element has been dropped in the empty zone below the tree.
-    if (dragOverElement === null) {
-      model?.moveItemsToGroup([draggedId], '', 0);
-      return;
-    }
-
-    const dragOverId = dragOverElement.dataset.id;
-    if (!dragOverId) {
-      return;
-    }
-
-    // Handle the special case where we want to drop the element on top of the first
-    // element of a group.
-    if (
-      dragOverElement.classList.contains(LAYER_GROUP_HEADER_CLASS) &&
-      dragOverPosition === 'below'
-    ) {
-      model?.moveItemsToGroup([draggedId], dragOverId);
-      return;
-    }
-
-    model?.moveItemRelatedTo(
-      draggedId,
-      dragOverId,
-      dragOverPosition === 'above',
-    );
   };
 
   const onSelect = ({ type, item, event }: ILeftPanelClickHandlerParams) => {
@@ -524,6 +508,10 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
     onSelect({ type, item, event });
   };
 
+  const onToggle = (layerId: string) => {
+    setOpenLayerId((open) => (open === layerId ? undefined : layerId));
+  };
+
   // Update layerTree when prop changes
   useEffect(() => {
     if (props.layerTree) {
@@ -534,8 +522,9 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
   return (
     <div
       id="jp-gis-layer-tree"
-      onDrop={_onDrop}
-      onDragOver={_onDragOver}
+      onPointerDown={(e) =>
+        startLayerDrag(e.nativeEvent, e.currentTarget, onLayerDrop)
+      }
       onContextMenu={_onContextMenu}
     >
       {layerTree.map((layer) =>
@@ -545,6 +534,8 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
             gisModel={model}
             commands={commands}
             layerId={layer}
+            openLayerId={openLayerId}
+            onToggle={onToggle}
             onClick={onItemClick}
           />
         ) : (
@@ -553,6 +544,8 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
             gisModel={model}
             commands={commands}
             group={layer}
+            openLayerId={openLayerId}
+            onToggle={onToggle}
             onClick={onItemClick}
             state={props.state}
           />
@@ -563,6 +556,53 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
 };
 
 /**
+ * Handle to reorder a layer or group, by dragging it or with the arrow keys.
+ */
+const DragHandle: React.FC<{
+  itemId: string;
+  name: string;
+  gisModel: IJupyterGISModel | undefined;
+}> = ({ itemId, name, gisModel }) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!gisModel || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+
+    const tree = e.currentTarget.closest('#jp-gis-layer-tree');
+    moveItem(gisModel, itemId, e.key === 'ArrowUp' ? 'up' : 'down');
+    // Moving the row in the DOM drops the focus.
+    requestAnimationFrame(() => {
+      tree
+        ?.querySelector<HTMLElement>(
+          `[data-id="${CSS.escape(itemId)}"] .${LAYER_DRAG_HANDLE_CLASS}`,
+        )
+        ?.focus();
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      className={LAYER_DRAG_HANDLE_CLASS}
+      title="Drag to reorder"
+      aria-label={`Reorder ${name}, with the arrow keys`}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={handleKeyDown}
+    >
+      <FontAwesomeIcon icon={faGripVertical} />
+    </button>
+  );
+};
+
+function getGroupLayerIds(group: IJGISLayerGroup): string[] {
+  return group.layers.flatMap((item) =>
+    typeof item === 'string' ? [item] : getGroupLayerIds(item),
+  );
+}
+
+/**
  * Properties of the layer group component.
  */
 interface ILayerGroupProps {
@@ -570,6 +610,8 @@ interface ILayerGroupProps {
   commands: CommandRegistry;
   group: IJGISLayerGroup | undefined;
   state: IStateDB;
+  openLayerId: string | undefined;
+  onToggle: (layerId: string) => void;
   onClick: ({ type, item }: ILeftPanelClickHandlerParams) => void;
 }
 
@@ -577,7 +619,8 @@ interface ILayerGroupProps {
  * The component to handle group of layers.
  */
 const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
-  const { group, gisModel, commands, onClick, state } = props;
+  const { group, gisModel, commands, openLayerId, onToggle, onClick, state } =
+    props;
 
   if (group === undefined) {
     return <></>;
@@ -676,6 +719,26 @@ const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
     );
   };
 
+  const layerIds = getGroupLayerIds(group);
+  const visible = layerIds.some(
+    (layerId) => gisModel?.getLayer(layerId)?.visible,
+  );
+
+  const toggleVisibility = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    gisModel?.sharedModel.transact(() => {
+      for (const layerId of layerIds) {
+        const layer = gisModel.getLayer(layerId);
+        if (layer) {
+          gisModel.sharedModel.updateLayer(layerId, {
+            ...layer,
+            visible: !visible,
+          });
+        }
+      }
+    });
+  };
+
   const handleExpand = async () => {
     void state.save(`jupytergis:${group.name}`, { expanded: !open });
     setOpen(!open);
@@ -705,20 +768,21 @@ const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
   };
 
   return (
-    <div
-      className={`${LAYER_ITEM_CLASS} ${LAYER_GROUP_CLASS}`}
-      draggable={true}
-      onDragStart={Private.onDragStart}
-      onDragEnd={Private.onDragEnd}
+    <Collapsible
+      open={open}
+      className={`${LAYER_ITEM_CLASS} ${LAYER_GROUP_CLASS}${visible ? '' : ' jp-gis-mod-hidden'}`}
       data-id={name}
     >
       <div
         onClick={handleExpand}
         onContextMenu={handleRightClick}
         className={`${LAYER_GROUP_HEADER_CLASS}${selected ? ' jp-mod-selected' : ''}`}
-        onDragOver={Private.onDragOver}
-        data-id={name}
       >
+        <DragHandle
+          itemId={name}
+          name={name}
+          gisModel={gisModel}
+        />
         {LabIcon.resolveReact({
           icon: caretDownIcon,
           className: `${LAYER_GROUP_COLLAPSER_CLASS}${open ? ' jp-mod-expanded' : ''}`,
@@ -752,6 +816,7 @@ const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
             {name}
           </span>
         )}
+        <span className={LAYER_GROUP_COUNT_CLASS}>{layers.length}</span>
         <Button
           className="jp-gis-layer-more-btn"
           minimal
@@ -760,35 +825,48 @@ const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
         >
           <FontAwesomeIcon icon={faEllipsisVertical} />
         </Button>
+        <Button
+          title={visible ? 'Hide group' : 'Show group'}
+          onClick={toggleVisibility}
+          minimal
+        >
+          {LabIcon.resolveReact({
+            icon: visible ? visibilityIcon : nonVisibilityIcon,
+            className: LAYER_ICON_CLASS,
+            tag: 'span',
+          })}
+        </Button>
       </div>
-      {open && (
-        <div>
-          {layers
-            .slice()
-            .reverse()
-            .map((layer) =>
-              typeof layer === 'string' ? (
-                <LayerComponent
-                  key={layer}
-                  gisModel={gisModel}
-                  commands={commands}
-                  layerId={layer}
-                  onClick={onClick}
-                />
-              ) : (
-                <LayerGroupComponent
-                  key={layer.name}
-                  gisModel={gisModel}
-                  commands={commands}
-                  group={layer}
-                  onClick={onClick}
-                  state={props.state}
-                />
-              ),
-            )}
-        </div>
-      )}
-    </div>
+      <CollapsibleContent className={LAYER_GROUP_CHILDREN_CLASS}>
+        {layers
+          .slice()
+          .reverse()
+          .map((layer) =>
+            typeof layer === 'string' ? (
+              <LayerComponent
+                key={layer}
+                gisModel={gisModel}
+                commands={commands}
+                layerId={layer}
+                openLayerId={openLayerId}
+                onToggle={onToggle}
+                onClick={onClick}
+              />
+            ) : (
+              <LayerGroupComponent
+                key={layer.name}
+                gisModel={gisModel}
+                commands={commands}
+                group={layer}
+                openLayerId={openLayerId}
+                onToggle={onToggle}
+                onClick={onClick}
+                state={props.state}
+              />
+            ),
+          )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 };
 
@@ -800,6 +878,8 @@ interface ILayerProps {
   gisModel: IJupyterGISModel | undefined;
   commands: CommandRegistry;
   layerId: string;
+  openLayerId: string | undefined;
+  onToggle: (layerId: string) => void;
   onClick: ({ type, item }: ILeftPanelClickHandlerParams) => void;
 }
 
@@ -836,7 +916,7 @@ function isSelected(layerId: string, model: IJupyterGISModel | undefined) {
  * The component to display a single layer.
  */
 const LayerComponent: React.FC<ILayerProps> = (props) => {
-  const { layerId, gisModel, commands, onClick } = props;
+  const { layerId, gisModel, commands, openLayerId, onToggle, onClick } = props;
   const layer = gisModel?.getLayer(layerId);
   if (layer === undefined) {
     return <></>;
@@ -857,22 +937,23 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
   const loadError =
     layerError?.level === 'error' ? layerError.message : undefined;
   const showVisible = layer.visible && !loadError;
-  const [expanded, setExpanded] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState('');
   const [opacity, setOpacity] = useState<number>(
     layer.parameters?.opacity ?? 1,
   );
-  // Disabled while the opacity slider is being dragged, otherwise the native
-  // HTML drag of the row hijacks the slider interaction.
-  const [isDraggable, setIsDraggable] = useState(true);
 
   const { symbology } = useGetSymbology({
     layerId,
     model: gisModel as IJupyterGISModel,
   });
 
-  const hasSupportedSymbology = symbology?.symbologyState !== undefined;
+  const symbologyState = symbology?.symbologyState;
+  const symbologyColors = useMemo(
+    () => getSymbologyColors(symbologyState),
+    [symbologyState],
+  );
+  const geometryType = useLayerGeometryType(gisModel, layerId);
 
   const isStorySegmentLayer = layer.type === 'StorySegmentLayer';
 
@@ -959,7 +1040,8 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
   /**
    * Toggle layer visibility.
    */
-  const toggleVisibility = () => {
+  const toggleVisibility = (e: React.MouseEvent) => {
+    e.stopPropagation();
     layer.visible = !layer.visible;
     gisModel?.sharedModel?.updateLayer(layerId, layer);
   };
@@ -988,6 +1070,13 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
       item: layerId,
       event,
     });
+  };
+
+  const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
+    setSelection(event);
+    if (!event.ctrlKey) {
+      onToggle(layerId);
+    }
   };
 
   const handleLayerMoreClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1039,12 +1128,6 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
     gisModel?.centerOnPosition(layerId);
   };
 
-  const handleDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    moveToExtent();
-  };
-
   const getSlideNumber = () => {
     if (!gisModel) {
       return;
@@ -1062,82 +1145,36 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
   };
 
   return (
-    <div
-      className={`${LAYER_ITEM_CLASS} ${LAYER_CLASS} ${selected ? 'jp-mod-selected' : ''}`}
-      draggable={isDraggable}
-      onDragStart={Private.onDragStart}
-      onDragOver={Private.onDragOver}
-      onDragEnd={Private.onDragEnd}
+    <Collapsible
+      open={openLayerId === layerId}
+      className={`${LAYER_ITEM_CLASS} ${LAYER_CLASS}${selected ? ' jp-mod-selected' : ''}${showVisible ? '' : ' jp-gis-mod-hidden'}`}
       data-id={layerId}
-      style={{ display: 'flex', flexDirection: 'column' }}
     >
       <div
         className={LAYER_TITLE_CLASS}
-        onClick={setSelection}
+        onClick={handleClick}
         onContextMenu={setSelection}
-        style={{ display: 'flex', ...(loadError ? { opacity: 0.5 } : {}) }}
+        style={loadError ? { opacity: 0.5 } : undefined}
         title={loadError ? `Not shown on this map. ${loadError}` : undefined}
       >
-        {/* Expand/collapse legend button — always rendered to preserve alignment */}
-        <Button
-          minimal
-          onClick={
-            hasSupportedSymbology
-              ? (e) => {
-                  e.stopPropagation();
-                  setExpanded((v) => !v);
-                }
-              : undefined
-          }
-          title={
-            hasSupportedSymbology
-              ? expanded
-                ? 'Hide legend'
-                : 'Show legend'
-              : undefined
-          }
-          style={{ visibility: hasSupportedSymbology ? 'visible' : 'hidden' }}
-        >
-          {LabIcon.resolveReact({
-            icon: expanded ? caretDownIcon : caretRightIcon,
-            tag: 'span',
-          })}
-        </Button>
+        <DragHandle
+          itemId={layerId}
+          name={name}
+          gisModel={gisModel}
+        />
 
-        {/* Visibility toggle for normal layers, Slide number for story segments */}
-        {isStorySegmentLayer ? (
-          <span
-            className={LAYER_SLIDE_NUMBER_CLASS}
-            title="Slide number"
-          >
-            {getSlideNumber()}
-          </span>
-        ) : (
-          <Button
-            title={
-              loadError
-                ? 'This layer cannot be shown on this map'
-                : layer.visible
-                  ? 'Hide layer'
-                  : 'Show layer'
-            }
-            onClick={toggleVisibility}
-            disabled={!!loadError}
-            minimal
-          >
-            {LabIcon.resolveReact({
-              icon: showVisible ? visibilityIcon : nonVisibilityIcon,
-              className: `${LAYER_ICON_CLASS}${showVisible ? '' : ' jp-gis-mod-hidden'}`,
-              tag: 'span',
-            })}
-          </Button>
-        )}
-
-        {icons.has(iconKey) &&
+        {icons.has(iconKey) && symbologyColors.fill.length < 2 ? (
           LabIcon.resolveReact({
             ...icons.get(iconKey),
             className: LAYER_ICON_CLASS,
-          })}
+          })
+        ) : (
+          <LayerSymbol
+            className={LAYER_ICON_CLASS}
+            geometryType={geometryType}
+            colors={symbologyColors}
+          />
+        )}
 
         {comparedSide &&
           LabIcon.resolveReact({
@@ -1174,8 +1211,6 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
             id={id}
             className={LAYER_TEXT_CLASS}
             tabIndex={-2}
-            onDoubleClick={handleDoubleClick}
-            title="Double-click to zoom to layer"
           >
             {name}
           </span>
@@ -1192,144 +1227,107 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
           />
         )}
 
-        {declutterArgs &&
-          commands.isVisible(CommandIDs.toggleDeclutter, declutterArgs) && (
-            <CommandToolbarButtonComponent
-              commands={commands}
-              id={CommandIDs.toggleDeclutter}
-              args={declutterArgs}
-              label=""
-            />
-          )}
+        {/* Visibility toggle for normal layers, Slide number for story segments */}
+        {isStorySegmentLayer ? (
+          <span
+            className={LAYER_SLIDE_NUMBER_CLASS}
+            title="Slide number"
+          >
+            {getSlideNumber()}
+          </span>
+        ) : (
+          <Button
+            title={
+              loadError
+                ? 'This layer cannot be shown on this map'
+                : layer.visible
+                  ? 'Hide layer'
+                  : 'Show layer'
+            }
+            onClick={toggleVisibility}
+            disabled={!!loadError}
+            minimal
+          >
+            {LabIcon.resolveReact({
+              icon: showVisible ? visibilityIcon : nonVisibilityIcon,
+              className: LAYER_ICON_CLASS,
+              tag: 'span',
+            })}
+          </Button>
+        )}
+      </div>
+
+      <CollapsibleContent className={LAYER_DETAILS_CLASS}>
+        <LegendItem symbologyState={symbologyState} />
 
         {supportsOpacity && (
-          <span
-            className={LAYER_OPACITY_SLIDER_CLASS}
-            title={`Opacity: ${Math.round(opacity * 100)}%`}
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => e.stopPropagation()}
-            // Disable the row drag while adjusting the slider.
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              setIsDraggable(false);
-            }}
-            onPointerUp={() => setIsDraggable(true)}
-            onPointerCancel={() => setIsDraggable(true)}
-            onBlur={() => setIsDraggable(true)}
-          >
+          <div className={LAYER_OPACITY_SLIDER_CLASS}>
+            Opacity
             <Slider
               min={0}
               max={100}
               step={1}
               value={[Math.round(opacity * 100)]}
               aria-label="Layer opacity"
+              thumbAlignment="center"
               onValueChange={(value) => {
                 const next = Array.isArray(value) ? value[0] : value;
                 handleOpacityChange(next / 100);
               }}
               disabled={!!loadError}
             />
-          </span>
+            <output>{Math.round(opacity * 100)}%</output>
+          </div>
         )}
 
-        <Button
-          title={'Move map to the extent of the layer'}
-          onClick={moveToExtent}
-          minimal
-          disabled={!!loadError}
-        >
-          {LabIcon.resolveReact({
-            icon: targetWithCenterIcon,
-            className: LAYER_ICON_CLASS,
-            tag: 'span',
-          })}
-        </Button>
-        <Button
-          className="jp-gis-layer-more-btn"
-          minimal
-          onClick={handleLayerMoreClick}
-          title="More options"
-        >
-          <FontAwesomeIcon icon={faEllipsisVertical} />
-        </Button>
-      </div>
-
-      {/* Show legend only if supported symbology */}
-      {expanded && gisModel && hasSupportedSymbology && (
-        <div
-          style={{ marginTop: 6, width: '100%' }}
-          onClick={setSelection}
-          onContextMenu={setSelection}
-        >
-          <LegendItem
-            layerId={layerId}
-            model={gisModel}
-          />
+        <div className={LAYER_ACTIONS_CLASS}>
+          <OutlineButton
+            variant="outline"
+            size="xs"
+            title="Move map to the extent of the layer"
+            onClick={moveToExtent}
+            disabled={!!loadError}
+          >
+            {LabIcon.resolveReact({
+              icon: targetWithCenterIcon,
+              className: LAYER_ICON_CLASS,
+              tag: 'span',
+            })}
+            Zoom
+          </OutlineButton>
+          {SYMBOLOGY_VALID_LAYER_TYPES.includes(layer.type) && (
+            <OutlineButton
+              variant="outline"
+              size="xs"
+              title="Edit symbology"
+              onClick={(event) => {
+                setSelection(event);
+                void commands.execute(CommandIDs.symbology);
+              }}
+            >
+              <FontAwesomeIcon icon={faPalette} />
+              Style
+            </OutlineButton>
+          )}
+          {declutterArgs &&
+            commands.isVisible(CommandIDs.toggleDeclutter, declutterArgs) && (
+              <CommandToolbarButtonComponent
+                commands={commands}
+                id={CommandIDs.toggleDeclutter}
+                args={declutterArgs}
+                label=""
+              />
+            )}
+          <Button
+            className="jp-gis-layer-more-btn"
+            minimal
+            onClick={handleLayerMoreClick}
+            title="More options"
+          >
+            <FontAwesomeIcon icon={faEllipsisVertical} />
+          </Button>
         </div>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 };
-
-namespace Private {
-  export const dragIndicator = document.createElement('div');
-  dragIndicator.id = 'jp-drag-indicator';
-
-  interface IDragInfo {
-    draggedElement: HTMLDivElement | null;
-    dragOverElement: HTMLDivElement | null | 'error';
-    dragOverPosition: 'above' | 'below' | null;
-  }
-
-  export const dragInfo: IDragInfo = {
-    draggedElement: null,
-    dragOverElement: null,
-    dragOverPosition: null,
-  };
-
-  export const onDragStart = (e: React.DragEvent) => {
-    dragInfo.draggedElement = e.target as HTMLDivElement;
-  };
-
-  export const onDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const { clientY } = e;
-
-    let target = (e.target as HTMLElement).closest(
-      `.${LAYER_GROUP_HEADER_CLASS}, .${LAYER_ITEM_CLASS}`,
-    ) as HTMLDivElement;
-
-    if (!target) {
-      return;
-    }
-
-    // Do not allow move a group into itself.
-    if (dragInfo.draggedElement?.contains(target)) {
-      dragInfo.dragOverElement = 'error';
-      return;
-    }
-
-    dragInfo.dragOverElement = target;
-    const boundingBox = target.getBoundingClientRect();
-    if (clientY - boundingBox.top < boundingBox.bottom - clientY) {
-      dragInfo.dragOverPosition = 'above';
-      if (target.classList.contains(LAYER_GROUP_HEADER_CLASS)) {
-        target = target.parentNode as HTMLDivElement;
-      }
-      target.insertAdjacentElement('beforebegin', dragIndicator);
-      dragIndicator.style.display = 'block';
-    } else {
-      dragInfo.dragOverPosition = 'below';
-      target.insertAdjacentElement('afterend', dragIndicator);
-      dragIndicator.style.display = 'block';
-    }
-  };
-
-  export const onDragEnd = () => {
-    dragIndicator.style.display = 'none';
-    dragInfo.draggedElement = null;
-    dragInfo.dragOverElement = null;
-    dragInfo.dragOverPosition = null;
-  };
-}

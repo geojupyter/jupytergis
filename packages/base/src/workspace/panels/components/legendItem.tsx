@@ -5,18 +5,16 @@ import {
   IGrammarLayer,
   IGrammarSymbologyState,
   IKDETransform,
-  IJupyterGISModel,
   IPredicate,
   RGBA,
 } from '@jupytergis/schema';
 import { jupyterTheme } from '@jupyterlab/codemirror';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ColorRampName,
   getColorMap,
 } from '@/src/features/layers/symbology/colorRampUtils';
-import { useGetSymbology } from '@/src/features/layers/symbology/hooks/useGetSymbology';
 
 // ---------------------------------------------------------------------------
 // Legend entry types
@@ -866,7 +864,7 @@ const CategoricalLegend: React.FC<CategoricalEntry> = ({
 );
 
 const SwatchLegend: React.FC<SwatchEntry> = ({ field, label, color, when }) => (
-  <div style={{ padding: '4px 6px' }}>
+  <div style={{ display: 'flex', gap: 8, padding: '4px 6px' }}>
     <EntryHeader
       field={field}
       encoding={label}
@@ -1098,65 +1096,72 @@ const HeatmapLegend: React.FC<{ gradient: string[]; reversed?: boolean }> = ({
   );
 };
 
+export interface ISymbologyColors {
+  fill: string[];
+  stroke: string[];
+}
+
+/**
+ * The colors a layer is drawn with, made opaque. Invisible ones are left out.
+ */
+export function getSymbologyColors(
+  state: Record<string, any> | undefined,
+): ISymbologyColors {
+  const colors: ISymbologyColors = { fill: [], stroke: [] };
+  if (state?.renderType === 'Heatmap') {
+    return { ...colors, fill: state.gradient ?? [] };
+  }
+  if (!Array.isArray(state?.layers)) {
+    return colors;
+  }
+
+  for (const entry of grammarToLegendEntries(state as IGrammarSymbologyState)) {
+    let label: string | undefined;
+    let entryColors: string[] = [];
+    if (entry.type === 'swatch') {
+      label = entry.label;
+      entryColors = entry.color.match(/#\w+/g) ?? [entry.color];
+    } else if (entry.type === 'gradient') {
+      label = entry.encoding;
+      entryColors = entry.colors;
+    } else if (entry.type === 'categorical') {
+      label = entry.encoding;
+      entryColors = entry.stops.map((stop) => stop.color);
+    }
+
+    const target = label?.startsWith('Stroke') ? 'stroke' : 'fill';
+    if (!colors[target].length) {
+      colors[target] = entryColors
+        .filter((color) => !color.endsWith(',0)'))
+        .map((color) => color.replace(/,[\d.]+\)$/, ',1)'));
+    }
+  }
+  return colors;
+}
+
 // ---------------------------------------------------------------------------
 // Main LegendItem component
 // ---------------------------------------------------------------------------
 
 export const LegendItem: React.FC<{
-  layerId: string;
-  model: IJupyterGISModel;
-}> = ({ layerId, model }) => {
-  const { symbology, isLoading, error } = useGetSymbology({ layerId, model });
-  const [entries, setEntries] = useState<LegendEntry[]>([]);
-  const [heatmapColors, setHeatmapColors] = useState<string[] | null>(null);
-  const [heatmapReversed, setHeatmapReversed] = useState(false);
+  symbologyState?: Record<string, any>;
+}> = ({ symbologyState }) => {
+  const entries = useMemo(
+    () =>
+      Array.isArray(symbologyState?.layers)
+        ? grammarToLegendEntries(symbologyState as IGrammarSymbologyState)
+        : [],
+    [symbologyState],
+  );
 
-  useEffect(() => {
-    setEntries([]);
-    setHeatmapColors(null);
-
-    if (isLoading || error || !symbology) {
-      return;
-    }
-
-    const state = symbology.symbologyState;
-    if (!state) {
-      return;
-    }
-
-    // Heatmap layers have their own renderType and gradient config.
-    if (state.renderType === 'Heatmap') {
-      const colors = Array.isArray(state.gradient) ? state.gradient : [];
-      if (colors.length) {
-        setHeatmapColors(colors);
-        setHeatmapReversed(!!state.reverseRamp);
-      }
-      return;
-    }
-
-    if (Array.isArray(state.layers)) {
-      setEntries(grammarToLegendEntries(state as IGrammarSymbologyState));
-    }
-  }, [symbology, isLoading, error]);
-
-  if (isLoading) {
-    return <p style={{ fontSize: '0.8em', padding: 6 }}>Loading…</p>;
-  }
-  if (error) {
-    return (
-      <p style={{ color: 'red', fontSize: '0.8em', padding: 6 }}>
-        {error.message}
-      </p>
-    );
-  }
-
-  if (heatmapColors) {
-    return (
+  // Heatmap layers have their own renderType and gradient config.
+  if (symbologyState?.renderType === 'Heatmap') {
+    return symbologyState.gradient?.length ? (
       <HeatmapLegend
-        gradient={heatmapColors}
-        reversed={heatmapReversed}
+        gradient={symbologyState.gradient}
+        reversed={!!symbologyState.reverseRamp}
       />
-    );
+    ) : null;
   }
 
   if (entries.length === 0) {

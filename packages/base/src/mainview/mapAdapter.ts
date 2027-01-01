@@ -192,7 +192,7 @@ export interface IMapAdapterCallbacks {
   onLayerAddStarted?: () => void;
   onLayerAddSettled?: (id: string) => void;
   onLayerError?: (id: string, message: string) => void;
-  onLayerLoaded?: (id: string) => void;
+  onLayerLoaded?: (id: string, geometryType?: string) => void;
   onTileProgress?: (loaded: number, total: number) => void;
   onSourceDataError?: (sourceId: string) => void;
   onSourceDataLoaded?: (sourceId: string) => void;

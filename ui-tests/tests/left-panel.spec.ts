@@ -42,8 +42,8 @@ test.describe('#layerPanel', () => {
       const layerIcons = layerTree.locator(
         '.jp-gis-layer .jp-gis-layerIcon svg',
       );
-      const visToggleIcon = layerIcons.nth(0);
-      const rasterIcon = layerIcons.nth(1);
+      const rasterIcon = layerIcons.nth(0);
+      const visToggleIcon = layerIcons.nth(1);
 
       await expect(visToggleIcon).toHaveAttribute(
         'data-icon',
@@ -51,7 +51,7 @@ test.describe('#layerPanel', () => {
       );
       await expect(rasterIcon).toHaveAttribute(
         'data-icon',
-        'jupytergis::raster',
+        'jupytergis::layerBasemap',
       );
     });
 
@@ -90,6 +90,21 @@ test.describe('#layerPanel', () => {
       await expect(layer.last()).toHaveClass(/jp-mod-selected/);
     });
 
+    test('clicking an open layer should close it', async ({ page }) => {
+      const layerTree = await openLayerTree(page);
+      const title = layerTree.locator('.jp-gis-layerTitle').first();
+      const details = layerTree.locator('.jp-gis-layerDetails');
+
+      await expect(details).toHaveCount(0);
+      await title.click();
+      await expect(details).toHaveCount(1);
+      await title.click();
+      await expect(details).toHaveCount(0);
+      await expect(layerTree.locator('.jp-gis-layer').first()).toHaveClass(
+        /jp-mod-selected/,
+      );
+    });
+
     test('should have visibility icon', async ({ page }) => {
       const layerTree = await openLayerTree(page);
       const hideLayerButton = layerTree.getByTitle('Hide layer');
@@ -109,8 +124,9 @@ test.describe('#layerPanel', () => {
 
     test('should have an inline opacity slider', async ({ page }) => {
       const layerTree = await openLayerTree(page);
+      await layerTree.locator('.jp-gis-layer').first().click();
 
-      // The top-level raster layer exposes an opacity slider.
+      // The selected raster layer exposes an opacity slider.
       const opacitySlider = layerTree.locator('.jp-gis-layerOpacitySlider');
       await expect(opacitySlider).toHaveCount(1);
 
@@ -138,6 +154,7 @@ test.describe('#layerPanel', () => {
       const layerTree = await openLayerTree(page);
       await layerTree.locator('.jp-gis-layerGroup').first().click();
       await layerTree.locator('.jp-gis-layerGroup').last().click();
+      await layerTree.getByText('Regions France').click();
 
       // Only the vector layer has a declutter parameter.
       const toggle = layerTree.locator(
@@ -149,7 +166,7 @@ test.describe('#layerPanel', () => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
       // The row follows the document, so undo turns it back off.
-      await layerTree.getByText('Regions France').click();
+      await layerTree.getByText('Regions France').focus();
       await page.keyboard.press('ControlOrMeta+z');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     });
