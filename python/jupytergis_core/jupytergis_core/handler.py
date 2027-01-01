@@ -304,13 +304,13 @@ class ProxyHandler(APIHandler):
             validate_cert = host not in self.proxy_config.exempt_domains
             logger.info("validate_cert: %s", validate_cert)
 
+            # The Jupyter cookies and token must never reach the upstream server.
+            forwarded = ["Content-Type", "Range"]
+            if not self.token_authenticated:
+                forwarded.append("Authorization")
+
             headers: dict[str, str] = {}
-            for header in (
-                "Authorization",
-                "Cookie",
-                "Content-Type",
-                "Range",
-            ):
+            for header in forwarded:
                 value = self.request.headers.get(header)
                 if value is not None:
                     headers[header] = value
