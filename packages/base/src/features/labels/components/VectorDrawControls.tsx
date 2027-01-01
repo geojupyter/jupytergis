@@ -1,13 +1,24 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
-import { Circle, MousePointer2, Pentagon, Spline, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  Circle,
+  MousePointer2,
+  Pentagon,
+  Spline,
+  Trash2,
+} from 'lucide-react';
 import React from 'react';
 
 import { DrawCustomAttributesDialog } from '@/src/features/labels/components/DrawCustomAttributesDialog';
 import { DrawCustomAttributesPreview } from '@/src/features/labels/components/DrawCustomAttributesPreview';
+import { Button } from '@/src/shared/components/Button';
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@/src/shared/components/ToggleGroup';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/src/shared/components/DropdownMenu';
 import { cn } from '@/src/shared/components/utils';
 
 const DRAW_GEOMETRIES = [
@@ -19,14 +30,13 @@ const DRAW_GEOMETRIES = [
 
 /** Empty string = select/edit mode (no draw tool armed). */
 export const DRAW_SELECT_TOOL = '';
-const SELECT_TOOL_VALUE = 'select';
 
 const DRAW_STATUS: Record<string, string> = {
   Point: 'Click to add a point.',
-  LineString: 'Click to add vertices.\nDouble-click to finish.',
-  Polygon: 'Click to add vertices.\nDouble-click to finish.',
-  Circle: 'Click to set the center.\nClick again to set the radius.',
-  delete: 'Click a feature to remove it.\nClick a marked one to keep it.',
+  LineString: 'Click to add vertices. Double-click to finish.',
+  Polygon: 'Click to add vertices. Double-click to finish.',
+  Circle: 'Click to set the center. Click again to set the radius.',
+  delete: 'Click a feature to remove it. Click a marked one to keep it.',
 };
 
 export interface IVectorDrawControlsProps {
@@ -50,11 +60,11 @@ export function VectorDrawControls({
   readOnly = false,
   followColor,
 }: IVectorDrawControlsProps): JSX.Element {
-  const toggleValue = drawGeometryLabel || SELECT_TOOL_VALUE;
+  const geometry = DRAW_GEOMETRIES.find(
+    ({ value }) => value === drawGeometryLabel,
+  );
+  const drawLabel = geometry ? `Draw: ${geometry.label}` : 'Draw geometry';
   const status = drawGeometryLabel ? DRAW_STATUS[drawGeometryLabel] : undefined;
-
-  const armed = (value: string): string | undefined =>
-    readOnly && value === toggleValue ? 'jgis-follow-armed' : undefined;
 
   return (
     <div
@@ -67,7 +77,6 @@ export function VectorDrawControls({
           ? ({ '--jgis-follow-color': followColor } as React.CSSProperties)
           : undefined
       }
-      data-tool={drawGeometryLabel || undefined}
     >
       <p
         className="jgis-vector-draw-controls-status"
@@ -75,49 +84,77 @@ export function VectorDrawControls({
       >
         {status}
       </p>
-      <div className="jgis-vector-draw-controls-row">
-        <ToggleGroup
+      <div
+        className="jgis-vector-draw-controls-row"
+        role="group"
+        aria-label="Draw tools"
+      >
+        <Button
           variant="outline"
-          spacing={0}
-          aria-label="Draw tools"
-          value={[toggleValue]}
-          className="rounded-[0.5rem] bg-background [&_[data-slot=toggle-group-item]:first-child]:rounded-l-[0.5rem] [&_[data-slot=toggle-group-item]:last-child]:rounded-r-[0.5rem]"
+          size="icon-sm"
+          aria-label="Modify"
+          aria-pressed={!drawGeometryLabel}
+          title="Modify"
+          disabled={readOnly}
+          onClick={() => onDrawGeometryTypeChange(DRAW_SELECT_TOOL)}
         >
-          <ToggleGroupItem
-            value={SELECT_TOOL_VALUE}
-            aria-label="Modify"
-            title="Modify"
-            className={armed(SELECT_TOOL_VALUE)}
-            disabled={readOnly}
-            onClick={() => onDrawGeometryTypeChange(DRAW_SELECT_TOOL)}
+          <MousePointer2 />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={drawLabel}
+            title={drawLabel}
+            data-drawing={geometry ? '' : undefined}
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                className="jgis-draw-geometry-trigger"
+                disabled={readOnly}
+              />
+            }
           >
-            <MousePointer2 />
-          </ToggleGroupItem>
-          {DRAW_GEOMETRIES.map(({ value, label, icon: Icon }) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              aria-label={label}
-              title={label}
-              className={armed(value)}
-              disabled={readOnly}
-              onClick={() => onDrawGeometryTypeChange(value)}
+            <span className="jgis-draw-geometry-label">
+              {geometry?.label ?? 'Draw'}
+            </span>
+            <ChevronDown data-icon="inline-end" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            className="jgis-draw-geometry-menu"
+          >
+            <DropdownMenuRadioGroup
+              value={geometry?.value ?? DRAW_SELECT_TOOL}
+              onValueChange={(value) => {
+                if (value !== geometry?.value) {
+                  onDrawGeometryTypeChange(value);
+                }
+              }}
             >
-              <Icon fill={value === 'Point' ? 'currentColor' : 'none'} />
-            </ToggleGroupItem>
-          ))}
-          <ToggleGroupItem
-            value="delete"
-            aria-label="Delete"
-            title="Delete"
-            variant={'destructive'}
-            className={armed('delete')}
-            disabled={readOnly}
-            onClick={onToggleDeleteMode}
-          >
-            <Trash2 />
-          </ToggleGroupItem>
-        </ToggleGroup>
+              {DRAW_GEOMETRIES.map(({ value, label, icon: Icon }) => (
+                <DropdownMenuRadioItem
+                  key={value}
+                  value={value}
+                  closeOnClick
+                >
+                  <Icon fill={value === 'Point' ? 'currentColor' : 'none'} />
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Delete"
+          aria-pressed={drawGeometryLabel === 'delete'}
+          title="Delete"
+          disabled={readOnly}
+          onClick={onToggleDeleteMode}
+        >
+          <Trash2 />
+        </Button>
         {drawLayerId ? (
           <DrawCustomAttributesDialog
             model={model}
