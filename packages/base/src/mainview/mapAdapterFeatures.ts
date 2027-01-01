@@ -54,7 +54,7 @@ export const MAPLIBRE_FEATURES: IMapAdapterFeatures = {
     GeoTiffLayer: true,
     GeoZarrLayer: false,
     OpenEOTileLayer: true,
-    StacLayer: false,
+    StacLayer: true,
     PolygonLayer: true,
     GeoJsonLayer: true,
   },

@@ -108,11 +108,15 @@ async function probeCorsMode(url: string): Promise<CorsMode | undefined> {
  * @param url - the URL about to be requested.
  * @param model - the JupyterGIS model, to read the proxy setting from.
  * @param httpHeaders - HTTP headers to pass to the proxy.
+ * @param forceProxy - skip the CORS probe and always use the proxy. The
+ *   probe sends a GET, so it cannot see that a POST with a JSON body will
+ *   need a preflight the server may reject.
  */
 export async function maybeProxied(
   url: string,
   model?: IJupyterGISModel,
   httpHeaders?: string,
+  forceProxy = false,
 ): Promise<string> {
   const proxyBase = getProxyEndpoint(model);
   if (!proxyBase) {
@@ -136,7 +140,7 @@ export async function maybeProxied(
     return url;
   }
 
-  if (!hasHeaders) {
+  if (!hasHeaders && !forceProxy) {
     let mode = corsModes.get(url);
     if (!mode) {
       mode = (async () => {

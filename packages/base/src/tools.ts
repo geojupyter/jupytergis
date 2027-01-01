@@ -469,7 +469,14 @@ export const fetchWithProxies = async <T>(
   parseResponse: (response: Response) => Promise<T>,
   options?: RequestInit,
 ): Promise<T | null> => {
-  const tryUrl = await maybeProxied(url, model);
+  const method = (options?.method ?? 'GET').toUpperCase();
+  // A non-GET request can trigger a CORS preflight the GET probe never sees.
+  const tryUrl = await maybeProxied(
+    url,
+    model,
+    undefined,
+    method !== 'GET' && method !== 'HEAD',
+  );
 
   try {
     const response = await fetch(tryUrl, options);
