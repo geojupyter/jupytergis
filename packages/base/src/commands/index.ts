@@ -1243,8 +1243,7 @@ export function addCommands(
       // Seed the dialog from the global pool of live OpenEO connections
       // (shared across all documents): pre-fill with the most recently
       // used server and offer the rest in the picker. With nothing live we
-      // suggest the server used last; the dialog opens right away and
-      // signs back in to it from the stored token.
+      // suggest the server used last.
       // Capture the current map viewport so the Code tab's exported
       // snippet opens on exactly what the user is looking at, rather than
       // the graph's (often arbitrary) spatial_extent.

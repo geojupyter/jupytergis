@@ -16,7 +16,6 @@ import {
   IOpenEOConnectionInfo,
   listOpenEOConnections,
   OpenEOSigninCancelled,
-  restoreOpenEOSession,
 } from './connection';
 import { JsonEditor } from './jsonEditor';
 import { ProcessGraphView } from './processGraphView';
@@ -467,43 +466,10 @@ const Form: React.FC<IFormProps> = ({
   // or already connected. The sign-in form is only visible in 'signin' so
   // it doesn't clutter the dialog when not needed.
   type ServerMode = 'select' | 'signin' | 'connected';
-  const [serverMode, setServerMode] = React.useState<ServerMode>(() => {
-    if (connectionInfo?.url) {
-      return 'connected';
-    }
-    // A server to try: show the connect state rather than the picker, and
-    // let the effect below settle it.
-    return initialConnection?.url ? 'signin' : 'select';
-  });
+  const [serverMode, setServerMode] = React.useState<ServerMode>(
+    connectionInfo?.url ? 'connected' : 'select',
+  );
   React.useEffect(() => () => signinDone.current?.(false), []);
-
-  // Handed a server we are not connected to (a reload, or editing a layer):
-  // pick the session back up from the stored token before asking anything.
-  React.useEffect(() => {
-    const suggested = initialConnection?.url;
-    if (!suggested || connectionInfo?.url) {
-      return;
-    }
-    let cancelled = false;
-    setServerBusy(true);
-    void restoreOpenEOSession(suggested).then((restored) => {
-      if (cancelled) {
-        return;
-      }
-      setServerBusy(false);
-      if (!restored?.url) {
-        setServerMode('select');
-        return;
-      }
-      const url = restored.url;
-      setConnectionInfo(restored);
-      setServers((prev) => (prev.includes(url) ? prev : [...prev, url]));
-      setServerMode('connected');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const setConnectionInfo = (next: IOpenEOConnectionInfo | null) => {
     setConnectionInfoState(next);

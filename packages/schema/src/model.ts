@@ -20,6 +20,7 @@ import {
   IJGISSource,
   IJGISSources,
   IJGISStoryMap,
+  SourceType,
 } from './_interface/project/jgis';
 import { IStorySegmentLayer } from './_interface/project/layers/storySegmentLayer';
 import {
@@ -88,8 +89,20 @@ const DEFAULT_SETTINGS: IJupyterGISSettings = {
   identifyDisabled: false,
   storyMapsDisabled: false,
   zoomButtonsEnabled: false,
+  zoomToLayer: false,
   useServerGdalProcessing: null,
 };
+
+// Tiles cover the world, and images and markers are placed in the current view.
+const NO_ZOOM_SOURCES: SourceType[] = [
+  'RasterSource',
+  'RasterDemSource',
+  'VectorTileSource',
+  'WmsTileSource',
+  'OpenEOTileSource',
+  'ImageSource',
+  'MarkerSource',
+];
 
 export class JupyterGISModel implements IJupyterGISModel {
   constructor(options: JupyterGISModel.IOptions) {
@@ -682,6 +695,15 @@ export class JupyterGISModel implements IJupyterGISModel {
     if (!this.getLayer(id)) {
       this.sharedModel.addLayer(id, layer);
       this.syncLastAddedLayer(id);
+
+      const source = this.getSource(layer.parameters?.source);
+      if (
+        this._jgisSettings.zoomToLayer &&
+        source &&
+        !NO_ZOOM_SOURCES.includes(source.type)
+      ) {
+        this.centerOnPosition(id);
+      }
     }
 
     this._addLayerTreeItem(id, groupName, position);

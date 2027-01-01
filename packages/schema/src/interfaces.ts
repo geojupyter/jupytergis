@@ -852,12 +852,13 @@ export interface IJupyterGISSettings {
 
   // Map controls
   zoomButtonsEnabled?: boolean;
+  zoomToLayer?: boolean;
 
   // Processing
   useServerGdalProcessing?: boolean | null;
 }
 
-/** Saves and loads the openEO OIDC refresh tokens, per issuer and client id. */
+/** Saves and loads the openEO OIDC refresh tokens, per openEO server and login provider. */
 export interface IOpenEOTokensProvider {
   get(server: string, provider: string): Promise<string | null>;
   set(server: string, provider: string, token: string): Promise<void>;

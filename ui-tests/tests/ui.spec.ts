@@ -1,12 +1,43 @@
 import path from 'path';
 
-import { expect, galata, test } from '@jupyterlab/galata';
+import {
+  expect,
+  galata,
+  type IJupyterLabPageFixture,
+  test,
+} from '@jupyterlab/galata';
+
+import { getTileLoadStats, mapKeyForFile } from './utils/map';
+import { serveOpenStreetMapTiles } from './utils/tiles';
+
+async function openProject(
+  page: IJupyterLabPageFixture,
+  file: string,
+): Promise<string[]> {
+  const errors: string[] = [];
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  page.on('console', (message) => {
+    const text = message.text();
+    if (
+      message.type() === 'error' &&
+      !text.includes(
+        "@jupyter-widgets/base doesn't exist in shared scope default",
+      )
+    ) {
+      errors.push(text);
+    }
+  });
+
+  await page.goto();
+  const fullPath = `testDir/${file}`;
+  await page.notebook.openByPath(fullPath);
+  await page.notebook.activate(fullPath);
+  return errors;
+}
 
 test.use({ autoGoto: false });
 
 test.describe('UI Test', () => {
-  const fileList = ['test.jGIS', 'buildings.qgz', 'shapefile-test.jGIS'];
-
   test.describe('File operations', () => {
     test.beforeAll(async ({ request }) => {
       const content = galata.newContentsHelper(request);
@@ -16,41 +47,11 @@ test.describe('UI Test', () => {
         '/testDir',
       );
     });
-    let errors = 0;
-    test.beforeEach(async ({ page }) => {
-      const unrelatedErrors = [
-        // This error is related to plotly dependency, installed with qgis.
-        "@jupyter-widgets/base doesn't exist in shared scope default",
-        // Some Microsoft building-footprint tiles 404.
-        'Failed to load resource: the server responded with a status of 404 ()',
-        'https://planetarycomputer.microsoft.com/api/data/v1/vector/collections/ms-buildings/tilesets/global-footprints/tiles/',
-      ];
-      void page.setViewportSize({ width: 1920, height: 1080 });
-      page.on('console', (message) => {
-        if (message.type() === 'error') {
-          for (let pattern of unrelatedErrors) {
-            if (message.text().includes(pattern)) {
-              return;
-            }
-          }
-
-          errors += 1;
-        }
-      });
-    });
-
-    test.afterEach(async () => {
-      errors = 0;
-    });
-
-    for (const file of fileList) {
+    for (const file of ['test.jGIS', 'shapefile-test.jGIS']) {
       test(`Should be able to render ${file} without error`, async ({
         page,
       }) => {
-        await page.goto();
-        const fullPath = `testDir/${file}`;
-        await page.notebook.openByPath(fullPath);
-        await page.notebook.activate(fullPath);
+        const errors = await openProject(page, file);
         await page.locator('div.jGIS-Spinner').waitFor({ state: 'hidden' });
         await page.waitForTimeout(1000);
         if (
@@ -67,10 +68,43 @@ test.describe('UI Test', () => {
             .click();
         }
         await page.waitForTimeout(1000);
-        expect(errors).toBe(0);
+        expect(errors).toEqual([]);
 
         await expect(page.locator('.ol-unselectable').first()).toBeAttached();
       });
     }
+
+    test('Should be able to render buildings.qgz without error', async ({
+      page,
+    }) => {
+      await serveOpenStreetMapTiles(page);
+      // Mapbox vector tile v2 with one synthetic building polygon.
+      const buildingTile = Buffer.from(
+        'Gih4AgoJYnVpbGRpbmdzKIAgEhYSABgDIhAJgBiAGBqAEAAAgBD/DwAP',
+        'base64',
+      );
+      await page.route(
+        'https://planetarycomputer.microsoft.com/api/data/v1/vector/collections/ms-buildings/tilesets/global-footprints/tiles/**',
+        (route) =>
+          route.fulfill({
+            body: buildingTile,
+            contentType: 'application/vnd.mapbox-vector-tile',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+          }),
+      );
+
+      const errors = await openProject(page, 'buildings.qgz');
+      const map = await mapKeyForFile(page, 'buildings.qgz');
+      const tiles = await getTileLoadStats(page, map);
+      expect(tiles).toHaveLength(2);
+      for (const source of tiles) {
+        expect(
+          source.loaded,
+          `tiles loaded for layer ${source.id}`,
+        ).toBeGreaterThan(0);
+        expect(source.errors, `tile errors for layer ${source.id}`).toBe(0);
+      }
+      expect(errors).toEqual([]);
+    });
   });
 });
