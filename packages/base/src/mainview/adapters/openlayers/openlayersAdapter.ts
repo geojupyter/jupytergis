@@ -1399,6 +1399,9 @@ export class OpenLayersAdapter implements IMapAdapter {
       if (!this._sources.get(sourceId)) {
         await this.addSource(sourceId, source);
       }
+      if (!this._sources.get(sourceId)) {
+        return;
+      }
       // Updates GeoZarr layer again after getting bands, styles info from zarr store.
       source = this._model.sharedModel.getLayerSource(sourceId);
     }
@@ -2871,8 +2874,9 @@ export class OpenLayersAdapter implements IMapAdapter {
                 src,
                 this._model,
                 sourceParameters.httpHeaders,
-              ).then((proxyUrl) =>
-                loadProxiedWmsTile(tile as ImageTile, proxyUrl),
+              ).then(
+                (proxyUrl) => loadProxiedWmsTile(tile as ImageTile, proxyUrl),
+                () => tile.setState(TileState.ERROR),
               );
             },
           });
@@ -2960,6 +2964,7 @@ export class OpenLayersAdapter implements IMapAdapter {
         'error',
         `Failed to load source "${source.name ?? id}" (${source.type}): ${err.message}`,
       );
+      this._callbacks?.onSourceDataError?.(id, err.message);
       return;
     }
 
@@ -2999,6 +3004,7 @@ export class OpenLayersAdapter implements IMapAdapter {
 
     // _sources is a list of OpenLayers sources
     this._sources.set(id, newSource);
+    this._callbacks?.onSourceDataLoaded?.(id);
 
     this._trackSourceExtZoom(id, newSource);
   }

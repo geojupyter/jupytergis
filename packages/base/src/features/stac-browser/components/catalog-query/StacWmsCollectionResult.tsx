@@ -157,13 +157,15 @@ function CollectionPreview({ href, model }: ICollectionPreviewProps) {
   const [isHidden, setIsHidden] = useState(false);
 
   const handleError = useCallback(() => {
-    void maybeProxied(href, model).then((proxied) => {
-      if (src !== proxied) {
-        setSrc(proxied);
-        return;
-      }
-      setIsHidden(true);
-    });
+    maybeProxied(href, model)
+      .then((proxied) => {
+        if (src !== proxied) {
+          setSrc(proxied);
+          return;
+        }
+        setIsHidden(true);
+      })
+      .catch(() => setIsHidden(true));
   }, [href, model, src]);
 
   if (isHidden) {

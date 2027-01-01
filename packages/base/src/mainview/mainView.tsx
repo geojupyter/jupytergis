@@ -572,16 +572,14 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
         onLayerLoaded: (id) => {
           clearLayerError(this._model, id);
         },
-        onSourceDataError: (sourceId) => {
+        onSourceDataError: (
+          sourceId,
+          message = "Could not load this layer's data.",
+        ) => {
           this._model.sharedModel
             .getLayersBySource(sourceId)
             .forEach((id) =>
-              setLayerError(
-                this._model,
-                id,
-                "Could not load this layer's data.",
-                'warning',
-              ),
+              setLayerError(this._model, id, message, 'warning'),
             );
         },
         onSourceDataLoaded: (sourceId) => {

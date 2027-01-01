@@ -194,7 +194,7 @@ export interface IMapAdapterCallbacks {
   onLayerError?: (id: string, message: string) => void;
   onLayerLoaded?: (id: string) => void;
   onTileProgress?: (loaded: number, total: number) => void;
-  onSourceDataError?: (sourceId: string) => void;
+  onSourceDataError?: (sourceId: string, message?: string) => void;
   onSourceDataLoaded?: (sourceId: string) => void;
   onClientPointerPositionChanged?: () => void;
 }
