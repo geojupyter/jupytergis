@@ -852,6 +852,7 @@ export interface IJupyterGISSettings {
 
   // Map controls
   zoomButtonsEnabled?: boolean;
+  zoomToLayer?: boolean;
 
   // Processing
   useServerGdalProcessing?: boolean | null;
