@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+import { ZarrLayer } from '@carbonplan/zarr-layer';
 import {
   cogProtocol,
   getCogMetadata,
@@ -23,6 +23,8 @@ import type {
   IJupyterGISModel,
   IGeoTiffSource,
   IGeoTiffLayer,
+  IGeoZarrLayer,
+  IGeoZarrSource,
   IMarkerSource,
   IOpenEOTileLayer,
   IOpenEOTileSource,
@@ -75,6 +77,7 @@ import proj4 from 'proj4';
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
 import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/mapLibreDrawToolController';
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
+import { getBandInfoFromZarr } from '@/src/features/layers/symbology/zarrBandDiscovery';
 import {
   grammarToMapLibreLayers,
   MapLibreSubLayerType,
@@ -125,7 +128,18 @@ import {
   openEOTilesUrl,
   setOpenEOColorFunction,
 } from '../maplibre/openEOProtocol';
+import {
+  buildGeoZarrLayerOptions,
+  geoZarrBandName,
+  geoZarrClim,
+} from '../maplibre/zarrLayerOptions';
 import { MapLibreHighlight } from './maplibreHighlight';
+import {
+  colormapForRampName,
+  loadZarrClim,
+  type IZarrLayerState,
+} from './zarrHelpers';
+import { zarrSymbologyOptions } from './zarrSymbology';
 
 const WORLD_EXTENT = [-180, -85.051129, 180, 85.051129];
 const LOCATION_ACCURACY_ID = 'jgis-location-accuracy';
@@ -892,10 +906,15 @@ export class MapLibreAdapter implements IMapAdapter {
           break;
         }
 
+        case 'GeoZarrSource': {
+          // The GeoZarr layer reads its own store, so nothing is added to the map.
+          break;
+        }
+
         default: {
           this._log(
             'warning',
-            `MapLibreAdapter: source type "${source.type}" is not yet supported. Skipping source ${id}.`,
+            `MapLibreAdapter: source type "${String(source.type)}" is not yet supported. Skipping source ${id}.`,
           );
           return;
         }
@@ -913,7 +932,8 @@ export class MapLibreAdapter implements IMapAdapter {
       !JSON_RECORD_SOURCES.has(source.type) &&
       source.type !== 'ImageSource' &&
       source.type !== 'ShapefileSource' &&
-      source.type !== 'GeoParquetSource'
+      source.type !== 'GeoParquetSource' &&
+      source.type !== 'GeoZarrSource'
     ) {
       this._trackSourceExtZoom(id, source.type);
     }
@@ -1037,7 +1057,8 @@ export class MapLibreAdapter implements IMapAdapter {
       JSON_RECORD_SOURCES.has(source.type) ||
       source.type === 'ImageSource' ||
       source.type === 'ShapefileSource' ||
-      source.type === 'GeoParquetSource';
+      source.type === 'GeoParquetSource' ||
+      source.type === 'GeoZarrSource';
     if (!deckOnlySource && !this._map.getSource(sourceId)) {
       for (const { layerId } of placements) {
         this.removeLayer(layerId);
@@ -1846,6 +1867,89 @@ export class MapLibreAdapter implements IMapAdapter {
     }
   }
 
+  private async _addGeoZarrLayer(
+    id: string,
+    layer: IJGISLayer,
+    source: IJGISSource,
+  ): Promise<void> {
+    const sourceParameters = source.parameters as IGeoZarrSource;
+    const layerParameters = layer.parameters as IGeoZarrLayer;
+    const visible = layer.visible ?? true;
+    const discoveredBands = await getBandInfoFromZarr(
+      sourceParameters.url,
+    ).catch(() => []);
+    const bandNames = sourceParameters.bands?.length
+      ? sourceParameters.bands
+      : discoveredBands.map((band) => band.name);
+    const symbology = zarrSymbologyOptions(
+      layerParameters.symbologyState,
+      bandNames,
+    );
+    const bandName =
+      symbology.bandName ?? geoZarrBandName(sourceParameters, discoveredBands);
+
+    const layerOptions = buildGeoZarrLayerOptions({
+      layerId: id,
+      url: sourceParameters.url,
+      variable: bandName,
+      clim: symbology.clim ?? geoZarrClim(bandName, discoveredBands),
+      colormap:
+        symbology.colormap ??
+        (symbology.rampName
+          ? colormapForRampName(symbology.rampName)
+          : undefined),
+      opacity: layerParameters.opacity,
+    });
+    const zarrLayer = new ZarrLayer(layerOptions);
+
+    this._map.addLayer(zarrLayer);
+    this._map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+
+    zarrLayer.ready.catch((error: unknown) => {
+      if (this._zarrLayers.get(id) !== zarrLayer) {
+        return;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      this._log(
+        'error',
+        `MapLibreAdapter: GeoZarr layer "${id}" failed to load: ${message}`,
+      );
+      this._callbacks?.onLayerError?.(id, message);
+    });
+
+    if (!symbology.clim) {
+      void zarrLayer.ready
+        .then(() => loadZarrClim(sourceParameters.url, bandName))
+        .then((clim) => {
+          if (!clim || this._zarrLayers.get(id) !== zarrLayer) {
+            return;
+          }
+          zarrLayer.setClim(clim);
+          const state = this._zarrLayerStates.get(id);
+          if (state) {
+            state.options.clim = clim;
+          }
+        })
+        .catch((error: unknown) => {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          this._log(
+            'warning',
+            `MapLibreAdapter: could not compute color limits for "${id}": ${message}`,
+          );
+        });
+    }
+
+    this._zarrLayers.set(id, zarrLayer);
+    this._zarrLayerStates.set(id, {
+      bandNames,
+      options: layerOptions,
+      currentBandName: layerOptions.variable,
+    });
+    this._layerSubIds.set(id, [id]);
+    this._layerVisibility.set(id, visible);
+  }
+
   private async _buildMapLayer(id: string, layer: IJGISLayer): Promise<void> {
     const sourceId = layer.parameters?.source;
 
@@ -1860,6 +1964,11 @@ export class MapLibreAdapter implements IMapAdapter {
         'error',
         `MapLibreAdapter: source "${sourceId}" not found for layer "${id}".`,
       );
+      return;
+    }
+
+    if (layer.type === 'GeoZarrLayer') {
+      await this._addGeoZarrLayer(id, layer, source);
       return;
     }
 
@@ -2125,6 +2234,8 @@ export class MapLibreAdapter implements IMapAdapter {
       }
     }
     this._layerSubIds.delete(id);
+    this._zarrLayers.delete(id);
+    this._zarrLayerStates.delete(id);
   }
 
   removeLayer(id: string): void {
@@ -2287,6 +2398,49 @@ export class MapLibreAdapter implements IMapAdapter {
             this._map.setLayoutProperty(subId, 'visibility', visibility);
           }
         }
+        break;
+      }
+
+      case 'GeoZarrLayer': {
+        const layerParameters = layer.parameters as IGeoZarrLayer;
+        const zarrLayer = this._zarrLayers.get(id);
+        const zarrState = this._zarrLayerStates.get(id);
+
+        if (zarrLayer && zarrState) {
+          zarrLayer.setOpacity(layerParameters.opacity ?? 1);
+          const symbology = zarrSymbologyOptions(
+            layerParameters.symbologyState,
+            zarrState.bandNames,
+          );
+
+          const bandName = symbology.bandName ?? zarrState.options.variable;
+          if (bandName !== zarrState.currentBandName) {
+            const previousBandName = zarrState.currentBandName;
+            zarrState.currentBandName = bandName;
+            void zarrLayer.setVariable(bandName).catch((error: unknown) => {
+              if (zarrState.currentBandName === bandName) {
+                zarrState.currentBandName = previousBandName;
+              }
+              const message =
+                error instanceof Error ? error.message : String(error);
+              this._log(
+                'warning',
+                `MapLibreAdapter: could not switch GeoZarr band for "${id}": ${message}`,
+              );
+            });
+          }
+
+          zarrLayer.setClim(symbology.clim ?? zarrState.options.clim);
+          zarrLayer.setColormap(
+            symbology.colormap ??
+              (symbology.rampName
+                ? colormapForRampName(symbology.rampName)
+                : undefined) ??
+              zarrState.options.colormap,
+          );
+        }
+
+        this._map.setLayoutProperty(id, 'visibility', visibility);
         break;
       }
 
@@ -3381,6 +3535,8 @@ export class MapLibreAdapter implements IMapAdapter {
   private _objectUrls = new Map<string, string[]>();
   private _cogSources = new Map<string, ICogSourceInfo>();
   private _openEOTiles = new Map<string, string>();
+  private _zarrLayers = new Map<string, ZarrLayer>();
+  private _zarrLayerStates = new Map<string, IZarrLayerState>();
   private _geojsonData = new Map<string, GeoJSONFeature | FeatureCollection>();
   private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;
