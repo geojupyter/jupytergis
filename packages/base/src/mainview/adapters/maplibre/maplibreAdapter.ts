@@ -75,7 +75,9 @@ import proj4 from 'proj4';
 import { IDrawToolAdapter } from '@/src/features/draw-tool';
 import { MapLibreDrawToolController } from '@/src/features/draw-tool/map-libre/mapLibreDrawToolController';
 import { openEOTileServiceUrl } from '@/src/features/layers/openeo/connection';
+import { transformsOfType } from '@/src/features/layers/symbology/clusterFields';
 import {
+  clusterSourceIdFor,
   grammarToMapLibreLayers,
   MapLibreSubLayerType,
   tombstoneHighlightLayers,
@@ -949,6 +951,35 @@ export class MapLibreAdapter implements IMapAdapter {
       break;
     }
 
+    // Remove derived clustered sources with their base source, dropping any
+    // remaining style layers first because MapLibre refuses to remove a
+    // source still in use, even though callers should already have removed
+    // those layers.
+    for (const [
+      derivedSourceId,
+      registeredBaseSourceId,
+    ] of this._clusterSources) {
+      if (registeredBaseSourceId !== id) {
+        continue;
+      }
+
+      for (const styleLayer of this._map
+        .getStyle()
+        .layers.filter(
+          (candidateLayer) =>
+            'source' in candidateLayer &&
+            (candidateLayer as { source?: string }).source === derivedSourceId,
+        )) {
+        this._map.removeLayer(styleLayer.id);
+      }
+
+      if (this._map.getSource(derivedSourceId)) {
+        this._map.removeSource(derivedSourceId);
+      }
+
+      this._clusterSources.delete(derivedSourceId);
+    }
+
     if (this._map.getSource(id)) {
       this._map.removeSource(id);
     }
@@ -1723,6 +1754,112 @@ export class MapLibreAdapter implements IMapAdapter {
     return undefined;
   }
 
+  /**
+   * Registers one derived clustered source per distinct cluster radius in
+   * the symbology state over the base source's cached GeoJSON, since
+   * MapLibre clustering is source-level and cannot live on the shared base
+   * source, and returns radius -> derived source id for the radii that
+   * resolved, resolving none for a base source with no cached GeoJSON
+   * (vector tiles, deck-backed).
+   */
+  private _ensureClusterSources(
+    baseSourceId: string,
+    symbologyState: IGrammarSymbologyState | undefined,
+  ): Map<number, string> {
+    const clusterSourceByRadius = new Map<number, string>();
+    const geojsonData = this._geojsonData.get(baseSourceId);
+    const baseSource = this._map.getSource(baseSourceId);
+    if (
+      !geojsonData ||
+      !symbologyState ||
+      (baseSource !== undefined && baseSource.type !== 'geojson')
+    ) {
+      return clusterSourceByRadius;
+    }
+
+    const clusterRadii = new Set(
+      (symbologyState.layers ?? []).flatMap((grammarLayer) =>
+        transformsOfType(grammarLayer.preprocess, 'cluster').map(
+          (clusterTransform) => clusterTransform.radius,
+        ),
+      ),
+    );
+
+    for (const clusterRadius of clusterRadii) {
+      const derivedSourceId = clusterSourceIdFor(baseSourceId, clusterRadius);
+      if (!this._map.getSource(derivedSourceId)) {
+        try {
+          this._map.addSource(derivedSourceId, {
+            type: 'geojson',
+            data: geojsonData,
+            cluster: true,
+            clusterRadius,
+          });
+        } catch (error: any) {
+          this._log(
+            'warning',
+            `MapLibreAdapter: failed to add clustered source "${derivedSourceId}": ${error?.message}`,
+          );
+          continue;
+        }
+      }
+      this._clusterSources.set(derivedSourceId, baseSourceId);
+      clusterSourceByRadius.set(clusterRadius, derivedSourceId);
+    }
+
+    return clusterSourceByRadius;
+  }
+
+  /** Push the base source's cached GeoJSON into its derived clustered sources. */
+  private _syncClusterSources(baseSourceId: string): void {
+    const geojsonData = this._geojsonData.get(baseSourceId);
+    if (!geojsonData) {
+      return;
+    }
+
+    for (const [
+      derivedSourceId,
+      registeredBaseSourceId,
+    ] of this._clusterSources) {
+      if (registeredBaseSourceId !== baseSourceId) {
+        continue;
+      }
+
+      const derivedSource = this._map.getSource(derivedSourceId);
+      if (derivedSource?.type === 'geojson') {
+        void (derivedSource as GeoJSONSource).setData(geojsonData);
+      }
+    }
+  }
+
+  /**
+   * Drops derived clustered sources no style layer references any more.
+   */
+  private _pruneUnreferencedClusterSources(): void {
+    if (this._clusterSources.size === 0) {
+      return;
+    }
+
+    const referencedSourceIds = new Set(
+      this._map
+        .getStyle()
+        .layers.filter((styleLayer) => 'source' in styleLayer)
+        .map((styleLayer) => (styleLayer as { source?: string }).source),
+    );
+
+    for (const derivedSourceId of this._clusterSources.keys()) {
+      if (referencedSourceIds.has(derivedSourceId)) {
+        continue;
+      }
+
+      if (this._map.getSource(derivedSourceId)) {
+        this._map.removeSource(derivedSourceId);
+      }
+
+      this._clusterSources.delete(derivedSourceId);
+    }
+  }
+
   private _addStyleLayers(
     id: string,
     sourceId: string,
@@ -1747,6 +1884,15 @@ export class MapLibreAdapter implements IMapAdapter {
       ? extractEncodingFieldValues(symbologyState, rows)
       : [];
 
+    const clusterSourceByRadius = this._ensureClusterSources(
+      sourceId,
+      symbologyState,
+    );
+    const resolveClusterSourceId = (clusterTransform: {
+      radius: number;
+    }): string | undefined =>
+      clusterSourceByRadius.get(clusterTransform.radius);
+
     const specs = (sourceLayers ?? [undefined]).flatMap((sourceLayer) => {
       const specId = sourceLayer ? `${id}:${sourceLayer}` : id;
       const grammarSpecs = grammarToMapLibreLayers({
@@ -1758,6 +1904,9 @@ export class MapLibreAdapter implements IMapAdapter {
         visible,
         sourceLayer,
         filters,
+        // Vector-tile groups carry a source-layer, which a derived GeoJSON
+        // source never has; those fall back to the base source.
+        ...(sourceLayer ? {} : { resolveClusterSourceId }),
       });
 
       if (!highlightIds?.length) {
@@ -2129,6 +2278,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
   removeLayer(id: string): void {
     this._removeStyleLayers(id);
+    this._pruneUnreferencedClusterSources();
     this._layerVisibility.delete(id);
     const orderIndex = this._layerOrder.indexOf(id);
     if (orderIndex !== -1) {
@@ -2252,6 +2402,7 @@ export class MapLibreAdapter implements IMapAdapter {
           const beforeId = this._removeLayerGroup(subIds);
           this._layerSubIds.delete(id);
           this._addFeatureStoreLayerGroups(id, layer, params.source, beforeId);
+          this._pruneUnreferencedClusterSources();
           break;
         }
 
@@ -2269,6 +2420,7 @@ export class MapLibreAdapter implements IMapAdapter {
             this._vectorSourceLayers.get(params.source),
             beforeId,
           );
+          this._pruneUnreferencedClusterSources();
         } else {
           for (const subId of subIds) {
             const type = this._map.getLayer(subId)
@@ -2276,7 +2428,11 @@ export class MapLibreAdapter implements IMapAdapter {
             if (!type) {
               continue;
             }
-            this._map.setPaintProperty(subId, `${type}-opacity`, opacity);
+            this._map.setPaintProperty(
+              subId,
+              type === 'symbol' ? 'text-opacity' : `${type}-opacity`,
+              opacity,
+            );
             if (type === 'circle') {
               this._map.setPaintProperty(
                 subId,
@@ -2771,6 +2927,7 @@ export class MapLibreAdapter implements IMapAdapter {
 
     const source = this._map.getSource(sourceId) as GeoJSONSource;
     void source?.setData(data);
+    this._syncClusterSources(sourceId);
   }
 
   /**
@@ -3264,6 +3421,7 @@ export class MapLibreAdapter implements IMapAdapter {
       if (overlaySource?.type === 'geojson') {
         void (overlaySource as GeoJSONSource).setData(collection);
       }
+      this._syncClusterSources(entry.sourceId);
 
       this._refreshBaselineTombstones(entry);
     }
@@ -3382,6 +3540,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _cogSources = new Map<string, ICogSourceInfo>();
   private _openEOTiles = new Map<string, string>();
   private _geojsonData = new Map<string, GeoJSONFeature | FeatureCollection>();
+  private _clusterSources = new Map<string, string>();
   private _featureStoreSources = new Map<string, IFeatureStoreSourceEntry>();
   private _terrainLayerId: string | null = null;
   private _layerSubIds = new Map<string, string[]>();

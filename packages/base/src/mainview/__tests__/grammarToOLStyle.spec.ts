@@ -891,3 +891,72 @@ describe('extractEncodingFieldValues', () => {
     expect(extractEncodingFieldValues(fieldlessState, rows)).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Point defaults — a colour-only (or radius-only) point layer must still draw
+// ---------------------------------------------------------------------------
+
+describe('grammarToOLStyle — point defaults', () => {
+  it('adds a default circle-radius when only circle colour is mapped', () => {
+    const style = grammarToOLStyle(
+      makeState({
+        id: '1',
+        fields: ['mag'],
+        mappings: [
+          {
+            scale: {
+              scheme: 'colorMap',
+              params: {
+                name: 'viridis',
+                nShades: 3,
+                mode: 'equal interval',
+                reverse: false,
+                fallback: [0, 0, 0, 1],
+                domain: [0, 10],
+              },
+            },
+            encodings: ['circle-fill-color'],
+          },
+        ],
+      }),
+      [0, 5, 10],
+    );
+    expect(style['circle-radius']).toBe(5);
+  });
+
+  it('adds a default circle fill when only radius is mapped', () => {
+    const style = grammarToOLStyle(
+      makeState({
+        id: '1',
+        fields: ['mag'],
+        mappings: [
+          {
+            scale: { scheme: 'constant_num', params: { value: 8 } },
+            encodings: ['circle-radius'],
+          },
+        ],
+      }),
+    );
+    expect(style['circle-radius']).toBe(8);
+    expect(style['circle-fill-color']).toBe('rgba(255,255,255,0.4)');
+  });
+
+  it('adds no circle defaults for a fill-only layer', () => {
+    const style = grammarToOLStyle(
+      makeState({
+        id: '1',
+        mappings: [
+          {
+            scale: {
+              scheme: 'constant_rgba',
+              params: { value: [255, 0, 0, 1] },
+            },
+            encodings: ['fill-color'],
+          },
+        ],
+      }),
+    );
+    expect(style['circle-radius']).toBeUndefined();
+    expect(style['circle-fill-color']).toBeUndefined();
+  });
+});

@@ -24,9 +24,20 @@ import {
   RGBA,
 } from '@jupytergis/schema';
 import { UUID } from '@lumino/coreutils';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useFollowedState } from '@/src/features/follow/useFollowedState';
+import {
+  encodingFieldOptions,
+  featureValuesForEncoding,
+  findTransform,
+} from '@/src/features/layers/symbology/clusterFields';
 import {
   IGrammarRow,
   WhenRow,
@@ -211,6 +222,7 @@ interface ILayerSectionProps {
   totalLayers: number;
   availableFields: IFieldOption[];
   featureValues: Record<string, Set<any>>;
+  featureCount: number;
   isRasterLayer?: boolean;
   disabledSchemes?: IScale['scheme'][];
   bandStats?: Record<number, { min: number; max: number }>;
@@ -229,6 +241,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
   totalLayers,
   availableFields,
   featureValues,
+  featureCount,
   isRasterLayer = false,
   disabledSchemes = [],
   bandStats,
@@ -321,7 +334,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
     [layer, onChange],
   );
 
-  const hasKDE = layer.transforms.some((t) => t.type === 'kde');
+  const hasKDE = findTransform(layer.transforms, 'kde') !== undefined;
   const isRaster = isRasterLayer || hasKDE;
 
   const addRow = useCallback(() => {
@@ -359,10 +372,17 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
   const shadowedEncodings = shadowedRowEncodings(layer.rows);
 
   // KDE layers expose '$density'; raster layers expose band_N fields.
-  // Both cases suppress the raw feature attribute list.
-  const encodingFields: IFieldOption[] = hasKDE
-    ? [{ value: '$density', label: '$density' }]
-    : availableFields;
+  // Both cases suppress the raw feature attribute list. Cluster layers
+  // additionally expose the render-time count fields (see clusterFields).
+  const encodingFields: IFieldOption[] = encodingFieldOptions(
+    availableFields,
+    layer.transforms,
+  );
+  const encodingFeatureValues = useMemo(
+    () =>
+      featureValuesForEncoding(featureValues, layer.transforms, featureCount),
+    [featureValues, layer.transforms, featureCount],
+  );
 
   return (
     <div className="jp-gis-grammar-layer-section">
@@ -450,7 +470,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
           <WhenRow
             key={i}
             predicate={pred}
-            availableFields={availableFields}
+            availableFields={encodingFields}
             zoomRangeSupported={zoomRangeSupported}
             onChange={(updated) => updateLayerPredicate(i, updated)}
             onDelete={() => removeLayerPredicate(i)}
@@ -579,7 +599,7 @@ const LayerSection: React.FC<ILayerSectionProps> = ({
             <RuleGroup
               rows={rows}
               availableFields={encodingFields}
-              featureValues={featureValues}
+              featureValues={encodingFeatureValues}
               isRaster={isRaster}
               disabledSchemes={disabledSchemes}
               bandStats={bandStats}
@@ -640,9 +660,8 @@ const Grammar: React.FC<ISymbologyDialogProps> = ({
   const isDeckLayer =
     layer?.type === 'GeoJsonLayer' || layer?.type === 'PolygonLayer';
 
-  const { featureProperties: selectableAttributesAndValues } = useGetProperties(
-    { layerId, model },
-  );
+  const { featureProperties: selectableAttributesAndValues, featureCount } =
+    useGetProperties({ layerId, model });
 
   // For raster layers, expose band_N pseudo-fields derived from band metadata.
   const { bandRows, note: bandNote } = useGetBandInfo(model, layer);
@@ -795,6 +814,7 @@ const Grammar: React.FC<ISymbologyDialogProps> = ({
           totalLayers={layers.length}
           availableFields={availableFields}
           featureValues={selectableAttributesAndValues}
+          featureCount={featureCount}
           isRasterLayer={isRasterLayer}
           disabledSchemes={model.isQgisDocument ? QGIS_UNSUPPORTED_SCHEMES : []}
           bandStats={bandStats}

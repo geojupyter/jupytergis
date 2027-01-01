@@ -28,6 +28,7 @@ import {
   numericValuesFor,
   withDataDomain,
 } from '@/src/features/layers/symbology/scaleDomain';
+import { DEFAULT_CIRCLE_RADIUS } from '@/src/features/layers/symbology/styleBuilder';
 import { Button } from '@/src/shared/components/Button';
 import { Input } from '@/src/shared/components/Input';
 import {
@@ -151,7 +152,7 @@ function compatibleEncodings(scale: IScale, isRaster = false): Encoding[] {
 
 export function defaultScaleForScheme(
   scheme: IScale['scheme'],
-  _currentEncodings: Encoding[],
+  currentEncodings: Encoding[],
 ): IScale {
   switch (scheme) {
     case 'constant_rgba':
@@ -174,7 +175,7 @@ export function defaultScaleForScheme(
           nShades: 9,
           mode: 'equal interval',
           reverse: false,
-          fallback: [0, 0, 0, 0] as RGBA,
+          fallback: [128, 128, 128, 1] as RGBA,
           domain: [0, 1],
         },
       } as IColorMapScale;
@@ -184,7 +185,7 @@ export function defaultScaleForScheme(
         params: {
           colorRamp: 'schemeCategory10',
           reverse: false,
-          fallback: [0, 0, 0, 0] as RGBA,
+          fallback: [128, 128, 128, 1] as RGBA,
         },
       };
     case 'scalar':
@@ -193,7 +194,10 @@ export function defaultScaleForScheme(
         params: {
           domain: [0, 100],
           range: [1, 20],
-          fallback: 1,
+          // A missing radius field should still draw a default-sized point.
+          fallback: currentEncodings.includes('circle-radius')
+            ? DEFAULT_CIRCLE_RADIUS
+            : 1,
         },
       };
     case 'identity':
@@ -209,7 +213,7 @@ export function defaultScaleForScheme(
         scheme: 'expression',
         params: {
           expr: '',
-          fallback: [0, 0, 0, 0] as RGBA,
+          fallback: [128, 128, 128, 1] as RGBA,
           language: 'vega',
         },
       };
