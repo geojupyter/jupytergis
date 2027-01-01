@@ -7,7 +7,7 @@ dependencies:
 
   # Build docs & JupyterLite
   - jupyterlite-core
-  - jupyterlite-xeus
+  - jupyterlite-xeus<8
   - micromamba
   - jupyterlite-sphinx
   - jupytext =1.19.0

@@ -2,6 +2,42 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 0.19.1
+
+([Full Changelog](https://github.com/geojupyter/jupytergis/compare/@jupytergis/base@0.19.0...77d7bd9ddd11d5fbee64780ef04ec984a75e17ef))
+
+### Enhancements made
+
+- Add support to Draw Circle Geometry [#2111](https://github.com/geojupyter/jupytergis/pull/2111) ([@nakul-py](https://github.com/nakul-py), [@gjmooney](https://github.com/gjmooney))
+- Show coords for Point geometry [#2103](https://github.com/geojupyter/jupytergis/pull/2103) ([@nakul-py](https://github.com/nakul-py), [@martinRenou](https://github.com/martinRenou))
+- Support Measurement of distance between coordinates. [#2101](https://github.com/geojupyter/jupytergis/pull/2101) ([@nakul-py](https://github.com/nakul-py), [@martinRenou](https://github.com/martinRenou))
+- Support zoom range conditions in MapLibre [#2100](https://github.com/geojupyter/jupytergis/pull/2100) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Add GeoPackage support to MapLibre [#2099](https://github.com/geojupyter/jupytergis/pull/2099) ([@arjxn-py](https://github.com/arjxn-py), [@martinRenou](https://github.com/martinRenou))
+- Support custom feature attributes and feature layers in Map Libre [#2090](https://github.com/geojupyter/jupytergis/pull/2090) ([@gjmooney](https://github.com/gjmooney), [@martinRenou](https://github.com/martinRenou))
+
+### Bugs fixed
+
+- Show context menu also in Maplibre [#2091](https://github.com/geojupyter/jupytergis/pull/2091) ([@nakul-py](https://github.com/nakul-py), [@martinRenou](https://github.com/martinRenou))
+- Apply layer filters in the grammar vector renderers [#2030](https://github.com/geojupyter/jupytergis/pull/2030) ([@costajohnt](https://github.com/costajohnt), [@arjxn-py](https://github.com/arjxn-py))
+- Ask before using a saved openEO login. You will need to sign in again.
+
+### Maintenance and upkeep improvements
+
+- Only forward the headers the proxy needs [#2122](https://github.com/geojupyter/jupytergis/pull/2122) ([@arjxn-py](https://github.com/arjxn-py), [@trungleduc](https://github.com/trungleduc))
+- Move the skill to .agents/skills [#2102](https://github.com/geojupyter/jupytergis/pull/2102) ([@arjxn-py](https://github.com/arjxn-py))
+- Fix the context menu test for JupyterLab 4.7 [#2089](https://github.com/geojupyter/jupytergis/pull/2089) ([@arjxn-py](https://github.com/arjxn-py))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/geojupyter/jupytergis/graphs/contributors?from=2026-12-16&to=2026-12-28&type=c))
+
+@arjxn-py ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Aarjxn-py+updated%3A2026-12-16..2026-12-28&type=Issues)) | @costajohnt ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Acostajohnt+updated%3A2026-12-16..2026-12-28&type=Issues)) | @gjmooney ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Agjmooney+updated%3A2026-12-16..2026-12-28&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AmartinRenou+updated%3A2026-12-16..2026-12-28&type=Issues)) | @nakul-py ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Anakul-py+updated%3A2026-12-16..2026-12-28&type=Issues)) | @trungleduc ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Atrungleduc+updated%3A2026-12-16..2026-12-28&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 0.19.0
 
 ([Full Changelog](https://github.com/geojupyter/jupytergis/compare/@jupytergis/base@0.18.9...5c36dd0432f5686caa1c59485ea01911414e9bbb))
@@ -35,8 +71,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/geojupyter/jupytergis/graphs/contributors?from=2026-12-08&to=2026-12-16&type=c))
 
 @arjxn-py ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Aarjxn-py+updated%3A2026-12-08..2026-12-16&type=Issues)) | @gjmooney ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3Agjmooney+updated%3A2026-12-08..2026-12-16&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AmartinRenou+updated%3A2026-12-08..2026-12-16&type=Issues)) | @MMesch ([activity](https://github.com/search?q=repo%3Ageojupyter%2Fjupytergis+involves%3AMMesch+updated%3A2026-12-08..2026-12-16&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 0.18.9
 

@@ -94,8 +94,7 @@ export class OpenEODeviceProvider extends AuthProvider {
   /** Signs back in with the refresh token the last session left behind. */
   async resumeSession(): Promise<boolean> {
     const refreshToken = await getOpenEOTokensProvider()?.get(
-      this._issuer,
-      this._clientId,
+      ...this._tokenKey,
     );
     if (!refreshToken) {
       return false;
@@ -176,7 +175,7 @@ export class OpenEODeviceProvider extends AuthProvider {
 
   async logout(): Promise<void> {
     window.clearTimeout(this._refreshTimer);
-    await getOpenEOTokensProvider()?.remove(this._issuer, this._clientId);
+    await getOpenEOTokensProvider()?.remove(...this._tokenKey);
     await super.logout();
   }
 
@@ -195,8 +194,7 @@ export class OpenEODeviceProvider extends AuthProvider {
     window.clearTimeout(this._refreshTimer);
     if (tokens.refresh_token) {
       void getOpenEOTokensProvider()?.set(
-        this._issuer,
-        this._clientId,
+        ...this._tokenKey,
         tokens.refresh_token,
       );
     }
@@ -223,9 +221,14 @@ export class OpenEODeviceProvider extends AuthProvider {
     }
 
     // Expired or revoked: drop it so we stop trying on every reload.
-    await getOpenEOTokensProvider()?.remove(this._issuer, this._clientId);
+    await getOpenEOTokensProvider()?.remove(...this._tokenKey);
     this.setToken(null);
     return false;
+  }
+
+  /** A saved token is only reused on the openEO server it was obtained for. */
+  private get _tokenKey(): [string, string] {
+    return [this.connection.getBaseUrl(), `${this._issuer} ${this._clientId}`];
   }
 
   private _issuer: string;

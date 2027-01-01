@@ -69,19 +69,9 @@ async function promptOpenEOLogin(serverUrl: string): Promise<void> {
   }
   _pendingLoginPrompts.add(serverUrl);
   try {
-    // A stored refresh token signs us back in without asking anything.
-    try {
-      const restored: IOpenEOConnectionInfo = { url: serverUrl, quiet: true };
-      await openEOConnect(restored);
-      openEOEvents.connected.emit({ serverUrl: restored.url ?? serverUrl });
-      return;
-    } catch {
-      // Nothing stored for this server, or it no longer works.
-    }
-
     const result = await showDialog({
       title: 'OpenEO session required',
-      body: `Not signed in to ${serverUrl}. Log in to render this document's OpenEO layers.`,
+      body: `This document wants to run OpenEO layers on ${serverUrl}. Log in to allow it? Your saved login for this server is used if there is one.`,
       buttons: [Dialog.cancelButton(), Dialog.okButton({ label: 'Log in' })],
     });
     if (!result.button.accept) {
@@ -133,8 +123,7 @@ export function getLatestOpenEOConnection(): IOpenEOConnectionInfo | null {
 /**
  * Return the live `Connection` for `serverUrl` if the user is currently
  * signed in to it. Throws otherwise — callers (the tile source, the
- * dialog) are expected to surface the error and re-establish the session
- * (silently from a persisted bearer, or via the sign-in flow).
+ * dialog) are expected to surface the error and ask the user to sign in.
  */
 function getOpenEOConnection(serverUrl: string): Connection {
   // Match `openEOConnect()`'s normalization so cache lookups are consistent.
@@ -331,9 +320,8 @@ export async function openEOConnect(
 
         await authProvider.login(signIn.username, signIn.password);
       } else if (!(await resumeSession(providers))) {
-        const authenticate = connectionInfo.quiet
-          ? async () => false
-          : (connectionInfo.authenticate ?? showOpenEOSigninDialog);
+        const authenticate =
+          connectionInfo.authenticate ?? showOpenEOSigninDialog;
         if (!(await authenticate(providers, connection))) {
           throw new OpenEOSigninCancelled(
             'Needs credentials to connect to OpenEO server.',
@@ -362,7 +350,7 @@ export async function openEOConnect(
 
     return connection;
   } catch (error) {
-    if (!(error instanceof OpenEOSigninCancelled) && !connectionInfo.quiet) {
+    if (!(error instanceof OpenEOSigninCancelled)) {
       void showErrorMessage(errorTitle, describeConnectionError(error, url));
     }
 
@@ -374,28 +362,6 @@ export async function openEOConnect(
 export function lastUsedOpenEOServer(): IOpenEOConnectionInfo | null {
   const url = rememberedOpenEOServers().slice(-1)[0];
   return url ? { url } : null;
-}
-
-/**
- * Reconnects to a server we have a stored token for, so the layer dialogs
- * open on the editor rather than the server picker after a reload. Null when
- * nothing could be restored.
- */
-export async function restoreOpenEOSession(
-  serverUrl?: string,
-): Promise<IOpenEOConnectionInfo | null> {
-  const servers = serverUrl ? [serverUrl] : rememberedOpenEOServers().slice(-1);
-
-  for (const url of servers) {
-    const info: IOpenEOConnectionInfo = { url, quiet: true };
-    try {
-      await openEOConnect(info);
-      return info;
-    } catch {
-      // Nothing to restore: the dialog asks for a server instead.
-    }
-  }
-  return null;
 }
 
 /** Signs in to whichever provider kept a usable refresh token. */
@@ -435,12 +401,6 @@ export interface IOpenEOConnectionInfo {
     providers: AuthProvider[],
     connection: Connection,
   ) => Promise<boolean>;
-
-  /**
-   * Connect without asking anything: no sign-in form, no error dialog. Used
-   * to restore a session from a stored token, where failing is normal.
-   */
-  quiet?: boolean;
 }
 
 /**

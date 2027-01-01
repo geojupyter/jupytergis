@@ -27,8 +27,7 @@ export async function editOpenEOLayer(
     serverUrl?: string;
     processGraph?: Record<string, any>;
   };
-  // The dialog connects to the layer's server itself, so it can open right
-  // away and show that it is signing back in.
+  // The dialog suggests the layer's server, and connects once the user agrees.
   const connectionInfo: IOpenEOConnectionInfo = {
     url: sourceParams.serverUrl,
   };

@@ -37,6 +37,7 @@
 
 .jgis-vector-draw-controls[data-tool='LineString'],
 .jgis-vector-draw-controls[data-tool='Polygon'],
+.jgis-vector-draw-controls[data-tool='Circle'],
 .jgis-vector-draw-controls[data-tool='delete'] {
   --status-lines: 2;
   --status-gap: 0.375rem;

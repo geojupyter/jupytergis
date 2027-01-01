@@ -14,6 +14,7 @@ const DRAW_GEOMETRIES = [
   { value: 'Point', label: 'Point', icon: Circle },
   { value: 'LineString', label: 'Line', icon: Spline },
   { value: 'Polygon', label: 'Polygon', icon: Pentagon },
+  { value: 'Circle', label: 'Circle', icon: Circle },
 ] as const;
 
 /** Empty string = select/edit mode (no draw tool armed). */
@@ -24,6 +25,7 @@ const DRAW_STATUS: Record<string, string> = {
   Point: 'Click to add a point.',
   LineString: 'Click to add vertices.\nDouble-click to finish.',
   Polygon: 'Click to add vertices.\nDouble-click to finish.',
+  Circle: 'Click to set the center.\nClick again to set the radius.',
   delete: 'Click a feature to remove it.\nClick a marked one to keep it.',
 };
 
@@ -101,7 +103,7 @@ export function VectorDrawControls({
               disabled={readOnly}
               onClick={() => onDrawGeometryTypeChange(value)}
             >
-              <Icon />
+              <Icon fill={value === 'Point' ? 'currentColor' : 'none'} />
             </ToggleGroupItem>
           ))}
           <ToggleGroupItem
