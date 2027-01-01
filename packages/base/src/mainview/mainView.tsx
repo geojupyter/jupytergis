@@ -53,6 +53,7 @@ import { getFeatureIdentifier } from '../features/identify/utils/getFeatureIdent
 import { openEOEvents } from '../features/layers/openeo/connection';
 import type { IStoryViewerPanelHandle } from '../features/story/StoryViewerPanel';
 import { ClientPointer } from './CollaboratorPointers';
+import { EmptyMapHint } from './components/EmptyMapHint';
 import { MainViewMapSurface } from './components/MainViewMapSurface';
 import { MainViewOverlayLayer } from './components/MainViewOverlayLayer';
 import { MainViewSidePanels } from './components/MainViewSidePanels';
@@ -1992,6 +1993,12 @@ export class MainView extends React.Component<IMainViewProps, IStates> {
               </div>
             ) : null}
             {showSidePanels ? <PlaceSearch model={this._model} /> : null}
+            {showSidePanels && !loading ? (
+              <EmptyMapHint
+                model={this._model}
+                commands={this._mainViewModel.commands}
+              />
+            ) : null}
             {comparison ? (
               <SwipeDivider
                 position={comparison.position}

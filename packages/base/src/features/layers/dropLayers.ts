@@ -4,14 +4,11 @@ import {
   addLayersFromFiles,
   addLayersFromPaths,
   IAddLayerContext,
+  LAYER_FILE,
 } from './addLayer';
 
 const CONTENTS_MIME = 'application/x-jupyter-icontents';
 const DROP_CLASS = 'jp-gis-dropTarget';
-
-// Other files, like notebooks, still open next to the map when dropped on it.
-const LAYER_FILE =
-  /\.((geo)?json|tiff?|gpkg|shp|zip|(geo)?parquet|png|jpe?g|gif|webp)$/i;
 
 type JupyterDragEvent = DragEvent & {
   mimeData: MimeData;
@@ -51,6 +48,7 @@ export function acceptDroppedLayers(
     }
   });
 
+  // Other files, like notebooks, still open next to the map when dropped on it.
   const layerPaths = (event: Event): string[] => {
     const paths: string[] =
       (event as JupyterDragEvent).mimeData.getData(CONTENTS_MIME) ?? [];

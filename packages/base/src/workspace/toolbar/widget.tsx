@@ -108,6 +108,7 @@ export class ToolbarWidget extends ReactiveToolbar {
       this._newSubMenu = NewSubMenu;
 
       addLayerItems(NewSubMenu, options.commands);
+      NewSubMenu.addItem({ type: 'separator' });
 
       this._updateStorySegmentMenuItem();
 

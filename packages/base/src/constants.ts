@@ -60,7 +60,7 @@ const iconObject = {
   [CommandIDs.redo]: { icon: redoIcon },
   [CommandIDs.undo]: { icon: undoIcon },
   [CommandIDs.openLayerBrowser]: { icon: bookOpenIcon },
-  [CommandIDs.addLayerFromUrl]: { iconClass: 'fa fa-link' },
+  [CommandIDs.addLayerFromUrl]: { iconClass: 'fa fa-globe' },
   [CommandIDs.addLayerFromUpload]: { iconClass: 'fa fa-upload' },
   [CommandIDs.addLayerFromJupyterFiles]: { iconClass: 'fa fa-folder-open' },
   [CommandIDs.openNewRasterDialog]: { icon: rasterIcon },

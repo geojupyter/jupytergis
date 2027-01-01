@@ -238,7 +238,13 @@ export async function detectLayerType(
   let status = 200;
   let head: string;
   if (remote) {
-    const response = await fetch(await maybeProxied(location, model));
+    const response = await fetch(await maybeProxied(location, model)).catch(
+      () => {
+        throw new Error(
+          'Could not reach this URL. The site may be down, or it may not let other sites read it.',
+        );
+      },
+    );
     status = response.status;
     head = response.ok ? await readStart(response) : '';
   } else if (file) {
@@ -289,13 +295,14 @@ export async function detectLayerType(
     }
     if (status === 401 || status === 403) {
       throw new Error(
-        `${location} answered ${status}. The site or the CORS proxy needs a login.`,
+        `The server answered ${status}. The site or the CORS proxy needs a login.`,
       );
     }
     if (status !== 200) {
-      throw new Error(`${location} answered ${status}.`);
+      throw new Error(`The server answered ${status} for this URL.`);
     }
+    throw new Error('No map data found at this URL.');
   }
 
-  throw new Error(`${location} is not a format JupyterGIS can read.`);
+  throw new Error(`JupyterGIS cannot read ${location}.`);
 }

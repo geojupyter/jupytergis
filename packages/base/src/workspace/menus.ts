@@ -8,7 +8,7 @@ import { rasterIcon } from '../shared/icons';
 export const vectorSubMenu = (commands: CommandRegistry) => {
   const subMenu = new Menu({ commands });
 
-  subMenu.title.label = 'Add Vector Layer';
+  subMenu.title.label = 'Vector';
   subMenu.title.iconClass = 'fa fa-vector-square';
   subMenu.id = 'jp-gis-toolbar-vector-menu';
 
@@ -58,7 +58,7 @@ export const vectorSubMenu = (commands: CommandRegistry) => {
 export const rasterSubMenu = (commands: CommandRegistry) => {
   const subMenu = new Menu({ commands });
 
-  subMenu.title.label = 'Add Raster Layer';
+  subMenu.title.label = 'Raster';
   subMenu.title.icon = rasterIcon;
   subMenu.id = 'jp-gis-toolbar-raster-menu';
 
@@ -111,16 +111,16 @@ export const rasterSubMenu = (commands: CommandRegistry) => {
 };
 
 export const addLayerItems = (menu: Menu, commands: CommandRegistry): void => {
-  const otherSubMenu = new Menu({ commands });
-  otherSubMenu.title.label = 'Other Formats';
-  otherSubMenu.addItem({ type: 'submenu', submenu: rasterSubMenu(commands) });
-  otherSubMenu.addItem({ type: 'submenu', submenu: vectorSubMenu(commands) });
-  otherSubMenu.addItem({ command: CommandIDs.toggleStacBrowser });
+  const typeSubMenu = new Menu({ commands });
+  typeSubMenu.title.label = 'By Layer Type';
+  typeSubMenu.addItem({ type: 'submenu', submenu: rasterSubMenu(commands) });
+  typeSubMenu.addItem({ type: 'submenu', submenu: vectorSubMenu(commands) });
 
   menu.addItem({ command: CommandIDs.addLayerFromUrl });
   menu.addItem({ command: CommandIDs.addLayerFromUpload });
   menu.addItem({ command: CommandIDs.addLayerFromJupyterFiles });
-  menu.addItem({ type: 'submenu', submenu: otherSubMenu });
+  menu.addItem({ command: CommandIDs.toggleStacBrowser });
+  menu.addItem({ type: 'submenu', submenu: typeSubMenu });
 };
 
 export const drawFeaturesMenu = (commands: CommandRegistry) => {

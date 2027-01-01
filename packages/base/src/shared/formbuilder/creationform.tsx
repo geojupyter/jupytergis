@@ -8,7 +8,7 @@ import {
 import { Dialog } from '@jupyterlab/apputils';
 import { UUID } from '@lumino/coreutils';
 import { Signal } from '@lumino/signaling';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { createSourceAndLayer } from '@/src/features/layers/createLayer';
 import { deepCopy } from '@/src/index';
@@ -202,13 +202,18 @@ export function CreationForm(props: ICreationFormProps) {
     return schema;
   }, [createLayer, layerType, createSource, formSchemaRegistry]);
 
-  const layerData = useMemo(() => {
-    const data = deepCopy(initialLayerData || {});
-    if (createSource) {
-      data.source = sourceId;
+  const [layerData, setLayerData] = useState(initialLayerForRef);
+  const suggestedNameRef = useRef(initialLayerForRef.name);
+
+  const suggestLayerName = (name: string) => {
+    const current = layerFormDataRef.current;
+    if (current?.name !== suggestedNameRef.current) {
+      return;
     }
-    return data;
-  }, [initialLayerData, createSource, sourceId]);
+    suggestedNameRef.current = name;
+    layerFormDataRef.current = { ...current, name };
+    setLayerData(layerFormDataRef.current);
+  };
 
   const sourceSchema = useMemo((): IDict | undefined => {
     if (!sourceType) {
@@ -268,6 +273,7 @@ export function CreationForm(props: ICreationFormProps) {
             dialogOptions={dialogOptions}
             sourceType={sourceType}
             formSchemaRegistry={formSchemaRegistry}
+            suggestLayerName={suggestLayerName}
           />
         </div>
       )}

@@ -30,6 +30,7 @@ export function WmsTileSourceForm(
     dialogOptions,
     cancel,
     formErrorSignal,
+    suggestLayerName,
   } = props;
 
   const {
@@ -105,6 +106,16 @@ export function WmsTileSourceForm(
     });
   };
 
+  const handleChange = (data: IDict) => {
+    handleChangeBase(data);
+    const layer = wmsAvailableLayers.find(
+      ({ name }) => name === data.params?.layers,
+    );
+    if (layer) {
+      suggestLayerName?.(layer.title);
+    }
+  };
+
   const uiSchema = useMemo(() => {
     const builtUiSchema: UiSchema = {};
     const dataCopy = deepCopy(formData);
@@ -178,7 +189,7 @@ export function WmsTileSourceForm(
     <SchemaForm
       schema={schema}
       formData={formData}
-      onChange={handleChangeBase}
+      onChange={handleChange}
       onSubmit={handleSubmitBase}
       formContext={{
         ...formContextValue,

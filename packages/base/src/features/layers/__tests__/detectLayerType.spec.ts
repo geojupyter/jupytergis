@@ -209,8 +209,8 @@ describe('detectLayerType', () => {
 
   it.each([
     [401, 'answered 401. The site or the CORS proxy needs a login.'],
-    [404, 'answered 404'],
-    [200, 'is not a format JupyterGIS can read'],
+    [404, 'The server answered 404 for this URL.'],
+    [200, 'No map data found at this URL.'],
   ])('explains a %i answer it cannot use', async (status, message) => {
     fetchMock.mockImplementation(
       async () => new Response('<html></html>', { status }),

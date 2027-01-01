@@ -16,6 +16,13 @@ import { errorMessage, readBinarySource } from '@/src/tools';
 import { createSourceAndLayer } from './createLayer';
 import { detectLayerType, IDetectedLayer, isTileUrl } from './detectLayerType';
 
+/** The files on the Jupyter server that can be added as a layer. */
+export const LAYER_FILE =
+  /\.((geo)?json|tiff?|gpkg|shp|zip|(geo)?parquet|png|jpe?g|gif|webp)$/i;
+
+// What JupyterLab throws when the user cancels an upload.
+const CANCELLED = ['File not uploaded', 'Cancelled large file upload'];
+
 const WORLD_HALF_WIDTH = 20037508;
 
 // Tiles cover the world, and images are placed in the current view.
@@ -171,15 +178,27 @@ async function report(
     { autoClose: false },
   );
 
-  const results = await Promise.allSettled(tasks);
-  const messages = results.map((result) =>
-    result.status === 'fulfilled'
-      ? result.value.message
-      : errorMessage(result.reason),
+  const results = (await Promise.allSettled(tasks)).filter(
+    (result) =>
+      result.status === 'fulfilled' || !CANCELLED.includes(result.reason),
   );
-  const failed = results.filter(({ status }) => status === 'rejected').length;
-  const type = failed ? 'error' : 'success';
-  const autoClose = failed ? 10000 : 5000;
+  Notification.dismiss(pending);
+  if (results.length === 0) {
+    return;
+  }
+
+  const failures: string[] = [];
+  const successes: string[] = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      successes.push(result.value.message);
+    } else {
+      failures.push(errorMessage(result.reason));
+    }
+  }
+  const messages = [...failures, ...successes];
+  const type = failures.length ? 'error' : 'success';
+  const autoClose = failures.length ? 10000 : 5000;
 
   if (results.length === 1) {
     Notification.emit(messages[0], type, { autoClose });
@@ -187,35 +206,31 @@ async function report(
     if (result.status === 'fulfilled' && result.value.zoomTo) {
       model.centerOnPosition(result.value.zoomTo);
     }
-  } else {
-    const added = `Added ${results.length - failed} files`;
-    Notification.emit(
-      failed ? `${added}, ${failed} failed.` : `${added}.`,
-      type,
-      {
-        autoClose,
-        actions: [
-          {
-            label: 'Details',
-            callback: () => {
-              void showDialog({
-                title: 'Added files',
-                body: (
-                  <ul>
-                    {messages.map((message, index) => (
-                      <li key={index}>{message}</li>
-                    ))}
-                  </ul>
-                ),
-                buttons: [Dialog.okButton()],
-              });
-            },
-          },
-        ],
-      },
-    );
+    return;
   }
-  Notification.dismiss(pending);
+
+  const summary = `Added ${successes.length} of ${results.length} files`;
+  Notification.emit(`${summary}.`, type, {
+    autoClose,
+    actions: [
+      {
+        label: 'Details',
+        callback: () => {
+          void showDialog({
+            title: summary,
+            body: (
+              <ul>
+                {messages.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+            ),
+            buttons: [Dialog.okButton()],
+          });
+        },
+      },
+    ],
+  });
 }
 
 export function addLayerFromUrl(
@@ -307,12 +322,16 @@ export function pickFilesToUpload(): Promise<File[]> {
   });
 }
 
-export async function pickJupyterFiles(
-  formSchemaRegistry: IJGISFormSchemaRegistry,
-): Promise<string[]> {
+export async function pickJupyterFiles({
+  model,
+  formSchemaRegistry,
+}: IAddLayerContext): Promise<string[]> {
   const { value } = await FileDialog.getOpenFiles({
     title: 'Select the files to add',
     manager: formSchemaRegistry.getDocManager(),
+    defaultPath: PathExt.dirname(model.filePath),
+    filter: ({ type, name }) =>
+      type === 'directory' || LAYER_FILE.test(name) ? {} : null,
   });
   return (value ?? [])
     .filter(({ type }) => type !== 'directory')

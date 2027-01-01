@@ -1041,10 +1041,8 @@ export function addCommands(
     execute: async () => {
       const model = tracker.currentWidget?.model;
       if (model) {
-        addLayersFromPaths(
-          await pickJupyterFiles(formSchemaRegistry),
-          addLayerContext(model),
-        );
+        const context = addLayerContext(model);
+        addLayersFromPaths(await pickJupyterFiles(context), context);
       }
     },
     ...icons.get(CommandIDs.addLayerFromJupyterFiles),
@@ -2391,7 +2389,7 @@ export function addCommands(
   });
 
   commands.addCommand(CommandIDs.toggleStacBrowser, {
-    label: trans.__('Add STAC Layer'),
+    label: trans.__('From STAC Catalog…'),
     caption:
       'Toggle the STAC browser panel in the current JupyterGIS document.',
     describedBy: {
