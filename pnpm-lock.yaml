@@ -342,6 +342,9 @@ importers:
       '@lumino/coreutils':
         specifier: ^2.0.0
         version: 2.2.3
+      '@lumino/disposable':
+        specifier: ^2.0.0
+        version: 2.1.6
       '@lumino/messaging':
         specifier: ^2.0.0
         version: 2.0.5
