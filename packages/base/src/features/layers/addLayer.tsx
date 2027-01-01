@@ -2,7 +2,6 @@ import {
   IDict,
   IJGISFormSchemaRegistry,
   IJupyterGISModel,
-  SourceType,
 } from '@jupytergis/schema';
 import { Dialog, Notification, showDialog } from '@jupyterlab/apputils';
 import { PathExt } from '@jupyterlab/coreutils';
@@ -25,15 +24,6 @@ const CANCELLED = ['File not uploaded', 'Cancelled large file upload'];
 
 const WORLD_HALF_WIDTH = 20037508;
 
-// Tiles cover the world, and images are placed in the current view.
-const NO_EXTENT: SourceType[] = [
-  'RasterSource',
-  'RasterDemSource',
-  'VectorTileSource',
-  'WmsTileSource',
-  'ImageSource',
-];
-
 // Parts of a tile URL that say nothing about its content.
 const GENERIC_PATH = /^(tiles?|mapserver|\d+)$/i;
 
@@ -43,12 +33,6 @@ export interface IAddLayerContext {
   /** Throws when the renderer or the file format cannot hold this layer. */
   assertSupported: (layer: IDetectedLayer) => void;
   openWmsDialog: (url: string) => Promise<void>;
-}
-
-interface IAddedLayers {
-  message: string;
-  /** The layer to zoom to, for layers that have a place on the map. */
-  zoomTo?: string;
 }
 
 /** Corners of the current map view, which is where a new image is placed. */
@@ -92,7 +76,7 @@ async function createLayers(
   location: string,
   layers: IDetectedLayer[],
   { model, formSchemaRegistry }: IAddLayerContext,
-): Promise<IAddedLayers> {
+): Promise<string> {
   const name = layers[0].sourceData.params?.layers ?? layerName(location);
 
   const withDefaults = (type: string, data: IDict): IDict => {
@@ -131,13 +115,8 @@ async function createLayers(
     throw new Error(`${location} has no layers to add.`);
   }
 
-  const { sourceType } = layers[0];
-  const zoomTo = NO_EXTENT.includes(sourceType) ? undefined : layerIds[0];
-
-  if (sourceType === 'ImageSource') {
-    return {
-      message: `Added ${name} over the current view. Edit its corners in the layer properties.`,
-    };
+  if (layers[0].sourceType === 'ImageSource') {
+    return `Added ${name} over the current view. Edit its corners in the layer properties.`;
   }
   if (/\.shp$/i.test(location)) {
     const hasProjection = await readBinarySource(
@@ -148,23 +127,16 @@ async function createLayers(
       () => false,
     );
     if (!hasProjection) {
-      return {
-        message: `Added ${name}. It has no .prj file, so it may be in the wrong place.`,
-        zoomTo,
-      };
+      return `Added ${name}. It has no .prj file, so it may be in the wrong place.`;
     }
   }
-  return { message: `Added ${name}.`, zoomTo };
+  return `Added ${name}.`;
 }
 
-/**
- * Show one notification for everything that is added together, and zoom to the
- * layer when there is only one thing to look at.
- */
+/** Show one notification for everything that is added together. */
 async function report(
   names: string[],
-  tasks: Promise<IAddedLayers>[],
-  model: IJupyterGISModel,
+  tasks: Promise<string>[],
 ): Promise<void> {
   if (names.length === 0) {
     return;
@@ -191,7 +163,7 @@ async function report(
   const successes: string[] = [];
   for (const result of results) {
     if (result.status === 'fulfilled') {
-      successes.push(result.value.message);
+      successes.push(result.value);
     } else {
       failures.push(errorMessage(result.reason));
     }
@@ -202,10 +174,6 @@ async function report(
 
   if (results.length === 1) {
     Notification.emit(messages[0], type, { autoClose });
-    const [result] = results;
-    if (result.status === 'fulfilled' && result.value.zoomTo) {
-      model.centerOnPosition(result.value.zoomTo);
-    }
     return;
   }
 
@@ -243,7 +211,7 @@ export function addLayerFromUrl(
     void context.openWmsDialog(sourceData.url);
     return;
   }
-  void report([url], [createLayers(url, layers, context)], context.model);
+  void report([url], [createLayers(url, layers, context)]);
 }
 
 /**
@@ -266,7 +234,6 @@ export function addLayersFromPaths(
   void report(
     paths.map((path) => PathExt.basename(path)),
     paths.map(add),
-    model,
   );
 }
 
@@ -307,7 +274,6 @@ export function addLayersFromFiles(
   void report(
     main.map(({ name }) => name),
     main.map(add),
-    model,
   ).then(() => browser.dispose());
 }
 
