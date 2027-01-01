@@ -36,6 +36,12 @@ export interface ISourceFormProps extends IBaseFormProps {
    * Configuration options for the dialog, including settings for source data and other parameters.
    */
   dialogOptions?: any;
+
+  /**
+   * Name the new layer after what was picked in this form, unless the user
+   * already typed a name.
+   */
+  suggestLayerName?: (name: string) => void;
 }
 
 export function SourcePropertiesForm(

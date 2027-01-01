@@ -92,19 +92,15 @@ test.describe('context menu', () => {
       button: 'right',
     });
     await page.getByText('Add Layer').hover();
-    await page.getByText('Add Raster Layer', { exact: true }).hover();
-    await page.getByText('Raster Tile', { exact: true }).click();
+    await page.getByText('From URL…', { exact: true }).click();
 
-    await page
-      .getByRole('dialog')
-      .locator('input#root_url')
-      .fill(
-        'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}.pbf',
-      );
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByPlaceholder('https://')
+      .fill('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    await dialog.getByRole('button', { name: 'Add' }).click();
 
-    await page.getByRole('dialog').getByRole('button', { name: 'Ok' }).click();
-
-    const layerTitle = 'Custom Raster Tile Layer';
+    const layerTitle = 'tile.openstreetmap.org';
     const layerInTree = page.getByText(layerTitle, { exact: true });
     void expect(layerInTree).toBeVisible();
 

@@ -24,11 +24,7 @@ import {
   targetWithCenterIcon,
   terminalToolbarIcon,
 } from '@/src/shared/icons';
-import {
-  drawFeaturesMenu,
-  rasterSubMenu,
-  vectorSubMenu,
-} from '@/src/workspace/menus';
+import { addLayerItems, drawFeaturesMenu } from '@/src/workspace/menus';
 
 export const TOOLBAR_SEPARATOR_CLASS = 'jGIS-Toolbar-Separator';
 export const TOOLBAR_GROUPNAME_CLASS = 'jGIS-Toolbar-GroupName';
@@ -111,18 +107,8 @@ export class ToolbarWidget extends ReactiveToolbar {
       NewSubMenu.title.label = 'Add Layer';
       this._newSubMenu = NewSubMenu;
 
-      NewSubMenu.addItem({
-        type: 'submenu',
-        submenu: rasterSubMenu(options.commands),
-      });
-      NewSubMenu.addItem({
-        type: 'submenu',
-        submenu: vectorSubMenu(options.commands),
-      });
-      NewSubMenu.addItem({
-        type: 'command',
-        command: CommandIDs.toggleStacBrowser,
-      });
+      addLayerItems(NewSubMenu, options.commands);
+      NewSubMenu.addItem({ type: 'separator' });
 
       this._updateStorySegmentMenuItem();
 
@@ -293,6 +279,8 @@ export class ToolbarWidget extends ReactiveToolbar {
 
       const spacer = ReactiveToolbar.createSpacerItem();
       spacer.node.tabIndex = -1;
+      // A click can still focus it, but the arrow keys skip it.
+      spacer.node.setAttribute('disabled', '');
       this.addItem('spacer', spacer);
 
       // Users

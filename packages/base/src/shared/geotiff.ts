@@ -61,7 +61,9 @@ export async function openGeoTiff(
   httpHeaders?: string,
 ): Promise<GeoTIFF> {
   const source = await resolveGeoTiffSource(url, model, httpHeaders);
+  // Jupyter answers with the full file when the range covers all of it.
+  const allowFullFile = !/^https?:/.test(url);
   return 'url' in source
-    ? await fromUrl(source.url)
+    ? await fromUrl(source.url, { allowFullFile })
     : await fromBlob(source.blob);
 }

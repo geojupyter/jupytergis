@@ -4,8 +4,7 @@ import {
   IJupyterGISMapAdapterRegistry,
   addCommands,
   createDefaultLayerRegistry,
-  rasterSubMenu,
-  vectorSubMenu,
+  addLayerItems,
 } from '@jupytergis/base';
 import {
   IJGISFormSchemaRegistry,
@@ -79,14 +78,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     newLayerSubMenu.title.label = translator.load('jupyterlab').__('Add Layer');
     newLayerSubMenu.id = 'jp-gis-contextmenu-addLayer';
 
-    newLayerSubMenu.addItem({
-      type: 'submenu',
-      submenu: rasterSubMenu(app.commands),
-    });
-    newLayerSubMenu.addItem({
-      type: 'submenu',
-      submenu: vectorSubMenu(app.commands),
-    });
+    addLayerItems(newLayerSubMenu, app.commands);
 
     app.contextMenu.addItem({
       type: 'submenu',
