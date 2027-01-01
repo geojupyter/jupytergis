@@ -32,7 +32,7 @@ import {
 } from '@/src/mainview/mapFeaturesRegistry';
 import { getLayerEditHandler } from '@/src/shared/formbuilder/editbehavior';
 
-import { CommandIDs, icons } from '../constants';
+import { CommandIDs, icons, TEMPORAL_LAYER_TYPES } from '../constants';
 import { isFeatureStoreAvailable } from '../features/feature-store/availability';
 import { launchFollowable, registerFollowDialogs } from '../features/follow';
 import { LayerBrowserWidget } from '../features/layer-browser';
@@ -208,6 +208,7 @@ const QGIS_UNSUPPORTED_COMMANDS = new Set<string>([
   // DeckGL layers
   CommandIDs.openNewPolygonDialog,
   CommandIDs.openNewGeoJsonLayerDialog,
+  CommandIDs.openNewModelDialog,
   // Story maps
   CommandIDs.addStorySegment,
   CommandIDs.openStoryEditor,
@@ -252,6 +253,10 @@ const ADAPTER_REQUIREMENTS: Record<string, IAdapterRequirement> = {
   [CommandIDs.openNewGeoJsonLayerDialog]: {
     source: 'GeoJSONSource',
     layer: 'GeoJsonLayer',
+  },
+  [CommandIDs.openNewModelDialog]: {
+    source: 'GeoJSONSource',
+    layer: 'ModelLayer',
   },
   [CommandIDs.openNewShapefileDialog]: {
     source: 'ShapefileSource',
@@ -907,7 +912,7 @@ export function addCommands(
       return (
         Object.keys(selectedLayers).length === 1 &&
         !model.getSource(layerId) &&
-        layerType === 'VectorLayer'
+        TEMPORAL_LAYER_TYPES.includes(layerType)
       );
     },
 
@@ -1124,6 +1129,34 @@ export function addCommands(
       layerType: 'GeoJsonLayer',
     }),
     ...icons.get(CommandIDs.openNewGeoJsonLayerDialog),
+  });
+
+  commands.addCommand(CommandIDs.openNewModelDialog, {
+    label: trans.__('3D Model (glTF)'),
+    caption:
+      'Open a dialog to create a new layer that draws a glTF/GLB 3D model at each point of a GeoJSON source in the current JupyterGIS document.',
+    describedBy: {
+      args: {
+        type: 'object',
+        properties: {},
+      },
+    },
+    isEnabled: () => {
+      return tracker.currentWidget
+        ? tracker.currentWidget.model.sharedModel.editable
+        : false;
+    },
+    execute: Private.createEntry({
+      tracker,
+      formSchemaRegistry,
+      title: 'Create 3D Model Layer',
+      createLayer: true,
+      createSource: true,
+      layerData: { name: 'Custom 3D Model Layer' },
+      sourceType: 'GeoJSONSource',
+      layerType: 'ModelLayer',
+    }),
+    ...icons.get(CommandIDs.openNewModelDialog),
   });
 
   commands.addCommand(CommandIDs.openNewWmsDialog, {

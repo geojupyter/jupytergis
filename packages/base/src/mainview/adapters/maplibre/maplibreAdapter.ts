@@ -295,8 +295,10 @@ export class MapLibreAdapter implements IMapAdapter {
 
     this._map.resize();
 
-    this._deckOverlay = new DeckOverlayHost(this._model, (level, message) =>
-      this._log(level, message),
+    this._deckOverlay = new DeckOverlayHost(
+      this._model,
+      (level, message) => this._log(level, message),
+      (id, message) => this._callbacks?.onLayerError?.(id, message),
     );
     this._deckOverlay.attach(this._map);
     setDeckOverlayHost(this._model, this._deckOverlay);
@@ -2134,6 +2136,7 @@ export class MapLibreAdapter implements IMapAdapter {
     if (orderIndex !== -1) {
       this._layerOrder.splice(orderIndex, 1);
     }
+    this._deckOverlay?.removeLayer(id);
     this._syncDeckOverlay();
   }
 
@@ -2151,6 +2154,7 @@ export class MapLibreAdapter implements IMapAdapter {
         return;
       }
       this._layerVisibility.set(id, layer.visible ?? true);
+      this._deckOverlay.updateLayer(id, layer);
       this._syncDeckOverlay();
       return;
     }

@@ -23,6 +23,9 @@ jest.mock(
   }),
   { virtual: true },
 );
+jest.mock('@deck.gl/mesh-layers', () => ({ ScenegraphLayer: class {} }), {
+  virtual: true,
+});
 jest.mock('geotiff', () => ({ Pool: class {}, fromUrl: jest.fn() }));
 jest.mock('ol/style/flat', () => ({}));
 jest.mock('@/src/tools', () => ({
@@ -93,6 +96,7 @@ function deckContext(
     geoJsonData: new Map(),
     arrowTables: new Map(),
     imageData: new Map(),
+    modelUrl: () => undefined,
     getSource: () =>
       ({
         type: 'PolygonSource',
