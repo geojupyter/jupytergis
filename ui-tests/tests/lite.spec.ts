@@ -7,6 +7,7 @@ import {
   mapKeyInCell,
   waitForMapReady,
 } from './utils/map';
+import { serveOpenStreetMapTiles } from './utils/tiles';
 
 test.use({ autoGoto: false });
 
@@ -85,40 +86,57 @@ test.describe('UI Test', () => {
     }
   });
 
-  test('Should open jgis.ipynb and execute it', async ({ browser }) => {
-    const context = await browser.newContext();
+  test('Should open jgis.ipynb and execute it', async ({ context }) => {
+    test.setTimeout(120_000);
     const page = await context.newPage();
+    page.on('pageerror', (error) => console.error(error));
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        console.error(message.text());
+      }
+    });
+    await serveOpenStreetMapTiles(page);
     await page.goto('lab/index.html?path=jgis.ipynb', {
       waitUntil: 'domcontentloaded',
     });
 
-    const Notebook = await page.waitForSelector('.jp-Notebook', {
-      state: 'visible',
+    const notebook = page.locator('.jp-NotebookPanel');
+    const kernelStatus = notebook.locator('.jp-Notebook-ExecutionIndicator');
+    await expect(
+      kernelStatus,
+      'Xeus Python kernel should be ready',
+    ).toHaveAttribute('data-status', 'idle', { timeout: 60_000 });
+
+    const cell = notebook.locator('.jp-CodeCell').first();
+    const editor = cell.locator('.cm-content');
+    await expect(editor).toContainText('GISDocument');
+    await editor.click();
+    await expect(cell).toHaveClass(/\bjp-mod-active\b/);
+    await notebook
+      .locator('[data-command="notebook:run-cell-and-select-next"]')
+      .click();
+
+    const outputErrors = cell
+      .locator('[data-mime-type="application/vnd.jupyter.stderr"]')
+      .filter({ hasText: /Traceback|Javascript Error:/ });
+    const jgisWidget = cell.locator('.jupytergis-notebook-widget');
+    await expect(jgisWidget.or(outputErrors).first()).toBeVisible({
+      timeout: 30_000,
     });
-    await Notebook.click();
-
-    await page.keyboard.press('Control+Enter');
-
-    await page.locator('.jp-InputArea-prompt >> text="[1]:"').first().waitFor();
-
-    const outputErrors = await page.$$('.jp-OutputArea-error');
-    expect(outputErrors.length).toBe(0);
-
-    const jgisWidget = page.locator('.jupytergis-notebook-widget').first();
-    await jgisWidget.waitFor({ state: 'visible' });
+    expect(await outputErrors.allTextContents()).toEqual([]);
+    await expect(kernelStatus).toHaveAttribute('data-status', 'idle');
 
     const map = await mapKeyInCell(jgisWidget);
     await waitForMapReady(page, map);
 
-    // The notebook builds its map through the Python API, so assert what it
-    // produced rather than comparing pixels.
+    // local.jGIS contains a radar image, a roads shapefile and a raster basemap.
     const layers = await getLayerSummary(page, map);
-    expect(layers.length).toBeGreaterThan(0);
-    for (const tiles of await getTileLoadStats(page, map)) {
-      expect(
-        tiles.loaded,
-        `tiles loaded for layer ${tiles.id}`,
-      ).toBeGreaterThan(0);
-    }
+    expect(layers).toHaveLength(3);
+    expect(
+      layers.find((layer) => layer.kind === 'vector')?.featureCount,
+    ).toBeGreaterThan(0);
+    const tiles = await getTileLoadStats(page, map);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].loaded).toBeGreaterThan(0);
   });
 });
