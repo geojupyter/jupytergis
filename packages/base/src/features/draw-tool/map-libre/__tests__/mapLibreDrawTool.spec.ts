@@ -18,6 +18,7 @@ import {
 jest.mock('terra-draw', () => ({
   TerraDraw: class {},
   TerraDrawCircleMode: class {},
+  TerraDrawFreehandMode: class {},
   TerraDrawLineStringMode: class {},
   TerraDrawPointMode: class {},
   TerraDrawPolygonMode: class {},
@@ -127,7 +128,13 @@ const circle: Feature = {
 
 describe('isDrawnMode', () => {
   it('accepts every drawable mode', () => {
-    for (const mode of ['point', 'linestring', 'polygon', 'circle']) {
+    for (const mode of [
+      'point',
+      'linestring',
+      'polygon',
+      'circle',
+      'freehand',
+    ]) {
       expect(isDrawnMode(mode)).toBe(true);
     }
   });
@@ -332,15 +339,19 @@ describe('polygonsForTerraDraw', () => {
   });
 });
 
-describe('circle features in the draw collection', () => {
+describe('circle and freehand features in the draw collection', () => {
   const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-  it('preserves circle mode when reloading the stored polygon', () => {
-    const stored = appendDrawnPolygon(empty, circle);
+  it.each(['circle', 'freehand'])(
+    'preserves %s mode when reloading the stored polygon',
+    (mode) => {
+      const feature = { ...circle, properties: { mode } };
+      const stored = appendDrawnPolygon(empty, feature);
 
-    expect(stored.features).toEqual([circle]);
-    expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe('circle');
-  });
+      expect(stored.features).toEqual([feature]);
+      expect(polygonsForTerraDraw(stored)[0].properties?.mode).toBe(mode);
+    },
+  );
 
   it('can be moved by replacing the geometry', () => {
     const moved: Feature = {

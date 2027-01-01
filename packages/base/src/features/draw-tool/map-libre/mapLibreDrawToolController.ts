@@ -14,6 +14,7 @@ import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import {
   TerraDraw,
   TerraDrawCircleMode,
+  TerraDrawFreehandMode,
   TerraDrawLineStringMode,
   TerraDrawPointMode,
   TerraDrawPolygonMode,
@@ -97,6 +98,7 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
         new TerraDrawLineStringMode(),
         new TerraDrawPolygonMode(),
         new TerraDrawCircleMode(),
+        new TerraDrawFreehandMode(),
         new TerraDrawSelectMode({
           flags: {
             point: {
@@ -125,6 +127,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
               },
             },
             circle: {
+              feature: {
+                draggable: true,
+              },
+            },
+            freehand: {
               feature: {
                 draggable: true,
               },
@@ -516,14 +523,11 @@ export class MapLibreDrawToolController implements IDrawToolAdapter {
       return;
     }
 
-    // Real points are in 'point' mode; helper points (vertices, midpoints).
-    // are in 'linestring' or 'polygon' mode.
-    const isPoint = mode === 'point' && feature.geometry.type === 'Point';
-    const isShape =
-      (mode === 'linestring' || mode === 'polygon' || mode === 'circle') &&
-      feature.geometry.type !== 'Point';
-
-    if (!isPoint && !isShape) {
+    // Vertex and midpoint helpers can share the mode of the shape they edit.
+    if (
+      !isDrawnMode(mode) ||
+      (mode === 'point') !== (feature.geometry.type === 'Point')
+    ) {
       return;
     }
 
