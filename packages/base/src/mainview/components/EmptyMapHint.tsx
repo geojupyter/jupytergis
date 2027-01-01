@@ -1,5 +1,6 @@
 import { IJupyterGISModel } from '@jupytergis/schema';
 import { CommandRegistry } from '@lumino/commands';
+import { BookOpenIcon, GlobeIcon, UploadIcon } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { CommandIDs } from '@/src/constants';
@@ -35,23 +36,38 @@ export function EmptyMapHint({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1/4 z-10 flex justify-center px-3">
-      <div className="pointer-events-auto flex flex-col items-center gap-3 rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg">
-        Drop a file here to add a layer
-        <div className="flex gap-2">
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-3 pb-[12vh] in-[.jgis-narrow]:pb-[30vh] in-[.jp-gis-dropTarget]:invisible">
+      <div className="pointer-events-auto flex flex-col items-center rounded-[8px] border border-dashed border-border bg-background p-5 text-center text-foreground">
+        <span className="mb-3 flex size-11 items-center justify-center rounded-full bg-muted">
+          <UploadIcon className="size-5" />
+        </span>
+        <div className="text-lg font-semibold">Drop a file to add a layer</div>
+        <div className="mt-1 text-xs text-muted-foreground">
+          GeoJSON, GeoTIFF, GeoParquet, GeoPackage, shapefile or image
+        </div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => void commands.execute(CommandIDs.addLayerFromUpload)}
+          >
+            <UploadIcon />
+            Upload Files…
+          </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => void commands.execute(CommandIDs.addLayerFromUrl)}
           >
+            <GlobeIcon />
             From URL…
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void commands.execute(CommandIDs.addLayerFromUpload)}
+            onClick={() => void commands.execute(CommandIDs.openLayerBrowser)}
           >
-            Upload Files…
+            <BookOpenIcon />
+            Browse Layers…
           </Button>
         </div>
       </div>
