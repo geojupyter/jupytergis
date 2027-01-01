@@ -716,6 +716,7 @@ class GISDocument(CommWidget):
         declutter: bool = False,
         symbology: SymbologyInput | None = None,
         zoom_to: bool = False,
+        projection: str | None = None,
     ):
         """Add a GeoJSON Layer to the document.
 
@@ -727,6 +728,7 @@ class GISDocument(CommWidget):
             already drawn on this layer. Off by default because it hides data.
         :param symbology: The symbology configuration to persist with the layer.
         :param zoom_to: When True, zoom the map to the layer once it is added.
+        :param projection: Source CRS of the GeoJSON coordinates. When omitted, GeoJSON defaults to EPSG:4326 or uses its declared CRS.
         """
         self._assert_is_ready()
 
@@ -759,6 +761,9 @@ class GISDocument(CommWidget):
         # Extract name from path if not provided
         if name is None and path is not None:
             name = _extract_layer_name(path)
+
+        if projection is not None:
+            parameters["projection"] = projection
 
         source = {
             "type": SourceType.GeoJSONSource,
