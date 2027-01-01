@@ -1078,7 +1078,6 @@ export class OpenLayersAdapter implements IMapAdapter {
       tracking: false,
       trackingOptions: {
         enableHighAccuracy: true,
-        timeout: 5000,
         maximumAge: Infinity,
       },
       projection: this._map.getView().getProjection(),

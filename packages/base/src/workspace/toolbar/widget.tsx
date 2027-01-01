@@ -21,7 +21,6 @@ import { CommandIDs } from '@/src/constants';
 import {
   helpIcon,
   pencilSolidIcon,
-  targetWithCenterIcon,
   terminalToolbarIcon,
 } from '@/src/shared/icons';
 import {
@@ -150,33 +149,14 @@ export class ToolbarWidget extends ReactiveToolbar {
 
       this.addItem('separator1', new Separator());
 
-      const geolocationDropdownMenu = new MenuSvg({
+      const geolocationButton = new CommandToolbarButton({
+        id: CommandIDs.toggleLocationIndicator,
+        label: '',
         commands: options.commands,
       });
-      geolocationDropdownMenu.addItem({
-        type: 'command',
-        command: CommandIDs.getGeolocation,
-      });
-      geolocationDropdownMenu.addItem({
-        type: 'command',
-        command: CommandIDs.toggleLocationIndicator,
-      });
 
-      const geolocationDropdownButton = new ToolbarButton({
-        icon: targetWithCenterIcon,
-        noFocusOnClick: false,
-        onClick: () => {
-          const bbox = geolocationDropdownButton.node.getBoundingClientRect();
-          geolocationDropdownMenu.open(bbox.x, bbox.bottom);
-        },
-      });
-
-      geolocationDropdownMenu.aboutToClose.connect(() => {
-        geolocationDropdownButton.pressed = false;
-      });
-
-      this.addItem('Geolocation', geolocationDropdownButton);
-      geolocationDropdownButton.node.dataset.testid = 'geolocation-button';
+      this.addItem('Geolocation', geolocationButton);
+      geolocationButton.node.dataset.testid = 'geolocation-button';
 
       const placeSearchButton = new CommandToolbarButton({
         id: CommandIDs.togglePlaceSearch,

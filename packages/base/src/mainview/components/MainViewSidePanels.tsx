@@ -8,6 +8,7 @@ import { IStateDB } from '@jupyterlab/statedb';
 import { CommandRegistry } from '@lumino/commands';
 import React from 'react';
 
+import { LocateButton } from '@/src/features/geolocation/LocateButton';
 import type { PatchGeoJSONFeatureAttributes } from '@/src/mainview/geoJsonFeaturePatch';
 import {
   AnnotationsRightPanel,
@@ -63,6 +64,10 @@ export function MainViewSidePanels({
         />
       ) : null}
       <FloatingPanelDock>
+        <LocateButton
+          model={model}
+          commands={commands}
+        />
         {annotationModel ? (
           <AnnotationsRightPanel
             model={model}

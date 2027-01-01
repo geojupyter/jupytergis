@@ -5,6 +5,7 @@ import { Accordion } from '../../shared/components/Accordion';
 export const FloatingPanelId = {
   Annotations: 'annotations',
   Identify: 'identify',
+  Locate: 'locate',
   STAC: 'stac',
 } as const;
 
