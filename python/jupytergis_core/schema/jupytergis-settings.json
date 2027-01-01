@@ -87,6 +87,12 @@
       "description": "Enable + / − zoom buttons on the map.",
       "default": false
     },
+    "zoomToLayer": {
+      "type": "boolean",
+      "title": "Zoom to New Layers",
+      "description": "Move the map to a layer when you add it.",
+      "default": false
+    },
     "useServerGdalProcessing": {
       "type": ["boolean", "null"],
       "title": "Use Server-Side GDAL for Processing",

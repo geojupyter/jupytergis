@@ -57,7 +57,7 @@ import { Coordinate } from 'ol/coordinate';
 import { linear } from 'ol/easing';
 import type { EventsKey } from 'ol/events';
 import { singleClick } from 'ol/events/condition';
-import { getCenter } from 'ol/extent';
+import { getArea, getCenter } from 'ol/extent';
 import { FeatureLike } from 'ol/Feature';
 import { GeoJSON, MVT } from 'ol/format';
 import FeatureFormat from 'ol/format/Feature';
@@ -3532,6 +3532,8 @@ export class OpenLayersAdapter implements IMapAdapter {
     this._map.getView().fit(extent, {
       size: this._map.getSize(),
       duration: options.duration ?? 500,
+      // A single point has no size, so it would zoom in as far as possible.
+      ...(getArea(extent) === 0 ? { maxZoom: 16 } : {}),
       ...(options.padding ? { padding: options.padding } : {}),
     });
   }
