@@ -38,7 +38,7 @@
     "build": "pnpm run build:tailwind && pnpm run build:gallery && tsc -b tsconfig.build.json && tsc-alias -p tsconfig.build.json && pnpm run cp:gdal",
     "build:tailwind": "tailwindcss -i ./style/tailwind.in.css -o ./style/tailwind.css",
     "build:gallery": "uv run --directory ../../scripts/layer_gallery python layer_gallery",
-    "cp:gdal": "cp ../../node_modules/gdal3.js/dist/package/gdal3WebAssembly.data lib && cp ../../node_modules/gdal3.js/dist/package/gdal3WebAssembly.wasm lib",
+    "cp:gdal": "cp ../../node_modules/gdal3.js/dist/package/gdal3WebAssembly.data lib && cp ../../node_modules/gdal3.js/dist/package/gdal3WebAssembly.wasm lib && cp ../../node_modules/gdal3.js/dist/package/gdal3.js lib",
     "build:prod": "pnpm run clean && pnpm run build",
     "build:dev": "pnpm run build:tailwind && tsc -b tsconfig.build.json && tsc-alias -p tsconfig.build.json && pnpm run cp:gdal",
     "clean": "rimraf tsconfig.tsbuildinfo tsconfig.build.tsbuildinfo",
