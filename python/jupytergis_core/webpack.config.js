@@ -76,6 +76,12 @@ module.exports = {
         test: /geotiff[\\/]dist-module[\\/]worker[\\/]create\.js$/,
         loader: path.resolve(__dirname, 'geotiff-worker-loader.js'),
       },
+      // Serve gdal3.js as a file so it can run in a worker.
+      {
+        test: /[\\/]gdal3\.js$/,
+        dependency: 'url',
+        type: 'asset/resource',
+      },
       {
         test: /\.wasm$/,
         include: /[\\/]parquet-wasm[\\/]/,
