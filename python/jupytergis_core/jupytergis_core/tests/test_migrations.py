@@ -1,10 +1,10 @@
 """Migration tests.
 
-Each version pair (from_v, to_v) is tested against all fixture files that
-exist in both ``test-fixtures/migrations/<from_v>/`` and
-``test-fixtures/migrations/<to_v>/``. The migrated output must be JSON-equal
-to the committed expected file — this is the shared source of truth across
-Python and JS.
+Each document in ``test-fixtures/migrations/before/``, whatever its schema
+version, is migrated to the latest version and must be JSON-equal to the file of
+the same name in ``test-fixtures/migrations/after/`` — the same source of truth
+as the JS migration tests. Expected files leave ``schemaVersion`` out, so that a
+schema bump does not change them.
 """
 
 import json
@@ -15,27 +15,13 @@ from unittest.mock import patch
 import pytest
 
 from jupytergis_core.migrations import migrate
+from jupytergis_core.schema import SCHEMA_VERSION
 
 FIXTURES_ROOT = (
     Path(__file__).parents[4] / "packages" / "schema" / "test-fixtures" / "migrations"
 )
 
-VERSION_PAIRS = [
-    ("v0.5.0", "v0.6.0"),
-    ("v0.6.0", "v0.7.0"),
-    ("v0.7.0", "v0.7.1"),
-]
-
-
-def _fixture_pairs(from_v: str, to_v: str) -> list[tuple[Path, Path]]:
-    from_dir = FIXTURES_ROOT / from_v
-    to_dir = FIXTURES_ROOT / to_v
-    if not from_dir.is_dir() or not to_dir.is_dir():
-        return []
-    names = {p.name for p in from_dir.glob("*.jGIS")} & {
-        p.name for p in to_dir.glob("*.jGIS")
-    }
-    return [(from_dir / n, to_dir / n) for n in sorted(names)]
+FIXTURES = sorted((FIXTURES_ROOT / "before").glob("*.jGIS"))
 
 
 class _FixedUUID:
@@ -45,19 +31,18 @@ class _FixedUUID:
         return "test-uuid"
 
 
-@pytest.mark.parametrize(
-    "from_path,to_path",
-    [
-        pytest.param(fp, tp, id=f"{pair[0]}->{pair[1]}/{fp.name}")
-        for pair in VERSION_PAIRS
-        for fp, tp in _fixture_pairs(*pair)
-    ],
-)
-def test_migration_fixture(from_path: Path, to_path: Path) -> None:
-    doc = json.loads(from_path.read_text())
-    expected = json.loads(to_path.read_text())
-    to_version = to_path.parent.name.lstrip("v")  # "v0.6.0" → "0.6.0"
+def test_has_fixtures() -> None:
+    assert FIXTURES
+
+
+@pytest.mark.parametrize("before", FIXTURES, ids=lambda path: path.name)
+def test_migrates_to_the_latest_version(before: Path) -> None:
+    doc = json.loads(before.read_text())
+    expected = json.loads((FIXTURES_ROOT / "after" / before.name).read_text())
+
     # Stub UUID so grammar migration fixtures contain deterministic rule ids.
     with patch.object(uuid, "uuid4", return_value=_FixedUUID()):
-        result = migrate(doc, to_version=to_version)
-    assert result == expected
+        migrated = migrate(doc)
+
+    assert migrated.pop("schemaVersion") == SCHEMA_VERSION
+    assert migrated == expected

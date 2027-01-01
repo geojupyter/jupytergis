@@ -6,7 +6,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "default": "0.7.4"
+      "default": "0.7.5"
     },
     "layers": {
       "$ref": "#/definitions/jGISLayers"
@@ -315,21 +315,35 @@
       "title": "IJGISComparison",
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode", "layers"],
-      "description": "Two layers compared in the map view instead of being stacked",
+      "required": ["mode", "left", "right"],
+      "description": "Layers compared in the map view instead of being stacked",
       "properties": {
         "mode": {
           "type": "string",
           "enum": ["swipe"]
         },
-        "layers": {
+        "left": {
           "type": "array",
-          "minItems": 2,
-          "maxItems": 2,
-          "description": "The compared layer ids; the second one is revealed on the right of the divider",
+          "minItems": 1,
+          "description": "The ids of the layers revealed on the left of the divider",
           "items": {
             "type": "string"
           }
+        },
+        "right": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The ids of the layers revealed on the right of the divider",
+          "items": {
+            "type": "string"
+          }
+        },
+        "position": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "The divider position, as a proportion of the map width from its left edge"
         }
       }
     },

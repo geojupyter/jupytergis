@@ -246,6 +246,61 @@ class TestLayerAndSourceObjects(TestDocument):
             _ = layer.nope
 
 
+class TestComparison(TestDocument):
+    RASTER_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+
+    def setup_method(self):
+        super().setup_method()
+        self.doc._is_ready = True
+        self.a = self.doc.add_raster_layer(self.RASTER_URL, name="a")
+        self.b = self.doc.add_raster_layer(self.RASTER_URL, name="b")
+        self.c = self.doc.add_raster_layer(self.RASTER_URL, name="c")
+
+    def test_not_comparing_by_default(self):
+        assert self.doc.comparison is None
+
+    def test_compare_two_layers(self):
+        self.doc.compare_layers(self.a, self.b._id, position=0.3)
+        assert self.doc.comparison == {
+            "mode": "swipe",
+            "left": [self.a._id],
+            "right": [self.b._id],
+            "position": 0.3,
+        }
+
+    def test_compare_several_layers_on_a_side(self):
+        self.doc.compare_layers([self.a, self.b], self.c)
+        assert self.doc.comparison["left"] == [self.a._id, self.b._id]
+        assert self.doc.comparison["right"] == [self.c._id]
+        assert self.doc.comparison["position"] == 0.5
+
+    def test_the_comparison_is_saved_in_the_document(self):
+        self.doc.compare_layers(self.a, self.b)
+        assert self.doc._to_dict()["options"]["comparison"]["left"] == [self.a._id]
+
+    def test_stop_comparing(self):
+        self.doc.compare_layers(self.a, self.b)
+        self.doc.stop_comparing()
+        assert self.doc.comparison is None
+        self.doc.stop_comparing()
+
+    def test_unknown_layer_raises(self):
+        with pytest.raises(KeyError):
+            self.doc.compare_layers(self.a, "missing")
+
+    def test_empty_side_raises(self):
+        with pytest.raises(ValueError, match="Both sides"):
+            self.doc.compare_layers([], self.b)
+
+    def test_layer_on_both_sides_raises(self):
+        with pytest.raises(ValueError, match="compared with itself"):
+            self.doc.compare_layers([self.a, self.b], self.a)
+
+    def test_position_out_of_range_raises(self):
+        with pytest.raises(ValueError, match="between 0 and 1"):
+            self.doc.compare_layers(self.a, self.b, position=1.5)
+
+
 class TestGrammarSymbologyBuilders:
     def test_single_list_of_mappings_is_single_layer(self):
         state = to_symbology_state(

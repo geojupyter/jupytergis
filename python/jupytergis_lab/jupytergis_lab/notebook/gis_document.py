@@ -509,6 +509,72 @@ class GISDocument(CommWidget):
             self._options["mapAdapter"] = value
 
     @property
+    def comparison(self) -> dict[str, Any] | None:
+        """The layers compared in the map view, or ``None`` when not comparing.
+
+        It is a dict holding the ``left`` and ``right`` lists of layer IDs, and
+        the divider ``position`` when one was saved.
+        """
+        comparison = self._options.get("comparison")
+        if comparison is None:
+            return None
+        return dict(comparison)
+
+    def compare_layers(
+        self,
+        left: str | JGISLayer | list[str | JGISLayer],
+        right: str | JGISLayer | list[str | JGISLayer],
+        position: float = 0.5,
+    ) -> None:
+        """Compare layers in the map view with a swipe divider.
+
+        The ``left`` layers are only drawn on the left of the divider, and the
+        ``right`` layers on its right. This replaces any ongoing comparison.
+
+        :param left: The layer, or layers, to show on the left of the divider,
+            or their IDs.
+        :param right: The layer, or layers, to show on the right of the
+            divider, or their IDs.
+        :param position: The divider position, as a proportion of the map width
+            from its left edge, between 0 and 1.
+        :raises KeyError: If a layer does not exist.
+        :raises ValueError: If a side is empty, if a layer is on both sides, or
+            if the position is not between 0 and 1.
+        """
+        self._assert_is_ready()
+
+        def layer_ids(side: Any) -> list[str]:
+            layers = side if isinstance(side, list | tuple) else [side]
+            ids = list(dict.fromkeys(_layer_id(layer) for layer in layers))
+            for layer_id in ids:
+                if layer_id not in self._layers:
+                    raise KeyError(f"No layer found with ID: {layer_id}")
+            return ids
+
+        left_ids = layer_ids(left)
+        right_ids = layer_ids(right)
+
+        if not left_ids or not right_ids:
+            raise ValueError("Both sides of the comparison need a layer")
+        if set(left_ids) & set(right_ids):
+            raise ValueError("A layer cannot be compared with itself")
+        if not 0 <= position <= 1:
+            raise ValueError(f"The position must be between 0 and 1, got {position}")
+
+        self._options["comparison"] = {
+            "mode": "swipe",
+            "left": left_ids,
+            "right": right_ids,
+            "position": position,
+        }
+
+    def stop_comparing(self) -> None:
+        """Stop comparing layers in the map view."""
+        self._assert_is_ready()
+        if "comparison" in self._options:
+            del self._options["comparison"]
+
+    @property
     def story(self) -> JGISStory | None:
         """Get the story map of the document, or ``None`` when it has no story."""
         for story_id, story in (self._stories.to_py() or {}).items():

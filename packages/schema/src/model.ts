@@ -1479,7 +1479,7 @@ export class JupyterGISModel implements IJupyterGISModel {
     return this.getOptions().comparison ?? undefined;
   }
 
-  /** Compare two layers in the map view, or stop comparing with `undefined`. */
+  /** Compare layers in the map view, or stop comparing with `undefined`. */
   setComparison(comparison: IJGISComparison | undefined): void {
     if (comparison) {
       this._sharedModel.setOption('comparison', comparison as IDict);

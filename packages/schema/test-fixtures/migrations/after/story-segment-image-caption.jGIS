@@ -1,6 +1,4 @@
 {
-  "annotations": {},
-  "presets": {},
   "layerTree": ["segment-id"],
   "layers": {
     "segment-id": {
@@ -9,17 +7,18 @@
         "content": {
           "contentMode": "map",
           "image": "",
-          "imageCaption": "Old caption",
           "markdown": "Body text",
+          "imageCaption": "Old caption",
           "panelWidth": "25%"
         },
-        "extent": [0, 0, 1, 1],
         "layerOverride": [],
         "transition": {
-          "time": 2.0,
+          "time": 2,
           "type": "smooth"
         },
-        "zoom": 4
+        "zoom": 4,
+        "latitude": 0.000004491576420496909,
+        "longitude": 0.000004491576420597607
       },
       "type": "StorySegmentLayer",
       "visible": true
@@ -34,6 +33,7 @@
     "projection": "EPSG:3857",
     "zoom": 4
   },
-  "schemaVersion": "0.6.0",
-  "sources": {}
+  "sources": {},
+  "annotations": {},
+  "presets": {}
 }

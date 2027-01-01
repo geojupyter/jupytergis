@@ -3039,15 +3039,15 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   /**
-   * Clip the first compared layer to the left of a vertical divider and the
-   * second to the right.
+   * Clip the compared layers to their side of a vertical divider.
    *
    * MapLibre draws every layer into one canvas, so each compared layer is
    * wrapped in scissor layers instead.
    */
   setLayerComparison(comparison: IMapLayerComparison | null): void {
     const layersChanged =
-      comparison?.layers.join() !== this._comparison?.layers.join();
+      comparison?.left.join() !== this._comparison?.left.join() ||
+      comparison?.right.join() !== this._comparison?.right.join();
     this._comparison = comparison;
     if (layersChanged) {
       this._placeComparisonClips();
@@ -3056,25 +3056,36 @@ export class MapLibreAdapter implements IMapAdapter {
   }
 
   private _placeComparisonClips(): void {
-    for (const side of ['left', 'right']) {
-      for (const part of ['start', 'end', 'reset']) {
-        if (this._map.getLayer(`jgis-${side}-clip-${part}`)) {
-          this._map.removeLayer(`jgis-${side}-clip-${part}`);
-        }
+    for (const clipId of this._comparisonClipIds) {
+      if (this._map.getLayer(clipId)) {
+        this._map.removeLayer(clipId);
       }
     }
+    this._comparisonClipIds = [];
 
-    this._comparison?.layers.forEach((layerId, index) => {
+    const comparison = this._comparison;
+    if (!comparison) {
+      return;
+    }
+
+    const sides = [
+      ...comparison.left.map((layerId) => ({ layerId, isLeft: true })),
+      ...comparison.right.map((layerId) => ({ layerId, isLeft: false })),
+    ];
+
+    // Layers of one side are not always next to each other, so each compared
+    // layer gets its own scissor layers.
+    for (const { layerId, isLeft } of sides) {
       const order = this._map.getLayersOrder();
       const positions = (this._layerSubIds.get(layerId) ?? [])
         .map((subId) => order.indexOf(subId))
         .filter((position) => position >= 0);
       if (!positions.length) {
-        return;
+        continue;
       }
 
-      const side = index === 0 ? 'left' : 'right';
-      const start = scissorLayer(`jgis-${side}-clip-start`, (gl) => {
+      const clipId = `jgis-clip-${layerId}`;
+      const start = scissorLayer(`${clipId}-start`, (gl) => {
         // Terrain draws layers into tile textures first, where the box would
         // cut them in the wrong place.
         if (this._map.getTerrain()) {
@@ -3085,11 +3096,11 @@ export class MapLibreAdapter implements IMapAdapter {
         const split = Math.round(
           Math.min(1, Math.max(0, position)) * gl.drawingBufferWidth,
         );
-        return index === 0
+        return isLeft
           ? [0, 0, split, gl.drawingBufferHeight]
           : [split, 0, gl.drawingBufferWidth - split, gl.drawingBufferHeight];
       });
-      const end = scissorLayer(`jgis-${side}-clip-end`, () => null);
+      const end = scissorLayer(`${clipId}-end`, () => null);
       const above = order[Math.max(...positions) + 1];
 
       this._map.addLayer(start, order[Math.min(...positions)]);
@@ -3106,13 +3117,19 @@ export class MapLibreAdapter implements IMapAdapter {
       }
       this._map.addLayer(
         {
-          id: `jgis-${side}-clip-reset`,
+          id: `${clipId}-reset`,
           type: 'line',
           source: 'jgis-clip-reset',
         },
         above,
       );
-    });
+
+      this._comparisonClipIds.push(
+        `${clipId}-start`,
+        `${clipId}-end`,
+        `${clipId}-reset`,
+      );
+    }
   }
 
   handleLocationIndicatorToggled(uiState: IJGISUIState): void {
@@ -3387,6 +3404,7 @@ export class MapLibreAdapter implements IMapAdapter {
   private _layerSubIds = new Map<string, string[]>();
   private _layerOrder: string[] = [];
   private _comparison: IMapLayerComparison | null = null;
+  private _comparisonClipIds: string[] = [];
   private _pendingZoomLayerId: string | null = null;
   private _warnedOnce = new Set<string>();
   private _callbacks?: IMapAdapterOptions['callbacks'];

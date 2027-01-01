@@ -80,24 +80,30 @@ const STEPS: IMigrationStep[] = [
 
 ### 6. Add fixtures and tests
 
-Fixtures live in `packages/schema/test-fixtures/migrations/`. Each version
-directory holds `.jGIS` files; a migration step is tested for every file
-that exists in both the `from` and `to` directories.
+Fixtures live in `packages/schema/test-fixtures/migrations/`. Every document
+in `before/`, whatever its `schemaVersion`, is migrated to the latest version
+by every step that applies to it, and must match the file of the same name in
+`after/`. Expected files leave `schemaVersion` out, so a schema bump does not
+change them; the tests check it separately.
 
-1. Create `packages/schema/test-fixtures/migrations/v0.6.0/<fixture>.jGIS`
-   with a document in the old format (the input).
+1. Create `packages/schema/test-fixtures/migrations/before/<fixture>.jGIS`
+   with a document in the old format, with its `schemaVersion`.
 2. Run the Python migration to generate the expected output:
    ```bash
    python3 -c "
    import json
    from jupytergis_core.migrations import migrate
-   doc = json.load(open('packages/schema/test-fixtures/migrations/v0.6.0/<fixture>.jGIS'))
-   print(json.dumps(migrate(doc), indent=2, sort_keys=True))
+   doc = migrate(json.load(open('packages/schema/test-fixtures/migrations/before/<fixture>.jGIS')))
+   del doc['schemaVersion']
+   print(json.dumps(doc, indent=2))
    "
    ```
-3. Save the output as
-   `packages/schema/test-fixtures/migrations/v0.7.0/<fixture>.jGIS`.
-4. Verify both test suites pass:
+3. Check the output, and save it as
+   `packages/schema/test-fixtures/migrations/after/<fixture>.jGIS`.
+4. If your step changes documents that existing fixtures cover, update their
+   `after/` files too, after checking that the difference is what your step
+   should do.
+5. Verify both test suites pass:
    ```bash
    pytest python/jupytergis_core/jupytergis_core/tests/test_migrations.py -v
    pnpm exec lerna run test --scope @jupytergis/base
@@ -112,7 +118,6 @@ that exists in both the `from` and `to` directories.
 - **Both Python and JS steps must produce identical output** for the same
   input. The committed fixture files are the shared source of truth — if the
   two implementations diverge, one of the test suites will fail.
-- **A fixture file has an independent lifecycle.** Add it to a version
-  directory when a new case appears; omit it from a later directory when it
-  is no longer relevant. A step is only tested for files present in both the
-  `from` and `to` directories.
+- **Fixtures are always migrated to the latest version.** Keep a `before/`
+  file at the version it was written in: it keeps testing every step from
+  that version on.

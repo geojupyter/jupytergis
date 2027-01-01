@@ -12,6 +12,7 @@ import { migrate as migrateV0_6ToV0_7 } from './v0_6_to_v0_7';
 import { migrate as migrateV0_7_0ToV0_7_1 } from './v0_7_0_to_v0_7_1';
 import { migrate as migrateV0_7_2ToV0_7_3 } from './v0_7_2_to_v0_7_3';
 import { migrate as migrateV0_7_3ToV0_7_4 } from './v0_7_3_to_v0_7_4';
+import { migrate as migrateV0_7_4ToV0_7_5 } from './v0_7_4_to_v0_7_5';
 
 interface IMigrationStep {
   from: string;
@@ -26,6 +27,7 @@ const STEPS: IMigrationStep[] = [
   { from: '0.7.1', to: '0.7.2', migrate: (doc) => doc },
   { from: '0.7.2', to: '0.7.3', migrate: migrateV0_7_2ToV0_7_3 },
   { from: '0.7.3', to: '0.7.4', migrate: migrateV0_7_3ToV0_7_4 },
+  { from: '0.7.4', to: '0.7.5', migrate: migrateV0_7_4ToV0_7_5 },
 ];
 
 const DEFAULT_OVERLAY_CONTENT_WIDTH = '100%';
