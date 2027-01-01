@@ -21,6 +21,23 @@ from .processing import (
     run_gdal_url_with_cutline,
 )
 
+DEFAULT_ALLOWED_HOSTS = {
+    "data.worldpop.org",
+    "dsl.richmond.edu",
+    "gdh-portal-prod.cnes.fr",
+    "geodata.ucdavis.edu",
+    "geodes-portal.cnes.fr",
+    "geodes.cnes.fr",
+    "heatmap-external-a.strava.com",
+    "hydroweb.next.theia-land.fr",
+    "identity.dataspace.copernicus.eu",
+    "login.microsoftonline.com",
+    "openeo.dataspace.copernicus.eu",
+    "s2downloads.eox.at",
+    "tile.waymarkedtrails.org",
+    "tileserver.memomaps.de",
+}
+
 
 @dataclass
 class ProxyConfig:
@@ -33,6 +50,7 @@ class ProxyConfig:
     rate_limit_window: int
     cors_origin: str
     exempt_domains: str | set[str]
+    allowed_hosts: set[str]
 
 
 def load_config() -> ProxyConfig:
@@ -52,11 +70,25 @@ def load_config() -> ProxyConfig:
                 "https://geodes-portal.cnes.fr/api/stac/",
             },
         ),
+        allowed_hosts=DEFAULT_ALLOWED_HOSTS
+        | {
+            host.strip().lower()
+            for host in os.environ.get("JGIS_PROXY_ALLOWED_HOSTS", "").split(",")
+            if host.strip()
+        },
     )
 
 
 # Configure logging
 logger = logging.getLogger(__name__)
+
+
+def _is_allowed_host(handler: APIHandler, host: str | None) -> bool:
+    """Tell if the proxy can reach a host, by default or because a user allowed it."""
+    if host in load_config().allowed_hosts:
+        return True
+    config = handler.config_manager.get("jupytergis")
+    return config.get("proxy_allowed_hosts", {}).get(host, False)
 
 
 class ProxyError(Exception):
@@ -235,6 +267,12 @@ class ProxyHandler(APIHandler):
         if parsed.scheme not in ("http", "https"):
             raise ValidationError("Invalid protocol")
 
+        if not _is_allowed_host(self, parsed.hostname):
+            raise ValidationError(
+                f"The proxy is not allowed to reach {parsed.hostname}. "
+                "Add it to JGIS_PROXY_ALLOWED_HOSTS and restart the server.",
+            )
+
         return url
 
     async def _validate_body(self, method: str) -> str | None:
@@ -378,6 +416,30 @@ class ProxyHandler(APIHandler):
                 },
             ),
         )
+
+
+class ProxyHostHandler(APIHandler):
+    """Tell if the proxy can reach the host of a URL, and allow it on POST."""
+
+    @tornado.web.authenticated
+    def get(self) -> None:
+        host = self._get_host()
+        self.finish(json.dumps({"host": host, "allowed": _is_allowed_host(self, host)}))
+
+    @tornado.web.authenticated
+    def post(self) -> None:
+        host = self._get_host()
+        self.config_manager.update(
+            "jupytergis",
+            {"proxy_allowed_hosts": {host: True}},
+        )
+        self.finish(json.dumps({"host": host, "allowed": True}))
+
+    def _get_host(self) -> str:
+        host = urlparse(self.get_argument("url")).hostname
+        if not host:
+            raise tornado.web.HTTPError(400, "Invalid URL")
+        return host
 
 
 class ProcessingHandler(APIHandler):
@@ -719,6 +781,7 @@ def setup_handlers(web_app: Any) -> None:
 
     handlers = [
         (proxy_route, ProxyHandler),
+        (url_path_join(proxy_route, "host"), ProxyHostHandler),
         (processing_route, ProcessingHandler),
         (tiles_route, TipgTilesHandler),
         (feature_store_check_route, FeatureStoreCheckHandler),

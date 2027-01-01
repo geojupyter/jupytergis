@@ -1,7 +1,8 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
+import { Dialog, Notification, showDialog } from '@jupyterlab/apputils';
 import { PageConfig, URLExt } from '@jupyterlab/coreutils';
 
-import { isJupyterLite } from '@/src/tools';
+import { isJupyterLite, requestAPI } from '@/src/tools';
 
 export const INTERNAL_PROXY_BASE = '/jupytergis_core/proxy';
 
@@ -95,6 +96,84 @@ async function probeCorsMode(url: string): Promise<CorsMode | undefined> {
   }
 }
 
+interface IProxyHost {
+  host: string;
+  allowed: boolean;
+}
+
+const proxyHosts = new Map<string, Promise<IProxyHost>>();
+
+async function askToAllowHost(host: string): Promise<boolean> {
+  const message = `JupyterGIS needs to load data from ${host} through your Jupyter server. Only allow sites you trust.`;
+
+  // JupyterLab shows one dialog at a time: a second one would wait for the
+  // open one to close, which may itself be waiting for this answer.
+  if (Dialog.tracker.size > 0) {
+    return new Promise((resolve) => {
+      const id = Notification.warning(message, {
+        autoClose: false,
+        actions: [
+          { label: 'Block', callback: () => resolve(false) },
+          {
+            label: 'Allow',
+            callback: () => resolve(true),
+            displayType: 'accent',
+          },
+        ],
+      });
+      const onChanged = (
+        _: unknown,
+        { type, notification }: Notification.IChange,
+      ) => {
+        if (type === 'removed' && notification.id === id) {
+          Notification.manager.changed.disconnect(onChanged);
+          resolve(false);
+        }
+      };
+      Notification.manager.changed.connect(onChanged);
+    });
+  }
+
+  const result = await showDialog({
+    title: `Allow ${host}?`,
+    body: message,
+    buttons: [
+      Dialog.cancelButton({ label: 'Block' }),
+      Dialog.okButton({ label: 'Allow' }),
+    ],
+  });
+  return result.button.accept;
+}
+
+async function checkProxyHost(url: string): Promise<IProxyHost> {
+  const endpoint = `${INTERNAL_PROXY_BASE}/host?url=${encodeURIComponent(url)}`;
+  const { host, allowed } = await requestAPI<IProxyHost>(endpoint);
+  if (allowed || !(await askToAllowHost(host))) {
+    return { host, allowed };
+  }
+  return requestAPI<IProxyHost>(endpoint, { method: 'POST' });
+}
+
+/**
+ * Makes sure our own proxy can reach the server of a URL, asking the user once
+ * per server when it is not allowed yet. Throws when the user blocks it.
+ */
+async function ensureProxyHost(url: string, origin: string): Promise<void> {
+  let check = proxyHosts.get(origin);
+  if (!check) {
+    check = checkProxyHost(url);
+    proxyHosts.set(origin, check);
+    check.catch(() => proxyHosts.delete(origin));
+  }
+
+  const { host, allowed } = await check;
+  if (!allowed) {
+    throw new Error(
+      `You blocked ${host}, so its data cannot be loaded. Reload the page to be asked again.`,
+    );
+  }
+}
+
 /**
  * Builds the URL a request should go to, through the CORS proxy or not.
  *
@@ -104,6 +183,8 @@ async function probeCorsMode(url: string): Promise<CorsMode | undefined> {
  * it, it goes through the proxy. The answer is kept in IndexedDB per domain.
  * Requests that carry HTTP headers always use the proxy, since only the proxy
  * forwards them.
+ *
+ * Throws when the request needs our own proxy and the user blocked the server.
  *
  * @param url - the URL about to be requested.
  * @param model - the JupyterGIS model, to read the proxy setting from.
@@ -158,6 +239,10 @@ export async function maybeProxied(
     if ((await mode) === 'direct') {
       return url;
     }
+  }
+
+  if (proxyBase.endsWith(INTERNAL_PROXY_BASE)) {
+    await ensureProxyHost(url, origin);
   }
 
   const headersParam = hasHeaders

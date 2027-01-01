@@ -174,7 +174,13 @@ export function useStacCatalogQuery({
       setIsLoadingCollections(false);
     };
 
-    void fetchCollections();
+    fetchCollections().catch((error) => {
+      if (cancelled) {
+        return;
+      }
+      setCollectionsError(error.message);
+      setIsLoadingCollections(false);
+    });
 
     return () => {
       cancelled = true;
