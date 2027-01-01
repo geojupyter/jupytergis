@@ -276,9 +276,6 @@ importers:
       '@jupyter/collaboration':
         specifier: ^5.0.4
         version: 5.0.4
-      '@jupyter/react-components':
-        specifier: ^0.16.6
-        version: 0.16.7
       '@jupyter/ydoc':
         specifier: ^2.0.0 || ^3.0.0 || ^4.0.0
         version: 4.2.1
@@ -1907,14 +1904,8 @@ packages:
   '@jupyter/collaborative-drive@5.0.4':
     resolution: {integrity: sha512-QCkRMzAf7GRWFW2+lKNx83kkPUeT1CmWeUArNPU4c9tvGVT/9HDgQjBbGwDm04OsCW9eTwxs5p5f9agTEnkDQw==}
 
-  '@jupyter/react-components@0.16.7':
-    resolution: {integrity: sha512-BKIPkJ9V011uhtdq1xBOu2M3up59CqsRbDS4aq8XhnHR4pwqfRV6k6irE5YBOETCoIwWZZ5RZO+cJcZ3DcsT5A==}
-
   '@jupyter/react-components@0.17.1':
     resolution: {integrity: sha512-ZbXUnCUu4lhQDzxklac++P3LkqKkovb7NSoMOFEU2r+v+GZyhR/rOo6DP0IC/DauhtYjbrTodvGvqgWPoLCXjQ==}
-
-  '@jupyter/web-components@0.16.7':
-    resolution: {integrity: sha512-1a8awgvvP9J9pCV5vBRuQxdBk29764qiMJsJYEndrWH3cB/FlaO+sZIBm4OTf56Eqdgl8R3/ZSLM1+3mgXOkPg==}
 
   '@jupyter/web-components@0.17.1':
     resolution: {integrity: sha512-f+cJGGkfhQ7Y0dk3BntllEiLHsyY3abrTZuWg3eDiLKkm/B5pjboIPKMklv37XJOmVD7xd3YiT9g8G8/yoCwnQ==}
@@ -11754,22 +11745,10 @@ snapshots:
       - react
       - utf-8-validate
 
-  '@jupyter/react-components@0.16.7':
-    dependencies:
-      '@jupyter/web-components': 0.16.7
-      react: 18.3.1
-
   '@jupyter/react-components@0.17.1':
     dependencies:
       '@jupyter/web-components': 0.17.1
       react: 18.3.1
-
-  '@jupyter/web-components@0.16.7':
-    dependencies:
-      '@microsoft/fast-colors': 5.3.1
-      '@microsoft/fast-element': 1.14.0
-      '@microsoft/fast-foundation': 2.50.0
-      '@microsoft/fast-web-utilities': 5.4.1
 
   '@jupyter/web-components@0.17.1':
     dependencies:
