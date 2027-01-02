@@ -31,6 +31,7 @@ import React, {
   MouseEvent as ReactMouseEvent,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -56,7 +57,6 @@ import { SYMBOLOGY_VALID_LAYER_TYPES } from '@/src/types';
 import { ILeftPanelClickHandlerParams } from '@/src/workspace/panels/leftpanel';
 
 import { rasterSubMenu, vectorSubMenu } from '../../menus';
-import { moveItem } from '../layerTree';
 import { LayerDropTarget, startLayerDrag } from '../layerTreeDrag';
 import { LayerSymbol } from './layerSymbol';
 import { getSymbologyColors, LegendItem } from './legendItem';
@@ -70,7 +70,7 @@ const LAYER_ITEM_CLASS = 'jp-gis-layerItem';
 const LAYER_CLASS = 'jp-gis-layer';
 const LAYER_TITLE_CLASS = 'jp-gis-layerTitle';
 const LAYER_ICON_CLASS = 'jp-gis-layerIcon';
-const LAYER_TEXT_CLASS = 'jp-gis-layerText data-jgis-keybinding';
+const LAYER_TEXT_CLASS = 'jp-gis-layerText';
 const LAYER_SLIDE_NUMBER_CLASS = 'jp-gis-layerSlideNumber';
 const LAYER_OPACITY_SLIDER_CLASS = 'jp-gis-layerOpacitySlider';
 const LAYER_DETAILS_CLASS = 'jp-gis-layerDetails';
@@ -413,6 +413,7 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
     props.layerTree || [],
   );
   const [openLayerId, setOpenLayerId] = useState<string>();
+  const treeRef = useRef<HTMLDivElement>(null);
 
   const notifyCommands = () => {
     // Notify commands that need updating
@@ -512,6 +513,37 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
     setOpenLayerId((open) => (open === layerId ? undefined : layerId));
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.altKey ||
+      e.target instanceof HTMLInputElement
+    ) {
+      return;
+    }
+    e.preventDefault();
+    e.currentTarget.focus({ preventScroll: true });
+
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>(`.${LAYER_ITEM_CLASS}`),
+    );
+    const index = items.findIndex((item) =>
+      isSelected(item.dataset.id ?? '', model),
+    );
+    const next = items[e.key === 'ArrowUp' ? index - 1 : index + 1];
+    if (!next?.dataset.id) {
+      return;
+    }
+
+    const type = next.classList.contains(LAYER_GROUP_CLASS) ? 'group' : 'layer';
+    model.selected = { [next.dataset.id]: { type } };
+    notifyCommands();
+    next.firstElementChild?.scrollIntoView({ block: 'nearest' });
+  };
+
   // Update layerTree when prop changes
   useEffect(() => {
     if (props.layerTree) {
@@ -519,9 +551,22 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
     }
   }, [props.layerTree]);
 
+  // Keep the selected row in view when the keyboard moves it
+  useEffect(() => {
+    if (treeRef.current === document.activeElement) {
+      treeRef.current
+        ?.querySelector('.jp-mod-selected')
+        ?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [layerTree]);
+
   return (
     <div
+      ref={treeRef}
       id="jp-gis-layer-tree"
+      className="data-jgis-keybinding"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
       onPointerDown={(e) =>
         startLayerDrag(e.nativeEvent, e.currentTarget, onLayerDrop)
       }
@@ -555,46 +600,15 @@ export const LayersBodyComponent: React.FC<IBodyProps> = (props) => {
   );
 };
 
-/**
- * Handle to reorder a layer or group, by dragging it or with the arrow keys.
- */
-const DragHandle: React.FC<{
-  itemId: string;
-  name: string;
-  gisModel: IJupyterGISModel | undefined;
-}> = ({ itemId, name, gisModel }) => {
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (!gisModel || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-
-    const tree = e.currentTarget.closest('#jp-gis-layer-tree');
-    moveItem(gisModel, itemId, e.key === 'ArrowUp' ? 'up' : 'down');
-    // Moving the row in the DOM drops the focus.
-    requestAnimationFrame(() => {
-      tree
-        ?.querySelector<HTMLElement>(
-          `[data-id="${CSS.escape(itemId)}"] .${LAYER_DRAG_HANDLE_CLASS}`,
-        )
-        ?.focus();
-    });
-  };
-
-  return (
-    <button
-      type="button"
-      className={LAYER_DRAG_HANDLE_CLASS}
-      title="Drag to reorder"
-      aria-label={`Reorder ${name}, with the arrow keys`}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={handleKeyDown}
-    >
-      <FontAwesomeIcon icon={faGripVertical} />
-    </button>
-  );
-};
+const DragHandle: React.FC = () => (
+  <span
+    className={LAYER_DRAG_HANDLE_CLASS}
+    title="Drag to reorder"
+    onClick={(e) => e.stopPropagation()}
+  >
+    <FontAwesomeIcon icon={faGripVertical} />
+  </span>
+);
 
 function getGroupLayerIds(group: IJGISLayerGroup): string[] {
   return group.layers.flatMap((item) =>
@@ -778,11 +792,7 @@ const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
         onContextMenu={handleRightClick}
         className={`${LAYER_GROUP_HEADER_CLASS}${selected ? ' jp-mod-selected' : ''}`}
       >
-        <DragHandle
-          itemId={name}
-          name={name}
-          gisModel={gisModel}
-        />
+        <DragHandle />
         {LabIcon.resolveReact({
           icon: caretDownIcon,
           className: `${LAYER_GROUP_COLLAPSER_CLASS}${open ? ' jp-mod-expanded' : ''}`,
@@ -811,7 +821,6 @@ const LayerGroupComponent: React.FC<ILayerGroupProps> = (props) => {
           <span
             id={id}
             className={LAYER_TEXT_CLASS}
-            tabIndex={-2}
           >
             {name}
           </span>
@@ -1157,11 +1166,7 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
         style={loadError ? { opacity: 0.5 } : undefined}
         title={loadError ? `Not shown on this map. ${loadError}` : undefined}
       >
-        <DragHandle
-          itemId={layerId}
-          name={name}
-          gisModel={gisModel}
-        />
+        <DragHandle />
 
         {icons.has(iconKey) && symbologyColors.fill.length < 2 ? (
           LabIcon.resolveReact({
@@ -1210,7 +1215,6 @@ const LayerComponent: React.FC<ILayerProps> = (props) => {
           <span
             id={id}
             className={LAYER_TEXT_CLASS}
-            tabIndex={-2}
           >
             {name}
           </span>

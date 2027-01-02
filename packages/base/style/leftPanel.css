@@ -15,6 +15,17 @@
   user-select: none;
 }
 
+#jp-gis-layer-tree:focus-visible:has(.jp-mod-selected) {
+  outline: none;
+}
+
+#jp-gis-layer-tree:focus-visible
+  .jp-gis-layer.jp-mod-selected
+  > .jp-gis-layerTitle,
+#jp-gis-layer-tree:focus-visible .jp-gis-layerGroupHeader.jp-mod-selected {
+  box-shadow: inset 0 0 0 1px var(--jp-brand-color1);
+}
+
 .jp-gis-layerTitle,
 .jp-gis-layerGroupHeader {
   display: flex;
@@ -52,18 +63,20 @@
   padding: 0;
 }
 
-.jp-gis-layerTitle .jp-gis-layerDragHandle,
-.jp-gis-layerGroupHeader .jp-gis-layerDragHandle {
+.jp-gis-layerDragHandle {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  flex-shrink: 0;
   width: 12px;
-  border: none;
-  background: none;
   color: var(--jp-ui-font-color3);
   cursor: grab;
   touch-action: none;
 }
 
 @media (hover: hover) {
-  .jp-gis-layerDragHandle:not(:focus-visible) {
+  .jp-gis-layerDragHandle {
     opacity: 0;
   }
 
@@ -81,10 +94,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.jp-gis-layerText:focus {
-  outline: none;
 }
 
 .jp-gis-layerIcon {
@@ -314,8 +323,7 @@ li .lm-Menu-itemLabel {
     height: 24px;
   }
 
-  .jp-gis-layerTitle .jp-gis-layerDragHandle,
-  .jp-gis-layerGroupHeader .jp-gis-layerDragHandle {
+  .jp-gis-layerDragHandle {
     width: 32px;
   }
 

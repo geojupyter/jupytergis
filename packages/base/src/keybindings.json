@@ -40,6 +40,16 @@
     "selector": ".data-jgis-keybinding"
   },
   {
+    "command": "jupytergis:moveSelectedUp",
+    "keys": ["Accel Shift ArrowUp"],
+    "selector": "#jp-gis-layer-tree"
+  },
+  {
+    "command": "jupytergis:moveSelectedDown",
+    "keys": ["Accel Shift ArrowDown"],
+    "selector": "#jp-gis-layer-tree"
+  },
+  {
     "command": "jupytergis:drawFeaturesOnSelectedLayer",
     "keys": ["Accel Shift D"],
     "selector": ".data-jgis-keybinding"

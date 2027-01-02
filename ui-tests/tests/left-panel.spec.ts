@@ -166,7 +166,7 @@ test.describe('#layerPanel', () => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
       // The row follows the document, so undo turns it back off.
-      await layerTree.getByText('Regions France').focus();
+      await layerTree.focus();
       await page.keyboard.press('ControlOrMeta+z');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     });
