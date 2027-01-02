@@ -1,9 +1,7 @@
-import {
-  IJGISLayerItem,
-  IJGISLayerTree,
-  IJupyterGISModel,
-} from '@jupytergis/schema';
+import { IJGISLayerTree, IJupyterGISModel } from '@jupytergis/schema';
 import * as React from 'react';
+
+import { getDisplayedLayerTree } from '../layerTree';
 
 /**
  * Subscribes to the model's layer tree and returns a display tree that excludes
@@ -50,32 +48,10 @@ export function useLayerTree(model: IJupyterGISModel): {
     };
   }, [model]);
 
-  const layerTree = React.useMemo(() => {
-    const layers: IJGISLayerTree = [];
-
-    const processLayer = (layer: IJGISLayerItem): IJGISLayerItem | null => {
-      if (typeof layer === 'string') {
-        const layerData = model.getLayer(layer);
-        return layerData?.type === 'StorySegmentLayer' ? null : layer;
-      }
-
-      const groupLayers = layer.layers
-        .map(processLayer)
-        .filter((item): item is IJGISLayerItem => item !== null);
-
-      return groupLayers.length > 0 ? { ...layer, layers: groupLayers } : null;
-    };
-
-    for (const item of rawLayerTree) {
-      const layer = processLayer(item);
-      if (layer !== null) {
-        layers.push(layer);
-      }
-    }
-
-    layers.reverse();
-    return layers;
-  }, [model, rawLayerTree]);
+  const layerTree = React.useMemo(
+    () => getDisplayedLayerTree(model, rawLayerTree).reverse(),
+    [model, rawLayerTree],
+  );
 
   return { layerTree };
 }

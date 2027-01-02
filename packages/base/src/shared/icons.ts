@@ -17,6 +17,9 @@ import geolocationSvgStr from '../../style/icons/geolocation.svg';
 import geoPackageSvgStr from '../../style/icons/geopackage.svg';
 import helpSvgStr from '../../style/icons/help.svg';
 import infoSvgStr from '../../style/icons/info-solid.svg';
+import layerBasemapSvgStr from '../../style/icons/layer_basemap.svg';
+import layerImageSvgStr from '../../style/icons/layer_image.svg';
+import layerTerrainSvgStr from '../../style/icons/layer_terrain.svg';
 import logoSvgStr from '../../style/icons/logo.svg';
 import logoMiniSvgStr from '../../style/icons/logo_mini.svg';
 import logoMiniAlternativeSvgStr from '../../style/icons/logo_mini_alternative.svg';
@@ -52,6 +55,21 @@ export const logoMiniAlternativeIcon = new LabIcon({
 export const rasterIcon = new LabIcon({
   name: 'jupytergis::raster',
   svgstr: rasterSvgStr,
+});
+
+export const layerBasemapIcon = new LabIcon({
+  name: 'jupytergis::layerBasemap',
+  svgstr: layerBasemapSvgStr,
+});
+
+export const layerTerrainIcon = new LabIcon({
+  name: 'jupytergis::layerTerrain',
+  svgstr: layerTerrainSvgStr,
+});
+
+export const layerImageIcon = new LabIcon({
+  name: 'jupytergis::layerImage',
+  svgstr: layerImageSvgStr,
 });
 
 export const visibilityIcon = new LabIcon({

@@ -337,8 +337,40 @@
 }
 
 .jgis-left-panel-container {
+  flex-direction: column;
   width: 250px;
+  max-height: calc(100% - 20px);
   left: 0;
+  margin: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.3);
+}
+
+.jgis-left-panel-container .jgis-panel-tabs {
+  min-height: 0;
+}
+
+.jgis-left-panel-container [data-slot='tabs-content'] {
+  min-height: 0;
+  padding: 0 0 10px;
+  overflow-y: auto;
+}
+
+.jgis-left-panel-container [data-slot='tabs-list'] {
+  flex-shrink: 0;
+  justify-content: flex-start;
+  padding: 4px 14px;
+}
+
+.jgis-left-panel-container .jgis-underline-indicator {
+  font-size: calc(var(--jp-ui-font-size1) * 1.1);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.jgis-left-panel-container .jgis-underline-indicator::after {
+  display: none;
 }
 
 /* Right-edge drag handle used to widen the left panel (see leftpanel.tsx). */
@@ -374,7 +406,10 @@
   left: 0;
   right: 0;
   z-index: 1000;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: var(--jp-layout-color1);
+  box-shadow: 0 -3px 14px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
   height: 30vh;
@@ -427,6 +462,7 @@
   [data-slot='tabs-list'] {
   cursor: ns-resize;
   justify-content: flex-start;
+  padding: 0 14px;
   touch-action: pan-x;
   scrollbar-width: thin;
   scrollbar-color: var(--jp-border-color1) transparent;

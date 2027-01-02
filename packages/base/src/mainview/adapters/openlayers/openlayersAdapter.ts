@@ -2104,7 +2104,7 @@ export class OpenLayersAdapter implements IMapAdapter {
         }
 
         this._callbacks?.onLayerInserted?.(numLayers + 1);
-        this._callbacks?.onLayerLoaded?.(id);
+        this._callbacks?.onLayerLoaded?.(id, this._getGeometryType(sourceId));
       }
 
       if (layer.type !== 'StorySegmentLayer') {
@@ -3627,6 +3627,13 @@ export class OpenLayersAdapter implements IMapAdapter {
       };
       this._model.updateLayerViewState(sourceId, view);
     }
+  }
+
+  private _getGeometryType(sourceId?: string): string | undefined {
+    const source = sourceId ? this._sources.get(sourceId) : undefined;
+    return source instanceof VectorSource
+      ? source.forEachFeature((feature) => feature.getGeometry()?.getType())
+      : undefined;
   }
 
   /**

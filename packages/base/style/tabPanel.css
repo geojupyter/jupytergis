@@ -1,6 +1,6 @@
 .jgis-panel-tabs {
   gap: 0;
-  background-color: var(--jp-layout-color0);
+  background-color: var(--jp-layout-color1);
 }
 
 .jgis-panel-tabs [data-slot='tabs-list'] {
@@ -8,6 +8,8 @@
   justify-content: space-evenly;
   gap: 1rem;
   overflow-x: auto;
+  overflow-y: hidden;
+  background: none;
   cursor: grab;
 }
 

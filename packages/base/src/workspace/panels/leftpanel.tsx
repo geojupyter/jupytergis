@@ -102,7 +102,7 @@ export const LeftPanel: React.FC<ILeftPanelProps> = (props) => {
             props.settings.layersDisabled ||
             leftPanelOpen === false
               ? 'none'
-              : 'block',
+              : 'flex',
         }}
       >
         <TabbedPanel

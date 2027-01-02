@@ -195,7 +195,7 @@ test.describe('context menu', () => {
       .click({ button: 'right' });
 
     await page.keyboard.press('Escape');
-    await page.getByText('level 1 group').press('F2');
+    await page.locator('#jp-gis-layer-tree').press('F2');
     await page.getByRole('textbox').fill('test name');
     await page.getByRole('textbox').press('Enter');
 
@@ -209,7 +209,7 @@ test.describe('context menu', () => {
       .click({ button: 'right' });
 
     await page.keyboard.press('Escape');
-    await page.getByText('test name').press('F2');
+    await page.locator('#jp-gis-layer-tree').press('F2');
     await page.getByRole('textbox').fill('level 1 group');
     await page.getByRole('textbox').press('Enter');
 
@@ -282,8 +282,15 @@ test.describe('context menu', () => {
     await page.getByText('level 1 group').click();
     await page.getByText('level 2 group').click();
 
-    const group = page.getByText('level 2 groupOpen Topo MapRegions France');
+    const group = page
+      .locator('.jp-gis-layerGroup')
+      .filter({ hasText: 'level 2 group' })
+      .last();
 
-    await expect(group).toHaveCount(1);
+    await expect(group.locator('.jp-gis-layerText')).toHaveText([
+      'level 2 group',
+      'Open Topo Map',
+      'Regions France',
+    ]);
   });
 });
